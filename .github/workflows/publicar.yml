@@ -19,11 +19,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publicar:
+  montar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     env:
       TZ: America/Sao_Paulo
     steps:
@@ -37,5 +34,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
+
+  # em etapa separada: publicar logo depois do envio às vezes não acha o pacote
+  publicar:
+    needs: montar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v5
