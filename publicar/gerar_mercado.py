@@ -3,6 +3,7 @@
 Roda no GitHub a cada 3 horas (.github/workflows/publicar.yml). Usa as mesmas buscas do servidor.py.
 O que falhar fica com o valor da última vez (lido do site publicado), para a tela não ficar vazia.
 
+Reserva: publicar/mercado-reserva.json (refazer de vez em quando no computador).
 Uso: python publicar/gerar_mercado.py <arquivo de saída> [endereço do arquivo publicado]
 """
 import json
@@ -41,6 +42,10 @@ def tentar(nome, fn):
 def main():
     saida_arq = sys.argv[1]
     velho = anterior(sys.argv[2]) if len(sys.argv) > 2 else {}
+    # sem valor da última vez (ex.: o Tesouro não respondeu ao GitHub): usa a cópia de reserva tirada no computador
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mercado-reserva.json"), encoding="utf-8") as f:
+        for k, v in json.load(f).items():
+            velho.setdefault(k, v)
     pedidos = ["^BVSP"] + CODIGOS
     with ThreadPoolExecutor(max_workers=6) as p:
         fontes = list(p.map(lambda k: tentar(k, s.FONTES[k]), s.FONTES))
