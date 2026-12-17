@@ -1,0 +1,237 @@
+/* Dados do usuário. No protótipo eles ficam só neste navegador (localStorage).
+   Na etapa 2 (login + banco de dados) troca-se o objeto Armazem: o resto do app não sabe onde os dados moram. */
+import { CONFIG } from './config.js';
+import { hojeISO, addMes, mesDe } from './calculos.js';
+import { TIPOS_RENDA, DIVIDAS, RITMOS } from './plano.js';
+import { TIPOS_DIVIDA } from './dividas.js';
+import { quemRecebeu, descAntiga, chaveDe, reconhecer } from './gastos.js';
+
+export const Armazem = {
+  ler() { const s = localStorage.getItem(CONFIG.chaveDados); return s ? JSON.parse(s) : null; },
+  gravar(D) { localStorage.setItem(CONFIG.chaveDados, JSON.stringify(D)); },
+};
+
+export const S = { D: null, MERC: null, carregandoMercado: false, erroDados: null };
+
+/* a ordem vale dentro de cada parte do painel (ver ZONAS em telas/painel.js) */
+export const PAINEL_PADRAO = [
+  { id: 'patrimonio', tam: 8, on: true }, { id: 'reserva', tam: 4, on: true },
+  { id: 'divisao', tam: 4, on: true }, { id: 'metas', tam: 4, on: true }, { id: 'gastos', tam: 4, on: true },
+  { id: 'alvos', tam: 6, on: false }, { id: 'ativos', tam: 6, on: false },
+  { id: 'passo', tam: 6, on: true }, { id: 'mes', tam: 6, on: true }, { id: 'vivo', tam: 12, on: true }, { id: 'contas', tam: 12, on: true },
+  { id: 'avisos', tam: 6, on: true }, { id: 'aprenda', tam: 6, on: true },
+  { id: 'mercado', tam: 12, on: true }, { id: 'conquistas', tam: 12, on: true }, { id: 'proventos', tam: 6, on: false },
+  { id: 'sugestoes', tam: 12, on: true },
+];
+
+export const modelo = () => ({
+  versao: 1, pronto: false, exemplo: false,
+  guia: null,       // plano a partir da renda: { renda, tipo, sobra, divida, meses, ritmo, valor, reserva: id do tipo, objetivo: id do tipo, meta: id da meta,
+                    //   gastos: { categoria: R$ } ou null (não respondeu), falta: 'sobra' | 'sumiu' | null, novos: { categoria: R$ que a pessoa combinou } }
+  perfil: { nome: '' },
+  plano: { aporteMensal: null, diaAporte: null, rendimento: 4, tolerancia: 5, rendaDesejada: null },
+  classes: [],      // { id, nome, cor, alvo (%) ou null, primeiroAte (R$) ou null }
+  ativos: [],       // { id, nome, classe, instituicao, modo, codigo?, tesouro? }
+  movimentos: [],   // { id, ativo, data, tipo, valor, qtd?, inicial?, nota? }
+  metas: [],        // { id, nome, valor, prazo, conta: 'tudo' | 'classe:ID' | 'ativo:ID' }
+  meses: [],        // { mes, renda, extra, divida, meta, gastos: { categoria: R$ }, pendente?, nota? }: o que a pessoa informou ao fechar o mês
+  orcamento: CONFIG.gastos.map(c => ({ id: c.id, nome: c.nome, cor: c.cor, grupo: c.grupo, limite: null })),   // grupo: 'essencial' | 'ajustavel'; limite (R$) ou null
+  lancamentos: [],  // gastos um a um: { id, data, valor, cat, desc, origem: 'mao' | 'extrato' }
+  guardados: [],    // o que o extrato mostrou indo para investimento ou outra conta da pessoa: { id, data, valor (+ guardou, − tirou), desc, nada? (não é gasto nem guardado) }
+  regrasGasto: {},  // o que a pessoa corrigiu: { 'nome de quem recebeu': categoria, 'meu' (conta da própria pessoa) ou 'pessoas' }
+  contas: [],       // o que vence todo mês: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { mes: id do gasto, 'antes' ou 'sim' } }
+  caixa: null,      // quanto tem na conta: { valor, em }
+  dividas: [],      // { id, nome, tipo, saldo, juros (% ao mês) ou null, parcela, quitada: data ou null }
+  sugestoes: {},    // as que a pessoa escondeu: { id: até que dia }
+  extrato: { em: null, depois: null, banco: null },   // último dia em que trouxe um extrato, lembrar só depois de, e o banco escolhido no guia
+  acompanhar: [], fotos: {}, lidos: [],
+  passos: [],       // o que já fez em "Seu primeiro investimento"; 'oculto' = disse que já investe
+  painel: PAINEL_PADRAO.map(c => ({ ...c })),
+});
+
+/* ---------- conferência de tudo que vem de fora (arquivo importado, versão antiga) ----------
+   O que não serve é descartado e os textos são cortados: um arquivo ruim nunca quebra a tela. */
+const txt = (v, n = 60) => String(v ?? '').slice(0, n).trim();
+const num = v => v == null || v === '' || !isFinite(+v) ? null : +v;
+const idOk = v => typeof v === 'string' && /^[\w-]{1,40}$/.test(v);
+const dataOk = v => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v);
+const mesOk = v => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+const lista = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : [];
+const chaveOk = k => typeof k === 'string' && k.length > 0 && k.length <= 80 && k !== '__proto__';
+const reais = (o, max = 1e9) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => idOk(k) && k !== '__proto__' && num(v) != null).slice(0, 60).map(([k, v]) => [k, Math.min(max, Math.max(0, +v))]));
+export const MAX_LANC = 6000;
+const NOVOS = new Set(['vivo', 'contas', 'sugestoes']);   // cartões criados depois: aparecem também para quem já tinha painel
+const faixa = (v, a, b) => v == null ? null : Math.min(b, Math.max(a, v));
+export const codigoOk = c => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(c);
+
+export function normalizar(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x) || x.versao !== 1) throw new Error('Este arquivo não é uma cópia do Tino.');
+  const D = modelo(), p = x.plano || {};
+  D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil.nome = txt(x.perfil?.nome, 40);
+  D.plano = {
+    aporteMensal: faixa(num(p.aporteMensal), 0, 1e9), diaAporte: faixa(num(p.diaAporte), 1, 31),
+    rendimento: faixa(num(p.rendimento), -20, 50) ?? 4, tolerancia: faixa(num(p.tolerancia), 1, 50) ?? 5,
+    rendaDesejada: num(p.rendaDesejada) > 0 ? Math.min(1e8, +p.rendaDesejada) : null,
+  };
+  D.classes = lista(x.classes).filter(c => idOk(c.id) && txt(c.nome)).map(c => ({
+    id: c.id, nome: txt(c.nome, 40), cor: CONFIG.cores.includes(c.cor) ? c.cor : 'k8',
+    alvo: faixa(num(c.alvo), 0, 100), primeiroAte: faixa(num(c.primeiroAte), 0, 1e12),
+  }));
+  const cls = new Set(D.classes.map(c => c.id));
+  D.ativos = lista(x.ativos).filter(a => idOk(a.id) && txt(a.nome) && cls.has(a.classe) && Object.hasOwn(CONFIG.modos, a.modo)).map(a => {
+    const r = { id: a.id, nome: txt(a.nome), classe: a.classe, instituicao: txt(a.instituicao, 40), modo: a.modo };
+    if (a.modo === 'cotas') r.codigo = txt(a.codigo, 8).toUpperCase();
+    if (a.modo === 'tesouro') r.tesouro = { tipo: txt(a.tesouro?.tipo), vencimento: dataOk(a.tesouro?.vencimento) ? a.tesouro.vencimento : hojeISO() };
+    return r;
+  });
+  const ats = new Set(D.ativos.map(a => a.id));
+  D.movimentos = lista(x.movimentos)
+    .filter(m => idOk(m.id) && ats.has(m.ativo) && dataOk(m.data) && Object.hasOwn(CONFIG.movimentos, m.tipo) && num(m.valor) != null && +m.valor >= 0)
+    .map(m => ({
+      id: m.id, ativo: m.ativo, data: m.data, tipo: m.tipo, valor: +m.valor,
+      ...(num(m.qtd) > 0 ? { qtd: +m.qtd } : {}), ...(m.inicial ? { inicial: true } : {}), ...(txt(m.nota) ? { nota: txt(m.nota, 120) } : {}),
+    }));
+  D.metas = lista(x.metas).filter(m => idOk(m.id) && txt(m.nome) && num(m.valor) > 0).map(m => {
+    const [t, id] = String(m.conta || 'tudo').split(':'), vale = (t === 'classe' && cls.has(id)) || (t === 'ativo' && ats.has(id));
+    return { id: m.id, nome: txt(m.nome), valor: +m.valor, prazo: mesOk(m.prazo) ? m.prazo : null, conta: vale ? `${t}:${id}` : 'tudo' };
+  });
+  const g = x.guia && typeof x.guia === 'object' ? x.guia : null;
+  if (num(g?.renda) > 0) {
+    const pos = (v, max = 1e9) => num(v) > 0 ? Math.min(max, num(v)) : null, um = (v, l) => l.includes(v) ? v : null;
+    D.guia = {
+      renda: pos(g.renda), tipo: um(g.tipo, TIPOS_RENDA) || 'fixa', sobra: faixa(num(g.sobra), 0, 1e9), divida: um(g.divida, DIVIDAS) || 'nao',
+      meses: pos(g.meses, 60), ritmo: um(g.ritmo, RITMOS), valor: pos(g.valor),
+      reserva: cls.has(g.reserva) ? g.reserva : null, objetivo: cls.has(g.objetivo) ? g.objetivo : null, meta: D.metas.some(m => m.id === g.meta) ? g.meta : null,
+      gastos: g.gastos && Object.keys(reais(g.gastos)).length ? reais(g.gastos) : null, falta: um(g.falta, ['sobra', 'sumiu']), novos: reais(g.novos),
+    };
+  }
+  const vm = new Set(), din = v => faixa(num(v), 0, 1e9) ?? 0;
+  D.meses = lista(x.meses).filter(m => mesOk(m.mes) && !vm.has(m.mes) && vm.add(m.mes)).map(m => ({
+    mes: m.mes, renda: din(m.renda), extra: din(m.extra), divida: din(m.divida), meta: faixa(num(m.meta), 0, 1e9),
+    gastos: reais(m.gastos),
+    ...(m.pendente ? { pendente: true } : {}), ...(txt(m.nota) ? { nota: txt(m.nota, 200) } : {}),
+  })).sort((a, b) => a.mes.localeCompare(b.mes));
+  if (Array.isArray(x.orcamento)) {
+    const vc = new Set(), L = lista(x.orcamento), G = ['essencial', 'ajustavel'], pad = Object.fromEntries(CONFIG.gastos.map(c => [c.id, c]));
+    D.orcamento = L.filter(c => idOk(c.id) && txt(c.nome) && !vc.has(c.id) && vc.add(c.id)).slice(0, 30)
+      .map(c => ({ id: c.id, nome: txt(c.nome, 40), cor: CONFIG.cores.includes(c.cor) ? c.cor : 'k8', grupo: G.includes(c.grupo) ? c.grupo : Object.hasOwn(pad, c.id) ? pad[c.id].grupo : 'essencial', limite: num(c.limite) > 0 ? din(c.limite) : null }));
+    /* até a versão 0.2 não havia grupos: atualiza os nomes que a pessoa não mudou e traz as categorias novas */
+    if (L.length && !L.some(c => G.includes(c.grupo))) {
+      D.orcamento.forEach(c => { if (Object.hasOwn(CONFIG.nomesAntigos, c.id) && CONFIG.nomesAntigos[c.id] === c.nome) c.nome = pad[c.id].nome; });
+      const fim = D.orcamento.filter(c => c.id === 'outros'), novas = modelo().orcamento.filter(c => !vc.has(c.id));
+      D.orcamento = [...D.orcamento.filter(c => c.id !== 'outros'), ...novas, ...fim].slice(0, 30);
+    }
+  }
+  const vl = new Set();
+  D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && num(l.valor) > 0 && +l.valor <= 1e8)
+    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: l.origem === 'extrato' ? 'extrato' : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+  D.regrasGasto = Object.fromEntries(Object.entries(x.regrasGasto && typeof x.regrasGasto === 'object' ? x.regrasGasto : {}).filter(([k, v]) => chaveOk(k) && idOk(v)).slice(-500));
+  D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+  /* extrato importado antes da versão 0.4: tira CPF e conta do texto e tenta reconhecer de novo o que ficou em "Outros" */
+  D.lancamentos.filter(l => l.origem === 'extrato' && descAntiga(l.desc)).forEach(l => {
+    const antes = chaveDe(l.desc), q = quemRecebeu(l.desc), k = chaveDe(q.desc); l.desc = q.desc;
+    if (k && Object.hasOwn(D.regrasGasto, antes)) D.regrasGasto[k] = D.regrasGasto[antes];
+    if (l.cat === 'outros' && !q.corretora) { const r = reconhecer(l.desc, D.orcamento, D.regrasGasto, q); if (r.cat !== 'meu') l.cat = r.cat; }
+  });
+  if (D.lancamentos.some(l => l.cat === 'pessoas')) comPessoas(D.orcamento);
+  const vct = new Set();
+  D.contas = lista(x.contas).filter(c => idOk(c.id) && !vct.has(c.id) && vct.add(c.id) && txt(c.nome) && num(c.valor) > 0).slice(0, 60).map(c => ({
+    id: c.id, nome: txt(c.nome), valor: din(c.valor), dia: Math.round(faixa(num(c.dia), 1, 31) ?? 1), cat: idOk(c.cat) ? c.cat : 'contas', chave: txt(c.chave, 80),
+    pagas: Object.fromEntries(Object.entries(c.pagas && typeof c.pagas === 'object' ? c.pagas : {}).filter(([m, v]) => mesOk(m) && idOk(v)).sort(([a], [b]) => a.localeCompare(b)).slice(-24)),
+  }));
+  D.caixa = num(x.caixa?.valor) != null && dataOk(x.caixa.em) ? { valor: faixa(num(x.caixa.valor), -1e9, 1e9), em: x.caixa.em } : null;
+  const vdv = new Set();
+  D.dividas = lista(x.dividas).filter(d => idOk(d.id) && !vdv.has(d.id) && vdv.add(d.id) && num(d.saldo) > 0).slice(0, 30).map(d => ({
+    id: d.id, nome: txt(d.nome) || 'Dívida', tipo: Object.hasOwn(TIPOS_DIVIDA, d.tipo) ? d.tipo : 'outra', saldo: din(d.saldo), juros: faixa(num(d.juros), 0, 40), parcela: din(d.parcela), quitada: dataOk(d.quitada) ? d.quitada : null,
+  }));
+  D.sugestoes = Object.fromEntries(Object.entries(x.sugestoes && typeof x.sugestoes === 'object' ? x.sugestoes : {}).filter(([k, v]) => chaveOk(k) && dataOk(v)).slice(-60));
+  D.extrato = { em: dataOk(x.extrato?.em) ? x.extrato.em : null, depois: dataOk(x.extrato?.depois) ? x.extrato.depois : null, banco: idOk(x.extrato?.banco) ? x.extrato.banco : null };
+  D.acompanhar = (Array.isArray(x.acompanhar) ? x.acompanhar : []).filter(c => typeof c === 'string' && codigoOk(c)).slice(0, 30);
+  D.passos = [...new Set((Array.isArray(x.passos) ? x.passos : []).filter(idOk))].slice(0, 10);
+  D.lidos = (Array.isArray(x.lidos) ? x.lidos : []).filter(idOk);
+  Object.entries(x.fotos || {}).forEach(([m, f]) => { if (mesOk(m) && num(f?.total) != null) D.fotos[m] = { total: +f.total }; });
+  const vistos = new Set(), pad = Object.fromEntries(PAINEL_PADRAO.map(c => [c.id, c]));
+  /* painel guardado antes da versão 0.2: os cartões mudaram, então começa pelo padrão novo */
+  const salvo = lista(x.painel), pn = (salvo.some(c => c.id === 'plano') ? [] : salvo).filter(c => Object.hasOwn(pad, c.id) && !vistos.has(c.id) && vistos.add(c.id))
+    .map(c => ({ id: c.id, tam: Object.hasOwn(CONFIG.tamanhos, c.tam) ? +c.tam : pad[c.id].tam, on: !!c.on }));
+  D.painel = [...pn, ...PAINEL_PADRAO.filter(c => !vistos.has(c.id)).map(c => ({ ...c, on: pn.length && !NOVOS.has(c.id) ? false : c.on }))];
+  if (!vistos.has('contas')) { const [c] = D.painel.splice(D.painel.findIndex(x => x.id === 'contas'), 1); D.painel.splice(D.painel.findIndex(x => x.id === 'vivo') + 1, 0, c); }   // ao lado dos gastos, como no painel de fábrica
+  return D;
+}
+
+/* garante a categoria "Pix para pessoas" na lista */
+export const comPessoas = cats => { if (!cats.some(c => c.id === 'pessoas') && cats.length < 30) { const { dica, ...c } = CONFIG.gastoPessoas, i = cats.findIndex(x => x.id === 'outros'); cats.splice(i < 0 ? cats.length : i, 0, { ...c, limite: null }); } return cats; };
+export function carregar() {
+  try { const x = Armazem.ler(); S.D = x ? normalizar(x) : modelo(); }
+  catch (e) {
+    S.erroDados = e.message; S.D = modelo();
+    /* guarda o que não deu para ler, para poder recuperar, em vez de gravar por cima */
+    try { localStorage.setItem(CONFIG.chaveDados + ':com-erro', localStorage.getItem(CONFIG.chaveDados) || ''); } catch (x) { /* sem armazenamento */ }
+  }
+}
+/* devolve true se gravou. Se o navegador recusar (sem espaço, modo restrito), quem chamou avisa */
+export function salvar() { try { Armazem.gravar(S.D); S.erroDados = null; return true; } catch (e) { return false; } }
+export const copia = () => JSON.stringify(S.D);
+export function restaurar(json) { S.D = normalizar(JSON.parse(json)); return salvar(); }
+
+export const classeDe = id => S.D.classes.find(c => c.id === id);
+export const ativoDe = id => S.D.ativos.find(a => a.id === id);
+export const corDe = c => `var(--${c?.cor || 'k8'})`;
+export function corLivre(classes) {
+  const u = new Set(classes.map(c => c.cor));
+  return CONFIG.cores.find(c => !u.has(c)) || CONFIG.cores[classes.length % CONFIG.cores.length];
+}
+
+/* ---------- pessoa fictícia, para conhecer o app sem digitar nada. Os números são inventados ---------- */
+export function exemplo() {
+  const D = modelo(), h = hojeISO(), mes = mesDe(h), em = (n, dia) => `${addMes(mes, n)}-${dia}`;
+  D.pronto = true; D.exemplo = true;
+  D.plano = { aporteMensal: 800, diaAporte: 5, rendimento: 4, tolerancia: 5, rendaDesejada: 3000 };
+  D.classes = [
+    { id: 'ex-res', nome: 'Reserva', cor: 'k1', alvo: null, primeiroAte: 8800 },
+    { id: 'ex-via', nome: 'Viagem', cor: 'k5', alvo: null, primeiroAte: null },
+    { id: 'ex-rf', nome: 'Renda fixa', cor: 'k2', alvo: 50, primeiroAte: null },
+    { id: 'ex-ac', nome: 'Ações', cor: 'k3', alvo: 30, primeiroAte: null },
+    { id: 'ex-fii', nome: 'Fundos imobiliários', cor: 'k4', alvo: 20, primeiroAte: null },
+  ];
+  D.ativos = [
+    { id: 'ex-1', nome: 'Minha reserva', classe: 'ex-res', instituicao: 'Banco A', modo: 'valor' },
+    { id: 'ex-5', nome: 'Viagem', classe: 'ex-via', instituicao: 'Banco A', modo: 'valor' },
+    { id: 'ex-2', nome: 'CDB', classe: 'ex-rf', instituicao: 'Banco B', modo: 'valor' },
+    { id: 'ex-3', nome: 'Ação de exemplo', classe: 'ex-ac', instituicao: 'Corretora C', modo: 'cotas', codigo: '' },
+    { id: 'ex-4', nome: 'FII de exemplo', classe: 'ex-fii', instituicao: 'Corretora C', modo: 'cotas', codigo: '' },
+  ];
+  let k = 0;
+  const mv = (ativo, data, tipo, valor, qtd, extra) => D.movimentos.push({ id: 'ex-m' + k++, ativo, data, tipo, valor: Math.round(valor * 100) / 100, ...(qtd ? { qtd } : {}), ...extra });
+  const ini = { inicial: true };
+  mv('ex-1', em(-7, '20'), 'compra', 1500, 0, ini); mv('ex-2', em(-7, '20'), 'compra', 1900, 0, ini);
+  mv('ex-3', em(-7, '20'), 'compra', 900, 60, ini); mv('ex-4', em(-7, '20'), 'compra', 686, 7, ini);
+  /* seis meses seguindo o plano: 1 mês de gastos, depois metade na reserva e metade na viagem. Um deles ficou abaixo da meta */
+  let r = 1500, v = 0;
+  for (let i = -6; i < 0; i++) {
+    const [a, b] = i === -6 ? [650, 150] : i === -4 ? [250, 250] : [400, 400];
+    r = (r + a) * 1.009; v = (v + b) * 1.009;
+    mv('ex-1', em(i, '05'), 'compra', a); mv('ex-5', em(i, '05'), 'compra', b); mv('ex-4', em(i, '15'), 'provento', 5.6 + (i + 6) * .2);
+    mv('ex-1', em(i, '28'), 'saldo', r); mv('ex-5', em(i, '28'), 'saldo', v); mv('ex-2', em(i, '28'), 'saldo', 1900 * 1.01 ** (i + 7));
+    const x = [0, 60, -40, 90, 20, -30][i + 6];
+    D.meses.push({ mes: addMes(mes, i), renda: 4000, extra: i === -3 ? 300 : 0, divida: 0, meta: 800, gastos: { moradia: 950, contas: 310, comida: 500 + x, transporte: 210, saude: 120, lazer: [400, 380, 360, 300, 270, 235][i + 6], delivery: [260, 250, 230, 190, 150, 175][i + 6], compras: [150, 130, 160, 120, 90, 85][i + 6], assinaturas: 85, outros: 80 } });
+  }
+  mv('ex-3', em(-1, '28'), 'saldo', 978);
+  D.orcamento = D.orcamento.map(c => ({ ...c, limite: { moradia: 950, contas: 300, comida: 480, transporte: 200, saude: 120, lazer: 245, delivery: 155, compras: 90, assinaturas: 65, outros: 65 }[c.id] ?? null }));
+  /* gastos anotados: só os que já aconteceram até hoje */
+  const gasto = (n, dia, valor, cat, desc) => { const d = em(n, String(dia).padStart(2, '0')); if (d <= h) D.lancamentos.push({ id: 'ex-l' + k++, data: d, valor, cat, desc, origem: 'extrato' }); };
+  for (let i = -3; i <= 0; i++) { gasto(i, 3, i ? 39.9 : 44.9, 'assinaturas', 'Filmes em casa'); gasto(i, 8, 21.9, 'assinaturas', 'Música sem anúncio'); gasto(i, 10, 19.9, 'outros', 'Espaço na nuvem'); }
+  [[1, 64.3, 'comida', 'Supermercado'], [2, 18.5, 'transporte', 'Corrida de aplicativo'], [4, 42, 'delivery', 'Pizza'], [5, 950, 'moradia', 'Aluguel'], [6, 118.2, 'comida', 'Feira e supermercado'], [7, 85, 'lazer', 'Bar com amigos'], [9, 96.4, 'contas', 'Luz'], [11, 60, 'transporte', 'Recarga do bilhete'], [12, 99.9, 'contas', 'Internet'], [13, 38, 'delivery', 'Almoço fora'], [14, 34.7, 'saude', 'Farmácia'], [15, 92.6, 'comida', 'Supermercado'], [17, 49.9, 'compras', 'Presente'], [19, 70, 'lazer', 'Cinema'], [21, 45, 'delivery', 'Hambúrguer'], [23, 88.1, 'comida', 'Supermercado'], [26, 40, 'lazer', 'Show na praça']].forEach(x => gasto(0, ...x));
+  D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
+  D.lancamentos.filter(l => l.cat === 'outros').forEach(l => { D.regrasGasto[chaveDe(l.desc)] = 'outros'; });   // no exemplo não há nada para organizar
+  const pago = dia => dia < +hojeISO().slice(8) ? { [mes]: 'antes' } : {};
+  D.contas = [['Aluguel', 950, 5, 'moradia'], ['Luz', 96.4, 9, 'contas'], ['Internet', 99.9, 12, 'contas'], ['Academia', 79.9, 20, 'saude'], ['Celular', 45, 25, 'contas']].map(([nome, valor, dia, cat], i) => ({ id: 'ex-c' + i, nome, valor, dia, cat, chave: '', pagas: pago(dia) }));
+  D.caixa = { valor: 1480, em: hojeISO() };
+  D.metas = [
+    { id: 'ex-g2', nome: 'Viagem', valor: 5000, prazo: addMes(mes, 8), conta: 'classe:ex-via' },
+    { id: 'ex-g1', nome: 'Primeiros R$ 15 mil', valor: 15000, prazo: null, conta: 'tudo' },
+  ];
+  D.guia = { renda: 4000, tipo: 'fixa', sobra: null, divida: 'nao', meses: null, ritmo: 'medio', valor: null, reserva: 'ex-res', objetivo: 'ex-via', meta: 'ex-g2',
+    gastos: { moradia: 950, contas: 300, comida: 480, transporte: 200, saude: 120, lazer: 350, delivery: 220, compras: 130, assinaturas: 90, outros: 90 }, falta: 'sobra', novos: {} };
+  return D;
+}

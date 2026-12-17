@@ -1,0 +1,336 @@
+/* Para onde vai o dinheiro. Funções puras, sem tela nem rede (testadas em testes/gastos.test.mjs).
+   Um lançamento é um gasto: { id, data, valor, cat, desc, origem: 'mao' | 'extrato' }. O que foi para uma conta ou investimento da própria pessoa não é gasto: fica em D.guardados.
+   De onde ele veio não importa para as análises: quando houver conexão com o banco, ela só precisa criar lançamentos. */
+import { soma, mesDe, addMes, diasEntre, projetar, registroDe } from './calculos.js';
+
+const cent = v => Math.round(v * 100) / 100;
+export const limpo = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+export const GRUPOS = { essencial: 'Essencial', ajustavel: 'Dá para ajustar' };
+/* contas que têm valor e dia certos: não entram no "quanto posso gastar por dia" */
+export const FIXAS = new Set(['moradia', 'contas', 'parcelas', 'assinaturas']);
+const OUTROS = { id: 'outros', nome: 'Outros', cor: 'k8', grupo: 'ajustavel', limite: null };
+/* a categoria de um lançamento. Se a pessoa tirou a categoria, o gasto aparece em "Outros" */
+export const catDe = (id, cats) => cats.find(c => c.id === id) || cats.find(c => c.id === 'outros') || OUTROS;
+
+/* ---------- o que a pessoa respondeu, pronto para o plano ----------
+   gastos: { categoria: R$ }. falta: o que acontece com o que não foi achado ('sobra' ou 'sumiu'). novos: valores que ela combinou */
+export function itensDe({ renda, gastos, falta, novos }, cats) {
+  if (!gastos) return null;
+  const L = cats.map(c => ({ id: c.id, nome: c.nome, cor: c.cor, grupo: c.grupo, valor: cent(gastos[c.id] || 0), novo: novos?.[c.id] ?? null })).filter(x => x.valor > 0);
+  const resto = cent((renda || 0) - soma(L.map(x => x.valor)));
+  if (falta === 'sumiu' && resto > 0) {
+    let o = L.find(x => x.id === 'outros');
+    if (!o) { const c = catDe('outros', cats); o = { id: 'outros', nome: c.nome, cor: c.cor, grupo: c.grupo, valor: 0, novo: novos?.outros ?? null }; L.push(o); }
+    o.valor = cent(o.valor + resto); o.semNome = resto;
+  }
+  return L.length ? L : null;
+}
+
+/* ---------- categoria reconhecida pelo texto ----------
+   A ordem importa: "Mercado Livre" é compra, "Amazon Prime" é assinatura. */
+const REGRAS_TEXTO = [
+  ['assinaturas', /spotify|netflix|prime video|amazon prime|youtube|google (one|play|storage)|apple\.?com|icloud|disney|\bhbo\b|globoplay|deezer|crunchyroll|paramount|chatgpt|openai|canva|assinatura|streaming|academia|smart ?fit|gympass|wellhub|total ?pass/],
+  ['delivery', /ifood|rappi|ze delivery|aiqfome|uber ?eats|delivery|\bifd\b|restaur|lanch|pizz|burg|hambur|cachorr(ito|ao|o ?quente)|hot ?dog|\bgrill\b|bistro|cantina|gourmet|\bfoods?\b|temaker|esfih|crepe|tapioc|choperia|mc ?donald|\bbk\b|subway|habib|sushi|churrasc|espet|padaria|panific|cafeteria|\bcafe\b|sorvet|\bacai\b|doceria|confeit|pastel|almoco|jantar|marmit|salgad|cacau show/],
+  ['transporte', /\buber|\b99( ?app| ?pop| ?tec\w*)?\b|\btaxi\b|onibus|\bmetro\b|\btrem\b|passagem|\bposto\b|combust|gasolin|etanol|\balcool\b|diesel|ipiranga|shell|petrobras|estaciona|pedagio|sem parar|veloe|conectcar|bilhete|blablacar|buser|oficina|mecanic|\bpneu|\bipva\b|detran|seguro auto/],
+  ['compras', /mercado ?livre|mercadolivre|\bmeli\b|amazon|shopee|shein|aliexpress|temu|magalu|magazine|americanas|casas bahia|renner|riachuelo|\bcea\b|\bc&a\b|zara|marisa|centauro|netshoes|kabum|roupa|calcad|sapat|\btenis\b|presente|perfum|boticario|natura|cosmet|salao|cabel|barbear|eletro/],
+  ['comida', /mercad|super ?center|atacad|assai|carrefour|hortifru|sacolao|\bfeira\b|acougue|\bcomida\b|mercearia|quitanda|\bgas de cozinha\b/],
+  ['saude', /farmac|droga|raia|pague menos|clinic|medic|hospital|odonto|dentist|laborat|\botica\b|psicolog|terapia|plano de saude|unimed|hapvida|consulta|exame|escola|colegio|faculdade|universidad|\bcurso|udemy|hotmart|livraria|\blivro|material escolar|mensalidade/],
+  ['moradia', /alugue|condomin|imobiliar|quinto ?andar|\biptu\b|financiamento (imob|habit|da casa)|prestacao da casa|\bdiarista|faxin/],
+  ['contas', /\bluz\b|energia|\benel\b|cemig|copel|\bcpfl\b|equatorial|neoenergia|celesc|energisa|sabesp|sanepar|copasa|saneamento|\bagua\b|\bgas\b|comgas|internet|\bfibra\b|\bclaro\b|\bvivo\b|\btim\b|telefon|celular|recarga/],
+  ['familia', /pensao|mesada|creche|\bbaba\b|fralda|brinquedo|\bpet\b|petz|cobasi|petshop|veterin|\bfilh[oa]s?\b|\bmae\b|\bpai\b/],
+  ['lazer', /cinema|ingresso|sympla|eventim|\bshow\b|\bbar\b|boteco|balada|\bfesta|cervej|chopp|bebida|\bjogo|steam|playstation|xbox|nintendo|viagem|hotel|pousada|airbnb|booking|decolar|latam|\bgol\b|\bazul\b|parque|teatro|passeio|futebol|loteria|\bclube\b|\bpesca\b|\bpub\b|tabacaria|conveniencia|distribuidora de beb/],
+  ['parcelas', /\bparcela|\bparc\b|emprestimo|financiamento|consorcio|crediario|credito pessoal|consignado/],
+];
+const PRONTAS = new Set([...REGRAS_TEXTO.map(x => x[0]), 'outros', 'pessoas']);
+/* quem não tem mais a categoria certa cai na mais parecida */
+const PARECIDA = { delivery: 'comida', compras: 'lazer', assinaturas: 'contas', parcelas: 'contas' };
+const existe = (id, cats) => cats.some(c => c.id === id) ? id : cats.some(c => c.id === PARECIDA[id]) ? PARECIDA[id] : null;
+
+/* o nome de quem recebeu, sem o palavrório do banco: serve para lembrar a correção da pessoa */
+const RUIDO = new Set('recebida enviados qrs rem des dest bra nupay estabelecimento ted doc efetuada pelo pix enviado enviada enviar recebido transf transferencia transferido compra compras no na em do da de dos das para pelo pela por via qr code qrcode debito deb credito cred cartao cart pagamento pagto pgto pag efetuado realizado realizada aprovada nacional elo visa master mastercard maestro boleto conta ltda sa me eireli epp com br reais r hoje ontem'.split(' '));
+export const chaveDe = desc => limpo(desc).replace(/\([^)]*\)$/, '').replace(/[^a-z& ]+/g, ' ').split(/\s+/).filter(p => p.length > 1 && !RUIDO.has(p)).slice(0, 3).join(' ');
+
+/* ---------- quem recebeu ----------
+   O banco escreve "Transferência enviada pelo Pix - NOME - CPF - BANCO Agência Conta". Daqui sai só o nome: CPF, agência e conta de outra pessoa não são guardados.
+   pessoa = é gente, não loja. corretora = o dinheiro foi para uma corretora, então pode ser a própria pessoa investindo */
+const CPF = /(?:[^\w\s]|x){3}\.\d{3}\.\d{3}.{0,3}|(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)|(?<= [-–] )[•*]{1,3}[\d.•*-]*$/i, CNPJ = /\d{2}\.\d{3}\.\d{3}\/\d{4}-?\d{0,2}/;
+const CORRETORAS = [['XP', /\bxp\b/], ['Rico', /\brico\b/], ['Clear', /\bclear\b/], ['NuInvest', /nu ?invest|easynvest/], ['Genial', /\bgenial\b/], ['Toro', /\btoro\b/], ['Ágora', /\bagora\b/], ['Órama', /\borama\b/], ['Warren', /\bwarren\b/], ['Avenue', /\bavenue\b/], ['corretora', /corretora|\b[cd]tvm\b/]];
+const ABRE = new Set(['pix', 'compra', 'pagamento', 'pagto', 'pgto', 'pag', 'transferencia', 'transf', 'debito', 'ted', 'doc', 'boleto']), MIUDAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na']);
+const NEGOCIO = /\b(ltda|eireli|epp|me|sa|s\.a|comerc\w*|loja|servic\w*|instituto|associacao|igreja|clube|grupo|casa|centro|cia|tecnologia|pagamentos?|banco|distribuidora|auto|digital|brasil)\b/;
+const comMaiusculas = s => /[a-zà-ú]/.test(s) || !/[A-ZÀ-Ú]{4}/.test(s) ? s : s.split(' ').map((p, i) => { const l = p.toLowerCase(); return i && MIUDAS.has(limpo(l)) ? l : /[aeiouáéíóúâêôãõ]/.test(l) ? l.replace(/^[^a-zà-ú]*[a-zà-ú]/, x => x.toUpperCase()) : p; }).join(' ');
+export function quemRecebeu(bruto, saiu = true) {
+  if (/^Pix (para|de) [^-]+$/.test(bruto)) { const c = bruto.match(/ \(([^)]+)\)$/)?.[1]; return { desc: bruto.slice(0, 80), pessoa: true, corretora: CORRETORAS.some(([x]) => x === c) ? c : null, cabeca: 'pix' }; }   // já veio limpo
+  const t = String(bruto ?? '').replace(/\bcp ?: ?\d+ ?- ?/i, '').replace(/([a-zà-ú])(\d{2}\/\d{2})$/i, '$1 $2').replace(/\s+/g, ' ').trim(), cnpj = t.match(CNPJ), cpf = cnpj ? null : t.match(CPF), doc = cnpj || cpf;
+  const base = doc ? t.slice(0, doc.index).replace(/[\s–:(-]+$/, '') : t, depois = doc ? t.slice(doc.index + doc[0].length) : '', b = limpo(base), pix = /\bpix\b|\btransf|\bted\b/.test(b);
+  let nome = base, m;
+  while ((m = nome.match(/^(.{2,60}?)(?:\s+[-–]|:)\s+"?(.+?)"?$/)) && !chaveDe(m[1])) nome = m[2];
+  let p = nome.split(' '); const abria = nome !== base || ABRE.has(limpo(p[0]));
+  if (abria) { while (p.length && (RUIDO.has(limpo(p[0]).replace(/:$/, '')) || /^(\d{4,}|\d+[/:]\d+\S*|[-–])$/.test(p[0]))) p.shift(); while (p.length > 1 && /^(\d{4,}|\d+\/\d+\S*)$/.test(p.at(-1))) p.pop(); if (p.length) nome = p.join(' '); }
+  nome = nome.replace(/^(pg|mp|pag|ec|zp|dl|ebn|sumup|stone|ton|mercado ?pago|pagseguro|paypal|picpay)\s*\*+\s*(?=\S)/i, '').replace(/\s+(ltda|eireli|epp|s\.?\/?a\.?)\.?$/i, '').replace(/\s+ME$/, '');
+  nome = nome.split(' ').map(x => (x.match(/[a-zà-ú][A-ZÀ-Ú]/g) || []).length > 1 ? x.replace(/([a-zà-ú])([A-ZÀ-Ú])/g, '$1 $2').replace(/([A-ZÀ-Ú])([A-ZÀ-Ú][a-zà-ú])/g, '$1 $2') : x).join(' ');
+  const n = limpo(nome), gente = /^[a-z'. ]+$/.test(n) && n.split(' ').filter(x => x.length > 2).length >= 2 && n.split(' ').length <= 7 && !NEGOCIO.test(n) && !REGRAS_TEXTO.some(([, re]) => re.test(n));
+  const pessoa = !!nome && chaveDe(nome) !== '' && (!!cpf || (pix && !cnpj && gente)), corretora = pessoa ? CORRETORAS.find(([, re]) => re.test(limpo(depois)))?.[0] || null : null;
+  nome = comMaiusculas(nome).trim();
+  return { desc: (pessoa ? `Pix ${saiu ? 'para' : 'de'} ${nome}${corretora ? ` (${corretora})` : ''}` : nome).slice(0, 80) || 'Sem descrição', pessoa, corretora, cabeca: pessoa && nome ? b.slice(0, Math.max(0, b.length - n.length)) : b };
+}
+/* guardado por uma versão antiga, com CPF e conta no meio do texto? */
+export const descAntiga = d => CPF.test(d) || CNPJ.test(d) || /^(transfer|compra|pix|pagamento)[^-]{0,50} - /i.test(d);
+
+/* devolve { cat, certo }. certo = false: não reconheceu. Pessoa vai para "Pix para pessoas" e corretora para 'meu' (a conta da própria pessoa), e as duas são perguntadas */
+export function reconhecer(desc, cats, regras = {}, { pessoa = false, corretora = null } = {}) {
+  const k = chaveDe(desc), t = limpo(desc);
+  if (k && Object.hasOwn(regras, k) && ['meu', 'pessoas'].includes(regras[k])) return { cat: regras[k], certo: true };
+  if (k && Object.hasOwn(regras, k) && existe(regras[k], cats)) return { cat: existe(regras[k], cats), certo: true };
+  if (pessoa) return { cat: corretora ? 'meu' : 'pessoas', certo: false };
+  const exato = cats.find(c => c.id !== 'outros' && (limpo(c.nome) === t || (k && limpo(c.nome) === k)));
+  if (exato) return { cat: exato.id, certo: true };
+  for (const [id, re] of REGRAS_TEXTO) if (re.test(t)) { const e = existe(id, cats); if (e) return { cat: e, certo: true }; }
+  const criada = cats.find(c => !PRONTAS.has(c.id) && limpo(c.nome).split(/[^a-z0-9]+/).some(p => p.length > 3 && new RegExp(`\\b${p}\\b`).test(t)));
+  return criada ? { cat: criada.id, certo: true } : { cat: catDe('outros', cats).id, certo: false };
+}
+
+/* ---------- valores escritos por gente e por banco ---------- */
+export function lerValor(s) {
+  let t = String(s ?? '').replace(/[R$\s ]/g, '').replace(/[−–]/g, '-'); if (!t) return NaN;
+  const neg = /^\(.*\)$/.test(t) || /^-/.test(t) || /-$/.test(t) || /D$/i.test(t);
+  t = t.replace(/[()+-]/g, '').replace(/[CD]$/i, '');
+  const v = t.lastIndexOf(','), p = t.lastIndexOf('.');
+  if (v > p) t = t.replace(/\./g, '').replace(',', '.');            // 1.234,56
+  else if (p > v && v >= 0) t = t.replace(/,/g, '');                 // 1,234.56
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');  // 1.500
+  return /^\d*\.?\d+$/.test(t) ? (neg ? -1 : 1) * parseFloat(t) : NaN;
+}
+const p2 = n => String(n).padStart(2, '0');
+const dataReal = (a, m, d) => { const x = new Date(a, m - 1, d); return x.getFullYear() === a && x.getMonth() === m - 1 && x.getDate() === d ? `${a}-${p2(m)}-${p2(d)}` : null; };
+export function lerData(s, hoje) {
+  const t = String(s ?? '').trim(); let m;
+  if ((m = t.match(/^(\d{4})-?(\d{2})-?(\d{2})/))) return dataReal(+m[1], +m[2], +m[3]);
+  if ((m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/))) return dataReal(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  if ((m = t.match(/^(\d{1,2})\/(\d{1,2})$/))) { const a = +hoje.slice(0, 4), d = dataReal(a, +m[2], +m[1]); return d && d > hoje ? dataReal(a - 1, +m[2], +m[1]) : d; }
+  return null;
+}
+const antes = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d - n); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
+
+/* anotação rápida: "R$ 30, comida", "uber 18,90", "ontem mercado 52", "12/11 farmácia 40" */
+export function lerAnotacao(texto, hoje, cats, regras) {
+  let t = ` ${String(texto ?? '').trim()} `, data = hoje, m;
+  if (/\bontem\b/i.test(t)) { data = antes(hoje, 1); t = t.replace(/\b(anteontem|ontem)\b/i, ' '); }
+  else if (/\banteontem\b/i.test(t)) { data = antes(hoje, 2); t = t.replace(/\banteontem\b/i, ' '); }
+  else if ((m = t.match(/(?:^|\s)(?:dia )?(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)(?=[\s,])/i))) { const d = lerData(m[1], hoje); if (d) { data = d; t = t.replace(m[0], ' '); } }
+  const ns = [...t.matchAll(/r\$\s*\d[\d.,]*|(?:^|\s)\d[\d.,]*(?=\s|$|,|reais)/gi)], n = ns.find(x => /r\$/i.test(x[0])) || ns.find(x => /,\d{2}\s*$/.test(x[0])) || ns.find(x => x[0].trim() !== '99') || ns[0];
+  const valor = n ? Math.abs(lerValor(n[0].replace(/[.,]+\s*$/, ''))) : NaN;
+  const desc = (n ? t.replace(n[0], ' ') : t).replace(/\breais\b|\br\$/gi, ' ').replace(/\s+/g, ' ').replace(/^[\s,;:-]+|[\s,;:-]+$/g, '').replace(/^((de|no|na|em|com|gastei|paguei)\s+)+/i, '').trim();
+  return { valor: valor > 0 ? cent(valor) : null, desc, data, ...reconhecer(desc, cats, regras) };
+}
+
+/* ---------- extrato do banco ou do cartão ---------- */
+/* o que sai da conta mas não é gasto */
+const NAO_GASTO = [
+  ['fatura', /(pagamento|pagto|pgto|pag|deb(ito)?)\b.*\b(fatura|cartao de credito)|fatura (do |de )?cartao|pagamento recebido|pagamento em \d|^pagamento de fatura/],
+  ['guardado', /\baplica(cao|r)|\bresgate|\brdb\b|\bcdb\b|\blci\b|\blca\b|poupanca|tesouro (direto|selic|ipca|prefix)|investiment|caixinha|cofrinho|corretora|\bguardado\b|dinheiro (guardado|retirado)/],
+  ['devolvido', /estorn|reembols|devolu|cashback|rendiment|desconto antecip/],
+  ['proprias', /mesma titularidade|entre contas|conta propria|contas proprias/],
+];
+const naoGasto = desc => NAO_GASTO.find(([, re]) => re.test(limpo(desc)))?.[0] || null;
+
+const desEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&');
+function lerOfx(texto, hoje) {
+  const campo = (b, n) => desEsc((b.match(new RegExp(`<${n}>([^<\\r\\n]*)`, 'i')) || [])[1] || '').trim();
+  const L = texto.split(/<STMTTRN>/i).slice(1).map(b => b.split(/<\/STMTTRN>|<\/BANKTRANLIST>/i)[0]).map(b => ({ data: lerData(campo(b, 'DTPOSTED'), hoje), v: lerValor(campo(b, 'TRNAMT')), desc: [...new Set([campo(b, 'NAME'), campo(b, 'MEMO')].filter(Boolean))].join(' ') }));
+  return { L, cartao: /<CCSTMTRS>|<CREDITCARDMSGSRSV1>/i.test(texto) };
+}
+function linhasCsv(texto) {
+  const l1 = texto.split(/\r?\n/).filter(l => l.trim()).slice(0, 12), sep = [';', '\t', ','].map(s => [s, Math.max(0, ...l1.map(l => l.split(s).length))]).sort((a, b) => b[1] - a[1] || (a[0] === ',') - (b[0] === ','))[0][0];
+  const R = []; let c = '', l = [], asp = false;
+  for (let i = 0; i < texto.length; i++) {
+    const x = texto[i];
+    if (asp) { if (x === '"') { if (texto[i + 1] === '"') { c += '"'; i++; } else asp = false; } else c += x; }
+    else if (x === '"' && !c.trim()) { asp = true; c = ''; } else if (x === sep) { l.push(c.trim()); c = ''; } else if (x === '\n') { l.push(c.trim()); R.push(l); l = []; c = ''; } else if (x !== '\r') c += x;
+  }
+  if (c || l.length) { l.push(c.trim()); R.push(l); }
+  return R.filter(x => x.some(Boolean));
+}
+function lerCsv(texto, hoje) {
+  const R = linhasCsv(texto.replace(/^﻿/, '')), acha = (h, re) => h.findIndex(x => re.test(x)); let col = null, ini = 0;
+  for (let i = 0; i < Math.min(40, R.length) && !col; i++) {
+    const h = R[i].map(limpo), data = acha(h, /^(data|date|dt)\b|^release_date$/), vs = h.map((x, k) => /^(valor|amount|quantia|value)\b|_amount$/.test(x) && !/us\$|dolar/.test(x) ? k : -1).filter(k => k >= 0), valor = vs.find(k => /r\$/.test(h[k])) ?? vs[0] ?? -1, deb = acha(h, /debito|saida/), cred = acha(h, /credito \(|^credito|entrada/);
+    if (data >= 0 && (valor >= 0 || deb >= 0)) {
+      let desc = h.map((x, k) => /descri|historico|title|titulo|estabelecimento|lancamento|memo|detalhe|favorecido|^transaction_type$/.test(x) && k !== data ? k : -1).filter(k => k >= 0);
+      if (!desc.length) desc = h.map((x, k) => k).filter(k => ![data, valor, deb, cred].includes(k) && !/saldo|identificador|categor|\bid\b/.test(h[k])).slice(0, 1);
+      col = { data, valor: deb >= 0 && deb !== valor && valor < 0 ? -1 : valor, deb: valor >= 0 ? -1 : deb, desc, tipo: acha(h, /^(tipo|d\/c|natureza)/), cartao: (h.includes('title') && h.includes('amount')) || h.some(x => /estabelecimento|portador|final do cartao/.test(x)) }; ini = i + 1;
+    }
+  }
+  if (!col) {   // sem cabeçalho: descobre pela cara de cada coluna
+    const am = R.filter(l => l.length >= 3).slice(0, 30), n = Math.max(0, ...am.map(l => l.length)), conta = (k, f) => am.filter(l => f(l[k] || '')).length, ks = [...Array(n).keys()];
+    const data = ks.find(k => conta(k, x => lerData(x, hoje)) > am.length * .7), valor = ks.find(k => k !== data && conta(k, x => !isNaN(lerValor(x)) && /[.,]\d{2}\D*$/.test(x)) > am.length * .7), desc = ks.filter(k => k !== data && k !== valor).sort((a, b) => conta(b, x => /[a-z]{3}/i.test(x)) - conta(a, x => /[a-z]{3}/i.test(x)))[0];
+    if (data == null || valor == null || desc == null) return { L: [], cartao: false };
+    col = { data, valor, deb: -1, desc: [desc], tipo: -1, cartao: false };
+  }
+  const L = R.slice(ini).map(l => {
+    let v = col.valor >= 0 ? lerValor(l[col.valor]) : -Math.abs(lerValor(l[col.deb]));
+    if (col.tipo >= 0 && v > 0 && /^(d|deb|debito|saida)\b/.test(limpo(l[col.tipo]))) v = -v;
+    return { data: lerData(l[col.data], hoje), v, desc: [...new Set(col.desc.map(k => l[k]).filter(Boolean))].join(' ') };
+  });
+  return { L, cartao: col.cartao };
+}
+/* tira os pares que se anulam: estorno de uma compra e Pix que entrou e voltou para a mesma pessoa */
+function anular(gastos, voltas, dias) {
+  let n = 0;
+  for (const v of voltas) {
+    const kv = chaveDe(v.desc), i = gastos.findIndex(g => Math.abs(g.valor - v.valor) < .005 && Math.abs(diasEntre(g.data, v.data)) <= dias && (k => k && kv && (k.startsWith(kv) || kv.startsWith(k) || kv.endsWith(k)))(chaveDe(g.desc)));
+    if (i >= 0) { gastos.splice(i, 1); v.anulado = true; n++; }
+  }
+  return n;
+}
+/* texto do arquivo -> { gastos: [{ data, valor, desc, pessoa?, corretora? }], recebidos: [igual], guardado: [{ data, valor, desc }] (aplicou +, resgatou −), entradas, fora: { motivo: n }, cartao, de, ate } */
+export function lerExtrato(texto, hoje) {
+  const ofx = /<OFX>|<STMTTRN>/i.test(texto), { L: bruto, cartao: c } = ofx ? lerOfx(texto, hoje) : lerCsv(texto, hoje);
+  const L = bruto.filter(x => x.data && x.v && !isNaN(x.v) && Math.abs(x.v) < 1e8 && !/^saldo( |$)/.test(limpo(x.desc)));
+  if (!L.length) throw new Error('Não achei gastos nesse arquivo. No app do banco, exporte o extrato em OFX ou CSV.');
+  const pos = L.filter(x => x.v > 0), neg = L.filter(x => x.v < 0);
+  /* no extrato da conta, gasto é negativo. Na fatura do cartão, muitos bancos mandam a compra como positivo */
+  const cartao = c || (pos.length > 0 && neg.every(x => naoGasto(x.desc))), invertido = cartao && pos.length > neg.length;
+  const fora = {}, gastos = [], recebidos = [], guardado = [], estornos = [];
+  for (const x of L) {
+    if (x.data > hoje) { fora.futuro = (fora.futuro || 0) + 1; continue; }
+    const saiu = invertido ? x.v > 0 : x.v < 0, q = quemRecebeu(x.desc, saiu), motivo = naoGasto(q.cabeca), valor = cent(Math.abs(x.v)), L1 = { data: x.data, valor, desc: q.desc, ...(q.pessoa ? { pessoa: true } : {}), ...(q.corretora ? { corretora: q.corretora } : {}) };
+    if (motivo === 'guardado' && !cartao) guardado.push({ data: x.data, valor: saiu ? valor : -valor, desc: q.desc });
+    if (!saiu) { if (!motivo) recebidos.push(L1); else if (motivo === 'devolvido' && /estorn|devolu|reembols/.test(q.cabeca)) estornos.push({ ...L1, desc: x.desc }); continue; }
+    if (motivo) { fora[motivo] = (fora[motivo] || 0) + 1; continue; }
+    gastos.push(L1);
+  }
+  const v = anular(gastos, estornos, 60) + anular(gastos, recebidos.filter(r => r.pessoa), 3); if (v) fora.voltou = v;
+  const ds = L.map(x => x.data).filter(d => d <= hoje).sort(), R = recebidos.filter(r => !r.anulado);
+  return { gastos, recebidos: R, guardado, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
+}
+/* quanto cai por mês de empresa, salário ou benefício (Pix de pessoas não conta). null = não dá para saber */
+export function rendaDoExtrato(recebidos) {
+  const P = recebidos.filter(r => !r.pessoa && r.valor >= 50), M = {}, D = {}; if (!P.length) return null;
+  P.forEach(r => { M[mesDe(r.data)] = (M[mesDe(r.data)] || 0) + r.valor; D[r.desc] = (D[r.desc] || 0) + r.valor; });
+  return { valor: Math.round(mediana(Object.values(M))), de: Object.entries(D).sort((a, b) => b[1] - a[1])[0][0], varios: Object.keys(D).length > 1 };
+}
+/* o que mudou de bolso e ainda não está no Tino */
+export function soNovos(itens, guardados) {
+  const k = x => `${x.data}|${x.valor}|${limpo(x.desc)}`, tem = {}; guardados.forEach(g => { tem[k(g)] = (tem[k(g)] || 0) + 1; });
+  return itens.filter(x => tem[k(x)] > 0 ? (tem[k(x)]--, false) : true);
+}
+/* tira o que já está no Tino e dá uma categoria para cada gasto. Importar o mesmo arquivo duas vezes não repete nada */
+export function prepararImportacao(gastos, lancamentos, cats, regras = {}) {
+  const k = x => `${x.data}|${x.valor}|${limpo(x.desc)}`, tem = {}, mao = lancamentos.filter(l => l.origem !== 'extrato').map(l => ({ ...l }));
+  lancamentos.filter(l => l.origem === 'extrato').forEach(l => { tem[k(l)] = (tem[k(l)] || 0) + 1; });
+  const novos = []; let repetidos = 0;
+  for (const g of gastos) {
+    if (tem[k(g)] > 0) { tem[k(g)]--; repetidos++; continue; }
+    const i = mao.findIndex(l => Math.abs(l.valor - g.valor) < .005 && Math.abs(diasEntre(l.data, g.data)) <= 2);   // a pessoa já tinha anotado
+    if (i >= 0) { mao.splice(i, 1); repetidos++; continue; }
+    novos.push({ ...g, ...reconhecer(g.desc, cats, regras, g) });
+  }
+  return { novos, repetidos };
+}
+/* os que o Tino não reconheceu, juntos por quem recebeu, do maior para o menor */
+export function duvidas(novos) {
+  const G = {};
+  novos.filter(x => !x.certo).forEach(x => { const k = chaveDe(x.desc) || limpo(x.desc); (G[k] ||= { chave: k, desc: x.desc, valor: 0, n: 0, cat: x.cat }); G[k].valor = cent(G[k].valor + x.valor); G[k].n++; });
+  return Object.values(G).sort((a, b) => b.valor - a.valor);
+}
+/* gastos do extrato que ficaram sem resposta: em "Outros" ou para uma pessoa, sem a pessoa ter dito o que era */
+export const porOrganizar = D => D.lancamentos.filter(l => l.origem === 'extrato' && !Object.hasOwn(D.regrasGasto, chaveDe(l.desc) || limpo(l.desc)) && ['outros', 'pessoas'].includes(catDe(l.cat, D.orcamento).id));
+/* o que foi para investimento ou outra conta da pessoa no mês, já descontado o que voltou */
+export const guardadoNoMes = (D, mes) => { const L = D.guardados.filter(g => !g.nada && mesDe(g.data) === mes); return { L, total: cent(soma(L.map(g => g.valor))) }; };
+/* quanto dá por mês, em cada categoria, para preencher as respostas com o extrato */
+export function mediaMensal(lanc) {
+  if (!lanc.length) return {};
+  const ds = lanc.map(l => l.data).sort(), n = Math.max(1, (diasEntre(ds[0], ds.at(-1)) + 1) / 30.44), r = {}, G = {};
+  /* o que se paga uma vez por mês (aluguel, assinatura) divide pelos meses em que apareceu; o resto, pelo tempo do extrato */
+  lanc.forEach(l => { const g = G[l.cat + '|' + (chaveDe(l.desc) || '')] ||= { cat: l.cat, desc: !!chaveDe(l.desc), v: 0, n: 0, ms: new Set() }; g.v += l.valor; g.n++; g.ms.add(mesDe(l.data)); });
+  Object.values(G).forEach(g => { const m = g.ms.size, mensal = g.desc && g.n <= m && m >= (FIXAS.has(g.cat) ? n - 1 : n); r[g.cat] = (r[g.cat] || 0) + g.v / (mensal ? m : n); });
+  return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.max(1, Math.round(v))]));
+}
+
+/* ---------- gastos por mês ---------- */
+export function somaPorCategoria(D, mes) {
+  const r = {};
+  D.lancamentos.filter(l => mesDe(l.data) === mes).forEach(l => { const c = catDe(l.cat, D.orcamento).id; r[c] = cent((r[c] || 0) + l.valor); });
+  return r;
+}
+const temGastos = r => !!r && !r.pendente && Object.keys(r.gastos).length > 0;
+/* meses completos, do mais novo para o mais antigo. Vale o que a pessoa fechou; senão, o extrato daquele mês */
+export function mesesCheios(D, hoje) {
+  const atual = mesDe(hoje), ex = D.lancamentos.filter(l => l.origem === 'extrato').map(l => mesDe(l.data)), nDe = m => D.lancamentos.filter(l => mesDe(l.data) === m).length;
+  /* um mês com extrato antes e depois dele foi coberto inteiro, mesmo com poucos gastos */
+  const inteiro = m => nDe(m) >= 15 || (ex.includes(m) && ex.some(x => x < m) && ex.some(x => x > m));
+  const ms = new Set([...D.meses.filter(temGastos).map(m => m.mes), ...D.lancamentos.map(l => mesDe(l.data)).filter(m => m < atual)]);
+  return [...ms].sort().reverse().map(mes => { const r = registroDe(D, mes); return temGastos(r) ? { mes, gastos: r.gastos } : inteiro(mes) ? { mes, gastos: somaPorCategoria(D, mes) } : null; }).filter(Boolean);
+}
+/* o gasto típico: média dos últimos 3 meses completos ou, sem isso, o que a pessoa respondeu. null = ainda não sabemos */
+export function gastoTipico(D, hoje) {
+  const ms = mesesCheios(D, hoje).slice(0, 3);
+  if (ms.length) {
+    const g = {}; ms.forEach(m => Object.entries(m.gastos).forEach(([k, v]) => { const c = catDe(k, D.orcamento).id; g[c] = (g[c] || 0) + v / ms.length; }));
+    return { de: 'meses', n: ms.length, itens: itensDe({ renda: 0, gastos: g }, D.orcamento) || [] };
+  }
+  const L = D.guia && itensDe(D.guia, D.orcamento);
+  return L ? { de: 'respostas', n: 0, itens: L } : null;
+}
+
+/* ---------- análises ---------- */
+/* 1. raio-x: quanto é essencial, quanto dá para ajustar e quanto fica */
+export function raioX(itens, renda) {
+  const por = g => cent(soma(itens.filter(i => i.grupo === g).map(i => i.valor))), total = cent(soma(itens.map(i => i.valor))), base = Math.max(renda || 0, total) || 1;
+  const E = por('essencial'), A = por('ajustavel'), livre = cent(Math.max(0, (renda || 0) - total)), p = v => v / base * 100;
+  return { total, essencial: E, ajustavel: A, livre, passa: cent(Math.max(0, total - (renda || 0))), pE: p(E), pA: p(A), pL: p(livre), maiores: [...itens].sort((a, b) => b.valor - a.valor).map(i => ({ ...i, parte: p(i.valor), ano: cent(i.valor * 12) })) };
+}
+/* 2. e se guardasse v por mês? Em dinheiro de hoje, com a taxa acima da inflação */
+export const efeito = (v, anos, taxa = 4) => projetar(0, v, taxa, anos * 12).v;
+/* 3. fôlego: por quantos meses o guardado paga a vida, do jeito de hoje e só com o essencial */
+export function folego(tem, itens) { const r = raioX(itens, 0), d = v => v > 0 ? tem / v : null; return { hoje: d(r.total), essencial: d(r.essencial) }; }
+
+/* 4. o mês ao vivo */
+export function mesAoVivo(D, hoje) {
+  const mes = mesDe(hoje), dia = +hoje.slice(8), [a, m] = mes.split('-').map(Number), dias = new Date(a, m, 0).getDate(), restam = dias - dia + 1, g = somaPorCategoria(D, mes);
+  const base = g.outros > 0 && !D.orcamento.some(c => c.id === 'outros') ? [...D.orcamento, OUTROS] : D.orcamento;
+  const cats = base.map(c => {
+    const v = g[c.id] || 0, lim = c.limite > 0 ? c.limite : null, fixa = FIXAS.has(c.id);
+    return { c, gasto: v, limite: lim, fixa, estado: !lim ? '' : v > lim + .5 ? 'passou' : !fixa && v >= lim * .8 && restam > 3 ? 'perto' : '' };
+  });
+  const var_ = cats.filter(x => !x.fixa), fix = cats.filter(x => x.fixa), gasto = cent(soma(cats.map(x => x.gasto))), limite = cent(soma(cats.map(x => x.limite))) || null, gVar = soma(var_.map(x => x.gasto)), lVar = soma(var_.map(x => x.limite));
+  /* o que as contas fixas passaram do combinado também sai do dinheiro do dia a dia */
+  const livre = lVar > 0 ? cent(lVar - gVar - soma(fix.map(x => Math.max(0, x.gasto - (x.limite || x.gasto))))) : null;
+  /* quem começa a anotar no meio do mês já gastou antes, e o Tino não viu: o dia a dia vale só pelos dias que restavam */
+  const prim = D.lancamentos.filter(l => mesDe(l.data) === mes).map(l => +l.data.slice(8)).sort((a, b) => a - b)[0] ?? dia, desde = prim > 7 ? prim : 1, visto = dia - desde + 1;
+  const pode = livre == null ? null : livre - (desde > 1 ? lVar * (desde - 1) / dias : 0);
+  return { mes, dia, dias, restam, desde, cats, gasto, limite, livre, porDia: pode == null ? null : Math.max(0, pode / restam), previsao: visto >= 5 && gasto > 0 ? cent(soma(fix.map(x => Math.max(x.gasto, x.limite || 0))) + gVar / visto * dias) : null, n: D.lancamentos.filter(l => mesDe(l.data) === mes).length };
+}
+
+/* hora de trazer o extrato? null = não. 'primeiro' = nunca trouxe nada; 'atrasado' = faz 30 dias ou mais. Quem anota tudo à mão não é incomodado */
+export function lembreteExtrato(D, hoje) {
+  if (D.exemplo || (D.extrato.depois && D.extrato.depois > hoje)) return null;
+  const desde = D.lancamentos.filter(l => l.origem === 'extrato').at(-1)?.data || null, em = D.extrato.em || desde;
+  if (!em) return D.lancamentos.length ? null : { tipo: 'primeiro' };
+  const dias = diasEntre(em, hoje); if (dias < 30 || D.lancamentos.filter(l => l.origem === 'mao' && diasEntre(l.data, hoje) <= 30).length >= 10) return null;
+  return { tipo: 'atrasado', dias, desde };
+}
+
+/* 5. cobranças que se repetem todo mês */
+const NAO_ASSINATURA = new Set(['comida', 'delivery', 'transporte', 'moradia', 'contas', 'parcelas']);
+const mediana = l => { const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+export function recorrentes(D, hoje) {
+  const G = {};
+  D.lancamentos.forEach(l => { const k = chaveDe(l.desc); if (k && !NAO_ASSINATURA.has(catDe(l.cat, D.orcamento).id) && diasEntre(l.data, hoje) <= 370) (G[k] ||= []).push(l); });
+  return Object.entries(G).map(([chave, ls]) => {
+    ls.sort((a, b) => a.data.localeCompare(b.data)); const ms = new Set(ls.map(l => mesDe(l.data))).size, med = mediana(ls.map(l => l.valor)), ult = ls.at(-1);
+    if (ms < 2 || ls.length / ms > 1.5 || !ls.every(l => l.valor >= med * .75 && l.valor <= med * 1.3) || diasEntre(ult.data, hoje) > 45) return null;
+    const ant = ls.at(-2).valor; return { chave, desc: ult.desc, cat: ult.cat, valor: ult.valor, ano: cent(ult.valor * 12), meses: ms, subiu: ult.valor > ant * 1.03 ? ant : null };
+  }).filter(Boolean).sort((a, b) => b.valor - a.valor);
+}
+
+/* 6. um mês contra o anterior, e se ficou dentro do combinado */
+export function compararMeses(D, hoje) {
+  const [b, a] = mesesCheios(D, hoje); if (!b) return null;
+  const ids = D.orcamento.map(c => c.id), junta = g => { const r = {}; Object.entries(g).forEach(([k, v]) => { const c = catDe(k, D.orcamento).id; r[c] = (r[c] || 0) + v; }); return r; }, gb = junta(b.gastos), ga = a ? junta(a.gastos) : null;
+  const difs = ga ? [...new Set([...ids, ...Object.keys(ga), ...Object.keys(gb)])].map(id => ({ c: catDe(id, D.orcamento), antes: ga[id] || 0, depois: gb[id] || 0, dif: cent((gb[id] || 0) - (ga[id] || 0)) })).filter(x => Math.abs(x.dif) >= 1).sort((x, y) => Math.abs(y.dif) - Math.abs(x.dif)) : [];
+  const com = D.orcamento.filter(c => c.limite > 0), passou = com.filter(c => (gb[c.id] || 0) > c.limite + .5).map(c => ({ c, valor: gb[c.id], mais: cent(gb[c.id] - c.limite) })).sort((x, y) => y.mais - x.mais);
+  return { mes: b.mes, anterior: a?.mes || null, seguido: !!a && addMes(b.mes, -1) === a.mes, total: cent(soma(Object.values(gb))), totalAntes: ga ? cent(soma(Object.values(ga))) : null, subiu: difs.filter(x => x.dif > 0), caiu: difs.filter(x => x.dif < 0), limites: com.length, passou };
+}
+/* 7. quando quase tudo é essencial: as contas que mais pesam e quanto 10% a menos faria de diferença */
+export const pesadas = itens => itens.filter(i => i.grupo === 'essencial').sort((a, b) => b.valor - a.valor).slice(0, 3).map(i => ({ ...i, dez: Math.max(1, Math.round(i.valor * .1)) }));

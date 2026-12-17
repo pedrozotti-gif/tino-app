@@ -1,0 +1,53 @@
+/* Contas a vencer: o que vence, o que já foi pago e quanto sobra até o próximo salário. Funções puras (testadas em testes/contas.test.mjs).
+   Conta: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { 'AAAA-MM': id do gasto, 'antes' ou 'sim' } } */
+import { soma, mesDe, addMes, diasEntre } from './calculos.js';
+import { chaveDe, catDe } from './gastos.js';
+
+const cent = v => Math.round(v * 100) / 100, p2 = n => String(n).padStart(2, '0');
+const ultimoDia = mes => { const [a, m] = mes.split('-').map(Number); return new Date(a, m, 0).getDate(); };
+/* dia 31 num mês de 30 vira o último dia */
+export const venceEm = (mes, dia) => `${mes}-${p2(Math.min(dia, ultimoDia(mes)))}`;
+export const chaveDaConta = c => c.chave || chaveDe(c.nome);
+
+/* as contas de um mês, por data. estado: paga, atrasada, hoje, perto (até 3 dias) ou depois */
+export function contasDoMes(D, mes, hoje) {
+  const gastos = D.lancamentos.filter(l => mesDe(l.data) === mes);
+  return D.contas.map(c => {
+    const data = venceEm(mes, c.dia), k = chaveDaConta(c), marca = Object.hasOwn(c.pagas, mes) ? c.pagas[mes] : null;
+    const g = (marca && gastos.find(l => l.id === marca)) || (k && gastos.find(l => chaveDe(l.desc) === k)) || null, n = diasEntre(hoje, data);
+    return { c, data, n, valor: g ? g.valor : c.valor, paga: !!(marca || g), estado: marca || g ? 'paga' : n < 0 ? 'atrasada' : n === 0 ? 'hoje' : n <= 3 ? 'perto' : 'depois' };
+  }).sort((a, b) => a.data.localeCompare(b.data) || b.valor - a.valor);
+}
+
+/* próximo dia de receber, depois de hoje. null = a pessoa não disse o dia */
+export function proximoRecebimento(D, hoje) {
+  const dia = D.plano.diaAporte; if (!dia) return null;
+  const m = mesDe(hoje), d = venceEm(m, dia); return d > hoje ? d : venceEm(addMes(m, 1), dia);
+}
+/* o saldo que a pessoa informou, menos o que anotou nos dias seguintes. velho = já não dá para confiar nele */
+export function saldoAgora(D, hoje) {
+  const x = D.caixa; if (!x) return null;
+  const depois = soma(D.lancamentos.filter(l => l.origem === 'mao' && l.data > x.em && l.data <= hoje).map(l => l.valor)), dia = D.plano.diaAporte;
+  const recebeu = !!dia && [mesDe(x.em), mesDe(hoje)].some(m => { const d = venceEm(m, dia); return d > x.em && d <= hoje; });
+  return { valor: cent(x.valor - depois), em: x.em, velho: recebeu || diasEntre(x.em, hoje) > 7 };
+}
+/* daqui até o salário (ou até o fim do mês): contas em aberto, quanto sobra e quanto dá por dia */
+export function ateReceber(D, hoje) {
+  const m = mesDe(hoje), r = proximoRecebimento(D, hoje), fim = r || venceEm(m, 31), L = [m, ...(mesDe(fim) > m ? [mesDe(fim)] : [])].flatMap(x => contasDoMes(D, x, hoje));
+  const abertas = L.filter(x => !x.paga && (r ? x.data < fim : x.data <= fim)), falta = cent(soma(abertas.map(x => x.valor))), s = saldoAgora(D, hoje), dias = Math.max(1, diasEntre(hoje, fim) + (r ? 0 : 1));
+  const sobra = s && !s.velho ? cent(s.valor - falta) : null;
+  return { recebe: r, fim, dias, abertas, falta, saldo: s, sobra, porDia: sobra == null ? null : Math.max(0, sobra / dias) };
+}
+
+/* contas que o extrato mostra todo mês e ainda não estão na lista */
+const VARIA = new Set(['comida', 'delivery', 'transporte', 'lazer', 'compras']);
+const meio = l => { const s = [...l].sort((a, b) => a - b); return s[s.length >> 1]; };
+export function acharContas(D, hoje) {
+  const tem = new Set(D.contas.map(chaveDaConta)), G = {};
+  D.lancamentos.forEach(l => { const k = chaveDe(l.desc), cat = catDe(l.cat, D.orcamento).id; if (k && !tem.has(k) && !VARIA.has(cat) && diasEntre(l.data, hoje) <= 130) (G[k] ||= []).push(l); });
+  return Object.entries(G).map(([chave, ls]) => {
+    ls.sort((a, b) => a.data.localeCompare(b.data)); const u = ls.at(-1), ms = new Set(ls.map(l => mesDe(l.data))).size, v = meio(ls.map(l => l.valor)), dia = meio(ls.map(l => +l.data.slice(8))), [a, b] = u.cat === 'contas' ? [.5, 1.8] : [.75, 1.3];
+    if (ms < 2 || ls.length > ms || diasEntre(u.data, hoje) > 45 || !ls.every(l => l.valor >= v * a && l.valor <= v * b && Math.abs(+l.data.slice(8) - dia) <= 6)) return null;
+    return { chave, nome: u.desc, valor: u.valor, dia, cat: catDe(u.cat, D.orcamento).id };
+  }).filter(Boolean).sort((a, b) => b.valor - a.valor).slice(0, 12);
+}

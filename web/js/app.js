@@ -1,0 +1,259 @@
+/* Liga tudo: navegação (com endereço e botão voltar), eventos e carga inicial */
+import { $, $$, ic, toast, parseValor, semAcento, fmtHora } from './util.js';
+import { S, carregar, salvar, modelo, exemplo, restaurar, copia, codigoOk } from './estado.js';
+import { carregarMercado } from './mercado.js';
+import { focoRosca } from './graficos.js';
+import { app, VIEWS, MENU, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto } from './nucleo.js';
+import * as F from './formularios.js';
+import * as K from './comeco.js';
+import { vPainel, depoisPainel } from './telas/painel.js';
+import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
+import { vRadar, vComparar, refazerComparador } from './telas/mercado.js';
+import { vAprenda } from './telas/aprenda.js';
+import { vAjustes, exportar, exportarCsv } from './telas/ajustes.js';
+import * as P from './telas/plano.js';
+import * as M from './telas/fechar.js';
+import * as E from './telas/gastos.js';
+import * as X from './telas/extrato.js';
+import * as Q from './telas/contas.js';
+import * as V from './telas/dividas.js';
+import { esconderSugestao } from './telas/sugestoes.js';
+import { guardei } from './guia.js';
+import * as T from './tutorial.js';
+import { proximoPasso, mostraPrimeiros } from './telas/primeiros.js';
+import { APRENDA } from './aprenda.js';
+import { hojeISO } from './calculos.js';
+import { CONFIG } from './config.js';
+
+const TELAS = { painel: vPainel, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+let atual = 'painel', arg = null;
+
+/* ---------- marca ---------- */
+const simbolo = id => `<svg class="simbolo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}G" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A57CFF"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#5B1FC9"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#${id}G)"/><path d="M25.5 13.5V36.5C25.5 44 29.6 48.2 36 47.6C41 47.1 44.4 43.8 46.6 39.2" fill="none" stroke="#fff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 24.5H35" fill="none" stroke="#fff" stroke-width="6.4" stroke-linecap="round"/><circle cx="50.4" cy="30.6" r="4.4" fill="#5EF2C2"/></svg>`;
+const palavra = '<svg class="palavra" viewBox="-6 -50 132 56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 -38V-11C9 -4 12.5 0 19 0H22"/><path d="M1.5 -27H20"/><path d="M34 -27V0"/><path d="M50 0V-27M50 -15.5C50 -23.5 55 -28 62 -28C69 -28 74 -23.5 74 -15.5V0"/><circle cx="101" cy="-13.5" r="13.5"/></g><circle cx="34" cy="-39.5" r="4.8" fill="var(--accent-text)"/></svg>';
+const logo = id => `<span class="marca" role="img" aria-label="${CONFIG.nome}">${simbolo(id)}${palavra}</span>`;
+
+/* ---------- navegação ---------- */
+function renderNav() {
+  const curto = innerWidth <= 760, fechado = document.body.classList.contains('menu-fechado') && !curto;
+  const aqui = VIEWS.find(v => v.id === atual)?.dentro || atual;
+  const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
+  if (curto) {
+    const resto = MENU.filter(v => !v.principal), r = resto.find(v => v.id === aqui);
+    $('#nav').innerHTML = MENU.filter(v => v.principal).map(b).join('') + `<div class="mais-wrap"><button type="button" data-acao="nav-mais" aria-expanded="false" aria-controls="folhaMais" ${r ? 'aria-current="page"' : ''}>${ic(r ? r.icone : 'pontos', 22)}<span>${r ? r.curto || r.nome.split(' ')[0] : 'Mais'}</span></button><div class="folha-mais" id="folhaMais" hidden>${resto.map(b).join('')}</div></div>`;
+  } else $('#nav').innerHTML = MENU.map(v => (v.grupo ? `<span class="nav-grupo" aria-hidden="true">${v.grupo}</span>` : '') + b(v)).join('');
+  const m = $('#btnMenu'), t = fechado ? 'Abrir o menu' : 'Recolher o menu';
+  m.innerHTML = ic('recolher', 22) + `<span>${t}</span>`; m.setAttribute('aria-label', t); m.setAttribute('aria-expanded', String(!fechado));
+  $('#ladoRodape').innerHTML = `<span class="status ${S.MERC ? '' : 'alerta'}"><i></i>${S.carregandoMercado ? 'Atualizando o mercado…' : S.MERC?.atualizadoEm ? `Mercado: ${fmtHora(S.MERC.atualizadoEm)}` : 'Mercado sem dados'}</span><span class="status"><i></i>Salvo neste navegador</span>`;
+}
+/* Investir tem outra cara, e outro tutorial, para quem ainda está no passo a passo */
+const chaveTut = () => atual === 'aporte' && mostraPrimeiros() ? 'comecar' : atual;
+const endereco = () => '#' + atual + (arg ? '/' + arg : '');
+function desenhar(animar) {
+  const comeco = !S.D.pronto, y = scrollY;
+  document.body.classList.toggle('no-comeco', comeco);
+  $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg);
+  if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
+  if (comeco) document.title = CONFIG.nome;
+  else { renderNav(); if (atual === 'painel') depoisPainel(animar); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
+  if (!tut) $('[data-acao="tutorial"]')?.remove();
+  if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
+}
+app.irPara = (v, a = null) => { if (!(v in TELAS)) return; fecharDialogo(); P.largarPlano(); V.largarDividas(); atual = v; arg = a; if (location.hash !== endereco()) history.pushState(null, '', endereco()); desenhar(true); };
+/* redesenha sem perder o foco do teclado (volta para o mesmo botão, se ele ainda existir) */
+app.redesenhar = () => {
+  const el = document.activeElement, k = el && $('#conteudo').contains(el) ? el.id ? '#' + CSS.escape(el.id) : el.dataset.acao ? `[data-acao="${el.dataset.acao}"]${el.dataset.id ? `[data-id="${CSS.escape(el.dataset.id)}"]` : ''}` : null : null;
+  desenhar(false); if (k) $(k)?.focus({ preventScroll: true });
+};
+app.atualizarMercado = async (forcar = false) => {
+  let ok = false;
+  for (let i = 0; i < 25; i++) {
+    const p = carregarMercado(forcar && !i); if (S.D.pronto) renderNav();
+    ok = await p; mostrarMercado();
+    if (!ok || !S.MERC?.pendente) break;
+    await new Promise(r => setTimeout(r, 800));
+  }
+  if (S.carregandoMercado) { S.carregandoMercado = false; mostrarMercado(); }
+  return ok;
+};
+function mostrarMercado() {
+  guardarFoto();
+  /* não mexe na tela enquanto a pessoa digita nela */
+  const digitando = atual === 'fechar' || atual === 'raiox' || (atual === 'plano' && !S.D.guia) || $('#dialogo').open || document.activeElement?.matches?.('#conteudo input, #conteudo select, #conteudo textarea');
+  if (S.D.pronto && !digitando) app.redesenhar(); else if (S.D.pronto) renderNav();
+}
+function lerEndereco() { const [v, a] = location.hash.slice(1).split('/'); atual = v in TELAS ? v : 'painel'; arg = a || null; }
+
+/* ---------- preferências da tela ---------- */
+const pref = (k, v) => { try { localStorage.setItem('tino-app:' + k, v); } catch (e) { /* segue sem guardar */ } };
+const lerPref = k => { try { return localStorage.getItem('tino-app:' + k); } catch (e) { return null; } };
+
+const confirmar = new Map();
+function pedirDeNovo(b, chave, texto) {
+  if (confirmar.has(chave)) { clearTimeout(confirmar.get(chave)); confirmar.delete(chave); return true; }
+  const antes = b.innerHTML; b.classList.add('confirmar'); b.innerHTML = ic('aviso', 18) + texto;
+  confirmar.set(chave, setTimeout(() => { confirmar.delete(chave); if (b.isConnected) { b.classList.remove('confirmar'); b.innerHTML = antes; } }, 5000));
+  return false;
+}
+function trocarTudo(novo, msg) {
+  const antes = copia(), era = S.D; S.D = novo; const ok = salvar(); K.reiniciarComeco();
+  fecharDialogo(); if (novo.pronto) app.irPara('painel'); else desenhar(true);
+  if (!ok) toast('Não consegui salvar neste navegador.', 'erro');
+  else if (era.pronto && !era.exemplo) toast(msg, 'ok', { rotulo: 'Desfazer', fn: () => { restaurar(antes); app.irPara('painel'); } }); else if (msg) toast(msg);
+  if (novo.pronto) app.atualizarMercado();
+}
+
+/* ---------- perguntas do plano ----------
+   No primeiro acesso cada pergunta entra no histórico do navegador, para o botão voltar dele funcionar. */
+function passoNoHistorico(p) { if (!S.D.pronto) history.pushState({ q: p }, '', location.hash || '#'); }
+const limparPasso = () => history.replaceState(null, '', location.hash || '#');
+function respondeu(id, v) {
+  if (S.D.guia) return P.salvarPergunta(id, v);
+  if (!P.avancar(id, v)) return;
+  if (P.fluxoNoFim()) return entrarNoTino();
+  passoNoHistorico(P.passoFluxo()); desenhar(true);
+}
+/* respondeu tudo: salva o plano. No primeiro acesso a pessoa cai no painel; em "Meu plano", vê o plano ali mesmo */
+function entrarNoTino() {
+  const novo = !S.D.pronto; P.usarPlano(novo); if (novo) limparPasso();
+  app.irPara(novo ? 'painel' : 'plano'); if (novo) app.atualizarMercado(); else toast('Plano salvo.');
+}
+
+/* ---------- cliques ---------- */
+const ACOES = {
+  'fechar-dialogo': fecharDialogo,
+  'tema': () => { const n = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro'; document.documentElement.dataset.tema = n; pref('tema', n); app.redesenhar(); },
+  'tutorial': () => T.abrirTutorial(chaveTut()), 'tutorial-de-novo': () => { T.recomecarTutorial(); toast('Pronto. Cada tela vai se explicar de novo.'); T.talvezTutorial(chaveTut()); },
+  'termo': b => T.abrirTermo(b, APRENDA.glossario),
+  'pri-ok': b => { if (!S.D.passos.includes(b.dataset.id)) S.D.passos.push(b.dataset.id); salvar(); desenhar(false); const p = $('#pri-' + proximoPasso(b.dataset.id)); p?.scrollIntoView({ block: 'center' }); $('summary', p)?.focus({ preventScroll: true }); },
+  'pri-ocultar': () => mudou('Passo a passo escondido.', () => S.D.passos.push('oculto')),
+  'privacidade': () => { pref('privado', document.body.classList.toggle('privado') ? '1' : ''); app.redesenhar(); },
+  'menu': () => { pref('menu', document.body.classList.toggle('menu-fechado') ? 'fechado' : ''); renderNav(); if (atual === 'painel') setTimeout(() => depoisPainel(false), 450); },
+  'nav-mais': b => { const f = $('#folhaMais'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) $('button', f).focus(); },
+  'atualizar-mercado': async () => { const ok = await app.atualizarMercado(true); toast(ok ? 'Dados do mercado atualizados.' : 'Não consegui buscar os dados agora.', ok ? 'ok' : 'erro'); },
+  'novo-ativo': () => F.abrirAtivo(), 'editar-ativo': b => F.abrirAtivo(b.dataset.id), 'apagar-ativo': b => pedirDeNovo(b, 'ativo', 'Apagar mesmo?') && F.apagarAtivo(b.dataset.id),
+  'mov': b => F.abrirMovimento({ ativo: b.dataset.ativo, classe: b.dataset.classe, tipo: b.dataset.tipo || 'compra', valor: b.dataset.valor ? +b.dataset.valor : null }),
+  'editar-mov': b => F.abrirMovimento({ id: b.dataset.id }), 'apagar-mov': b => F.apagarMovimento(b.dataset.id),
+  'nova-meta': () => F.abrirMeta(), 'editar-meta': b => F.abrirMeta(b.dataset.id), 'apagar-meta': b => F.apagarMeta(b.dataset.id),
+  'abrir-divisao': () => F.abrirDivisao(), 'abrir-painel': () => F.abrirPainel(),
+  'tipo-novo': () => F.mexerTipo('novo'), 'tipo-sobe': b => F.mexerTipo('sobe', +b.dataset.i), 'tipo-desce': b => F.mexerTipo('desce', +b.dataset.i), 'tipo-tira': b => F.mexerTipo('tira', +b.dataset.i),
+  'cartao-sobe': b => F.mexerCartao(-1, +b.dataset.i), 'cartao-desce': b => F.mexerCartao(1, +b.dataset.i),
+  'ler': b => app.irPara('aprenda', b.dataset.id || null),
+  'tirar-codigo': b => mudou(`${b.dataset.id} saiu da lista.`, () => { S.D.acompanhar = S.D.acompanhar.filter(c => c !== b.dataset.id); }),
+  'exportar': exportar, 'exportar-csv': exportarCsv,
+  'apagar-tudo': b => pedirDeNovo(b, 'tudo', 'Apagar tudo mesmo?') && (T.recomecarTutorial(), trocarTudo(modelo(), 'Tudo apagado.')),
+  'sair-exemplo': () => trocarTudo(modelo(), ''), 'ver-exemplo': () => trocarTudo(exemplo(), ''),
+  'comeco-pular': () => { S.D.pronto = true; salvar(); P.largarPlano(); limparPasso(); app.irPara('painel'); app.atualizarMercado(); },
+  'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
+  'organizar': () => E.abrirOrganizar(), 'extrato-guia': () => X.abrirGuia(), 'extrato-depois': () => X.lembrarDepois(),
+  'anotar': () => E.abrirAnotar(), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
+  'q-resp': b => respondeu(b.dataset.q, b.dataset.v),
+  'q-voltar': () => { if (!S.D.pronto && history.state?.q) return history.back(); const f = P.passoFluxo(); if (f.i > 0) P.irFluxo(P.passoAtras()); else return app.irPara('painel'); desenhar(true); },
+  'q-mudar': b => P.abrirPergunta(b.dataset.q),
+  'plano-longo': () => app.irPara('aporte'),
+  'f-passo': b => { M.irPasso(+b.dataset.i); desenhar(true); }, 'f-depois': () => M.deixarGastos(), 'f-apagar': b => pedirDeNovo(b, 'mes', 'Apagar mesmo?') && M.apagarMes(),
+  'f-sugestao': () => { M.usarSugestao(); desenhar(false); $('#formFechar [data-fv]')?.focus({ preventScroll: true }); }, 'f-gastos': b => { M.preencherGastos(b.dataset.como); desenhar(false); $(`[data-acao="f-gastos"][data-como="${b.dataset.como}"]`)?.focus({ preventScroll: true }); },
+  'abrir-mes': b => { M.largarFechar(); app.irPara('fechar', b.dataset.mes); },
+  'abrir-orcamento': () => F.abrirOrcamento(), 'orc-novo': () => F.mexerOrcamento('novo'), 'orc-tira': b => F.mexerOrcamento('tira', +b.dataset.i),
+  'guardei': b => guardei(b.dataset.para, +b.dataset.valor) || toast('Não achei onde registrar. Abra Meu plano e salve de novo.', 'erro'),
+  'quitei': b => pedirDeNovo(b, 'quitei', 'Quitou mesmo?') && mudou('Parabéns! Agora o plano segue para a reserva.', () => { S.D.guia.divida = 'nao'; S.D.guia.ritmo ||= 'forte'; S.D.dividas.forEach(d => { d.quitada ||= hojeISO(); }); }),
+  'conta-nova': () => Q.abrirConta(), 'conta-editar': b => Q.abrirConta(b.dataset.id), 'conta-apagar': b => Q.apagarConta(b.dataset.id), 'contas-achadas': () => Q.abrirAchadas(), 'saldo-conta': () => Q.abrirSaldo(),
+  'conta-paguei': b => Q.paguei(b.dataset.id, b.dataset.mes), 'conta-desfaz': b => Q.desfazerPago(b.dataset.id, b.dataset.mes),
+  'divida-nova': () => V.abrirDivida(), 'divida-editar': b => V.abrirDivida(b.dataset.id), 'divida-apagar': b => V.apagarDivida(b.dataset.id), 'divida-quitei': b => pedirDeNovo(b, 'dv' + b.dataset.id, 'Quitou mesmo?') && V.quiteiDivida(b.dataset.id),
+  'sug-depois': b => esconderSugestao(b.dataset.id),
+};
+let apertou = null; // só fecha se o clique começou E terminou fora da caixa (selecionar texto não fecha)
+document.addEventListener('pointerdown', ev => { apertou = ev.target; });
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-acao], [data-ir]');
+  if (!ev.target.closest('.mais-wrap')) fecharMais();
+  if (ev.target.id === 'dialogo') return apertou === ev.target && fecharDialogo();
+  if (!b) return;
+  if (b.dataset.ir) { ev.preventDefault(); return app.irPara(b.dataset.ir); }
+  ACOES[b.dataset.acao]?.(b);
+});
+function fecharMais() { const f = $('#folhaMais'); if (f && !f.hidden) { f.hidden = true; $('[data-acao="nav-mais"]').setAttribute('aria-expanded', 'false'); return true; } return false; }
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && fecharMais()) $('[data-acao="nav-mais"]').focus();
+});
+$('#dialogo').addEventListener('close', () => { soltarToast(); $('#dialogo').innerHTML = ''; devolverFoco(); });
+
+/* ---------- formulários ---------- */
+document.addEventListener('submit', ev => {
+  const f = ev.target; if (!f.dataset.form) return; ev.preventDefault();
+  if (f.dataset.form === 'pergunta') return respondeu(f.dataset.q);
+  if (f.dataset.form === 'fechar') { if (M.seguirFechar()) desenhar(true); return; }
+  if (f.dataset.form === 'acompanhar') {
+    const c = $('#k-codigo').value.trim().toUpperCase();
+    if (!codigoOk(c)) return toast('O código tem 4 letras e um número, como ABCD3 ou ABCD11.', 'erro');
+    if (S.D.acompanhar.includes(c)) return toast('Você já acompanha esse código.', 'erro');
+    if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
+    mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
+  }
+  (E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+});
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (t.id === 'ap-valor') { const x = t.value.trim(); mudarAporte(x === '' ? null : parseValor(x)); refazerAporte(); }
+  if (t.form?.dataset.form === 'fechar' && t.tagName === 'INPUT') M.mexeuFechar(t);
+  if (t.id === 'v-renda' && mudarViver(t)) salvar();
+  if (t.dataset?.gv || t.dataset?.gn) P.gastosPergunta.mexeu();
+  if (t.dataset?.gv || t.id === 'q-renda') P.mexeuFluxo(t);
+  if (t.dataset?.novo) P.mexeuNovo(t);
+  if (t.id === 'an-txt') E.mexeuAnotar(t);
+  if (t.dataset?.se !== undefined) E.mexeuSe();
+  if (t.dataset?.sim !== undefined) simular();
+  if (t.dataset?.comp !== undefined) refazerComparador();
+  if (t.dataset?.div !== undefined) V.refazerDividas();
+  if (t.dataset?.t) { F.lerRascunho(); F.erroTipos(''); }
+  if (t.id === 'm-valor') F.ajustarMovimento();
+  if (t.id === 'c-glossario') { const q = semAcento(t.value); let n = 0; $$('.glossario > div').forEach(d => { d.hidden = !semAcento(d.textContent).includes(q); n += !d.hidden; }); $('#gloVazio').hidden = n > 0; }
+});
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (t.name === 'r-ritmo') P.trocarRitmo(t.value);
+  if (t.name === 'q-falta') { P.gastosPergunta.mexeu(); P.mexeuFluxo(t); }
+  if (t.dataset?.imp !== undefined) { E.mexeuImportacao(); P.mexeuNaRevisao(); }
+  if (t.dataset?.novo) setTimeout(() => { if (t.isConnected) P.salvarNovo(t); });   // espera o foco ir para o próximo campo
+  if (t.id === 'an-cat') E.mexeuAnotar(t);
+  if (t.name === 'banco') X.escolherBanco(t.value);
+  if (['extrato', 'x-extrato', 'g-extrato'].includes(t.id) && t.files[0]) {
+    const f = t.files[0];
+    try { if (t.id !== 'g-extrato') await E.abrirImportacao(f); else { const r = await P.gastosPergunta.extrato(f); if (r.msg) toast(r.msg); else desenhar(true); } } catch (e) { toast(e.message, 'erro'); }
+    t.value = '';
+  }
+  if (t.id === 'f-mes') { M.trocarMes(t.value); desenhar(false); $('#f-mes')?.focus(); }
+  if (t.dataset?.trocaModo) F.trocarModo(t);
+  if (t.id === 'm-ativo' || t.name === 'm-tipo') F.ajustarMovimento();
+  if (t.id === 'f-ativo') { filtrarMov(t.value); app.redesenhar(); }
+  if (t.id === 'arquivo' && t.files[0]) {
+    try {
+      if (t.files[0].size > 10e6) throw new Error('Esse arquivo é grande demais para ser uma cópia do Tino.');
+      const { normalizar } = await import('./estado.js'); let x; try { x = JSON.parse(await t.files[0].text()); } catch (e) { throw new Error('Este arquivo não é uma cópia do Tino.'); }
+      const D = normalizar(x); D.pronto = true; trocarTudo(D, 'Cópia aberta.');
+    } catch (e) { toast(e.message, 'erro'); }
+    t.value = '';
+  }
+});
+const rosca = liga => ev => { const s = ev.target.closest?.('[data-seg]'); if (s) focoRosca(s.closest('.rosca'), liga ? s.dataset.seg : null); };
+document.addEventListener('pointerover', rosca(true)); document.addEventListener('pointerout', rosca(false));
+document.addEventListener('focusin', rosca(true)); document.addEventListener('focusout', rosca(false));
+
+/* ---------- janela ---------- */
+addEventListener('popstate', ev => {
+  if (!S.D.pronto) { fecharDialogo(); K.irComeco(ev.state?.q); return desenhar(true); }
+  fecharDialogo(); P.largarPlano(); lerEndereco(); desenhar(true);
+});
+let tr, larg = innerWidth;
+addEventListener('resize', () => { clearTimeout(tr); tr = setTimeout(() => { if (innerWidth === larg || !S.D.pronto) return; larg = innerWidth; renderNav(); if (atual === 'painel') depoisPainel(false); }, 150); });
+/* outra aba mudou os dados: esta acompanha, para uma não apagar o que a outra salvou */
+addEventListener('storage', ev => { if (ev.key === CONFIG.chaveDados) { carregar(); fecharDialogo(); app.redesenhar(); } });
+
+/* ---------- começo ---------- */
+if (lerPref('privado')) document.body.classList.add('privado');
+if (lerPref('menu') === 'fechado') document.body.classList.add('menu-fechado');
+$('#marca').innerHTML = simbolo('l') + palavra;
+T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); lerEndereco(); desenhar(true);
+if (S.erroDados) toast('Não consegui ler o que estava salvo. Se tiver uma cópia, abra em Ajustes.', 'erro');
+app.atualizarMercado();

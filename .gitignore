@@ -1,0 +1,10 @@
+# Só vai para o GitHub o que a versão de teste online precisa.
+/*
+!/.gitignore
+!/.github/
+!/web/
+!/publicar/
+!/servidor.py
+!/README.md
+web/api/
+__pycache__/

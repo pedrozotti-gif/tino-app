@@ -1,0 +1,175 @@
+/* Meus gastos: "Este mês" (anotar, importar e acompanhar ao vivo) e "Raio-X" (para onde vai, e se, fôlego, assinaturas e comparação). */
+import { $, $$, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtN, fmtPp, fmtData, cap, nomeMes, plural, novoId, toast } from '../util.js';
+import { S, MAX_LANC, comPessoas } from '../estado.js';
+import { hojeISO, mesDe, soma } from '../calculos.js';
+import { montarPlano } from '../plano.js';
+import * as G from '../gastos.js';
+import { topo, vazio, abas, termo, minhaCarteira, abrirDialogo, mudou } from '../nucleo.js';
+import { respostasVivas, classeReserva, gravarGuia } from '../guia.js';
+import { listaPesadas } from './gastosplano.js';
+import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, rotuloGuardado } from './importacao.js';
+import { meses as emMeses } from './plano.js';
+import { ABAS_GASTOS, saiuDaConta } from './contas.js';
+import { ACEITA, faixaLembrete } from './extrato.js';
+
+const M = v => `<span class="m">${fmt0(v)}</span>`, ABAS = ABAS_GASTOS;
+const emOrdem = l => [...l].sort((a, b) => a.data.localeCompare(b.data));
+const optsCat = () => S.D.orcamento.map(c => [c.id, c.nome]);
+const importar = () => `<label class="btn arq">${ic('subir', 18)}Importar extrato<input type="file" id="extrato" ${ACEITA}></label>`;
+const card = (id, titulo, corpo, { s = 's6', acao = '', classe = '' } = {}) => `<section class="card ${s} ${classe}" aria-labelledby="h-${id}"><div class="card-cab"><h2 id="h-${id}">${titulo}</h2>${acao}</div>${corpo}</section>`;
+
+/* ===================================================================== ESTE MÊS */
+/* quanto dá para gastar por dia, usado aqui e no painel */
+export function resumoVivo(v) {
+  const n = nomeMes(v.mes), passou = v.livre != null && v.livre < -.5;
+  const num = v.porDia == null ? fmt0(v.gasto) : passou ? fmt0(-v.livre) : fmt0(v.porDia);
+  const rot = v.porDia == null ? `Você já gastou em ${n}` : passou ? `Passou do combinado em ${n}` : 'Você pode gastar';
+  const frase = v.porDia == null ? 'Defina um limite por categoria e o Tino diz quanto dá para gastar por dia.' : passou ? 'Segure o que puder até o fim do mês: cada gasto evitado agora conta.' : `Até o fim de ${n}, já separando as contas fixas. ${v.desde > 1 ? `O que você gastou antes do dia ${v.desde} não está anotado, então a conta vale daí em diante.` : v.restam === 1 ? 'Hoje é o último dia.' : `Faltam ${v.restam} dias.`}`;
+  return { rot, num, passou, unid: v.porDia == null || passou ? '' : 'por dia', frase };
+}
+export const avisosDeLimite = v => v.cats.filter(x => x.estado).sort((a, b) => (b.estado === 'passou') - (a.estado === 'passou') || b.gasto / b.limite - a.gasto / a.limite);
+const barras = v => {
+  const L = v.cats.filter(x => x.gasto || x.limite), mx = Math.max(1, ...L.map(x => x.gasto));
+  return `<ul class="barras b-gastos">${L.map(({ c, gasto, limite, estado }) => `<li><div class="cab-b"><span>${esc(c.nome)}${estado ? ` <span class="selo ${estado === 'passou' ? 'vermelho' : 'amarelo'}">${estado === 'passou' ? 'passou' : 'perto do limite'}</span>` : ''}</span><span class="${estado === 'passou' ? 'neg' : 'muted'} m">${fmt0(gasto)}${limite ? ` de ${fmt0(limite)}` : ''}</span></div><div class="trilho" aria-hidden="true"><div class="ench" style="width:${Math.min(100, gasto / (limite || mx) * 100)}%;background:${estado === 'passou' ? 'var(--negative)' : `var(--${c.cor})`}"></div></div></li>`).join('')}</ul>`;
+};
+const itemLanc = l => { const c = G.catDe(l.cat, S.D.orcamento); return `<li><button type="button" class="mov" data-acao="lanc-editar" data-id="${l.id}" aria-label="Editar: ${esc(l.desc || c.nome)}, ${fmt(l.valor)}"><span class="mov-ic lanc-ic"><i class="bola" style="background:var(--${c.cor})"></i></span><span class="mov-nome"><strong>${esc(l.desc || c.nome)}</strong><small>${esc(c.nome)}</small></span><span class="mov-val"><strong class="m">${fmt(l.valor)}</strong><small>${fmtData(l.data).slice(0, 5)}</small></span></button></li>`; };
+
+const formAnotar = () => `<form data-form="anotar" class="anotar" novalidate>${campo({ id: 'an-txt', rotulo: 'O que você gastou?', ph: 'Ex.: 30 mercado', dica: 'escreva do seu jeito: "ontem uber 18,90"', attrs: 'maxlength="100" enterkeyhint="done"' })}
+    ${seletor({ id: 'an-cat', rotulo: 'Categoria', opcoes: [['', 'O Tino reconhece'], ...optsCat()] })}<p class="an-previa" id="anPrevia" role="status"></p><button type="submit" class="btn btn-primario">${ic('mais', 18)}Anotar</button></form>`;
+let catMexida = false;   // a pessoa escolheu a categoria, em vez de aceitar a reconhecida
+const lerAn = () => G.lerAnotacao($('#an-txt').value, hojeISO(), S.D.orcamento, S.D.regrasGasto);
+export function mexeuAnotar(t) {
+  if (t.id === 'an-cat') catMexida = !!t.value;
+  const a = lerAn(), cat = catMexida ? $('#an-cat').value : a.cat;
+  if (!catMexida) $('#an-cat').value = a.valor && a.desc ? a.cat : '';
+  $('#anPrevia').innerHTML = a.valor ? `${ic('ok', 16)}<span><strong class="m">${fmt(a.valor)}</strong> em ${esc(G.catDe(cat, S.D.orcamento).nome)}, ${a.data === hojeISO() ? 'hoje' : fmtData(a.data).slice(0, 5)}</span>` : '';
+}
+function anotar(f) {
+  const a = lerAn(), sel = $('#an-cat').value, e = {};
+  if (!a.valor) e['an-txt'] = 'Faltou o valor. Ex.: 30 mercado'; else if (a.valor > 1e7) e['an-txt'] = 'Confira o valor.'; else if (a.data > hojeISO()) e['an-txt'] = 'Essa data ainda não chegou.';
+  if (mostrarErros(f, e)) return;
+  const cat = catMexida && sel ? sel : a.cat, c = G.catDe(cat, S.D.orcamento), k = G.chaveDe(a.desc); catMexida = false;
+  mudou(`${fmt(a.valor)} em ${c.nome}.`, () => {
+    if (k && cat !== a.cat) S.D.regrasGasto[k] = cat;
+    saiuDaConta(a.data, a.valor);
+    S.D.lancamentos = emOrdem([...S.D.lancamentos, { id: novoId(), data: a.data, valor: a.valor, cat: c.id, desc: a.desc, origem: 'mao' }]).slice(-MAX_LANC);
+  });
+  $('#an-txt')?.focus({ preventScroll: true });
+}
+export function abrirAnotar() { catMexida = false; abrirDialogo('Anotar um gasto', 'O Tino reconhece a categoria pelo que você escreve.', formAnotar()); }
+
+/* gastos do extrato que o Tino não soube o que são */
+function faixaOrganizar() {
+  const n = G.porOrganizar(S.D).length; if (!n) return '';
+  return `<div class="lembrete">${ic('lista', 20)}<div><strong>${plural(n, 'gasto precisa', 'gastos precisam')} da sua ajuda</strong><p>O banco só mostrou o nome. Diga o que foi e o Tino lembra nas próximas vezes.</p></div><div class="lembrete-ac"><button type="button" class="btn" data-acao="organizar">Organizar</button></div></div>`;
+}
+/* o dinheiro que saiu da conta mas continua sendo da pessoa */
+function cartaoGuardado(mes) {
+  const { L, total } = G.guardadoNoMes(S.D, mes); if (!L.length) return '';
+  const [rot, v] = rotuloGuardado(total), por = {}; L.forEach(g => { const k = g.desc.replace(/^(aplicação|resgate|aplicacao) (?=\S)/i, ''); por[k] = (por[k] || 0) + g.valor; });
+  return card('gua', `${rot} em ${nomeMes(mes)}`, `<p class="gua-v m">${fmt0(v)}</p><p class="muted">Não conta como gasto: o dinheiro continua seu. É o que você aplicou menos o que resgatou.</p><ul class="lista-gua">${Object.entries(por).filter(([, x]) => Math.abs(x) >= .5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6).map(([k, x]) => `<li><span>${esc(k)}</span><strong class="m ${x < 0 ? 'neg' : 'pos'}">${x < 0 ? '−' : '+'}${fmt(Math.abs(x))}</strong></li>`).join('')}</ul>${total > .5 ? `<button type="button" class="link" data-acao="mov" data-tipo="compra" data-valor="${total}">${ic('mais', 16)}Registrar na Carteira</button>` : ''}`, { s: 's12', classe: 'c-guardado' });
+}
+export function vGastos() {
+  const D = S.D, v = G.mesAoVivo(D, hojeISO()), r = resumoVivo(v), L = D.lancamentos.filter(l => mesDe(l.data) === v.mes).reverse(), n = nomeMes(v.mes), comLim = v.cats.some(x => x.limite); catMexida = false;
+  const st = (t, x) => `<div><dt>${t}</dt><dd class="m">${x}</dd></div>`;
+  return `${topo('Meus gastos', 'Anote em segundos ou traga o extrato do banco', importar())}${abas(ABAS, 'gastos', 'Meus gastos')}${faixaLembrete() || faixaOrganizar()}<div class="grid entrar gastos-tela">
+    <section class="card cartao-roxo s7 vivo-heroi" aria-labelledby="h-vivo"><h2 id="h-vivo" class="rotulo">${r.rot}</h2><div class="valor-heroi"><span class="m">${r.num}</span>${r.unid ? ` <span class="por-mes">${r.unid}</span>` : ''}</div><p class="heroi-frase">${r.frase}</p>
+      <dl class="heroi-stats">${st('Gastou até hoje', fmt0(v.gasto))}${st('Combinado', v.limite ? fmt0(v.limite) : '—')}${st('Previsão do mês', v.previsao ? fmt0(v.previsao) : '—')}</dl>${v.previsao && v.limite ? `<p class="pequeno vivo-prev">${v.previsao > v.limite + 1 ? `Neste ritmo, ${n} fecha ${M(v.previsao - v.limite)} acima do combinado.` : `Neste ritmo, ${n} fecha dentro do combinado.`}</p>` : v.gasto && !v.previsao ? '<p class="pequeno vivo-prev">A previsão aparece depois de 5 dias de anotações.</p>' : ''}</section>
+    ${card('anotar', 'Anotar um gasto', formAnotar(), { s: 's5', classe: 'c-anotar' })}
+    ${card('limites', `${cap(n)} por categoria`, comLim || v.gasto ? barras(v) + (comLim ? '' : '<p class="muted pequeno nota">Sem limites definidos, a barra compara as categorias entre si.</p>') : vazio('lista', 'Nada por aqui ainda', 'Anote o primeiro gasto ou importe o extrato. Os limites vêm do seu plano.', D.guia ? '' : '<button type="button" class="btn" data-ir="plano">Montar meu plano</button>'), { s: 's7', acao: '<button type="button" class="link" data-acao="abrir-orcamento">Mudar limites</button>' })}
+    ${card('lanc', 'Gastos anotados', L.length ? `<ul class="lista-mov">${L.slice(0, 8).map(itemLanc).join('')}</ul>${L.length > 8 ? `<details class="mais"><summary>Ver todos (${L.length})</summary><ul class="lista-mov">${L.slice(8).map(itemLanc).join('')}</ul></details>` : ''}` : `<p class="muted">Nenhum gasto em ${n}. O extrato em OFX ou CSV traz tudo de uma vez, já com a categoria. O arquivo é lido aqui e não sai do seu aparelho.</p>`, { s: 's5', acao: '<button type="button" class="link" data-acao="extrato-guia">Como baixar</button>' })}${cartaoGuardado(v.mes)}
+  </div>`;
+}
+
+/* ---------- editar um gasto ---------- */
+export function abrirLanc(id) {
+  const l = S.D.lancamentos.find(x => x.id === id); if (!l) return;
+  const k = G.chaveDe(l.desc), iguais = k ? S.D.lancamentos.filter(x => x.id !== id && G.chaveDe(x.desc) === k).length : 0;
+  abrirDialogo('Editar gasto', l.origem === 'extrato' ? 'Veio do extrato.' : '', `<form data-form="lanc" data-id="${l.id}" novalidate><div class="campos c2">${campo({ id: 'l-desc', rotulo: 'O que foi', valor: l.desc, attrs: 'maxlength="80"', classe: 'inteiro' })}${campo({ id: 'l-valor', rotulo: 'Valor', tipo: 'dinheiro', valor: valorInput(l.valor) })}${campo({ id: 'l-data', rotulo: 'Dia', tipo: 'date', valor: l.data, attrs: `max="${hojeISO()}"` })}${seletor({ id: 'l-cat', rotulo: 'Categoria', opcoes: optsCat(), valor: G.catDe(l.cat, S.D.orcamento).id, classe: 'inteiro', dica: iguais ? `se mudar, ${plural(iguais, 'gasto parecido muda', 'gastos parecidos mudam')} junto, e os próximos também` : k ? 'se mudar, o Tino lembra na próxima vez' : '' })}</div>
+    <div class="dlg-rodape"><button type="button" class="btn btn-perigo" data-acao="lanc-apagar" data-id="${l.id}">${ic('lixo', 18)}Apagar</button><button type="submit" class="btn btn-primario">${ic('ok', 18)}Salvar</button></div></form>`);
+}
+function salvarLanc(f) {
+  const D = S.D, l = D.lancamentos.find(x => x.id === f.dataset.id), v = parseValor($('#l-valor').value), data = $('#l-data').value, cat = $('#l-cat').value, desc = $('#l-desc').value.trim(), e = {};
+  if (!(v > 0) || v > 1e8) e['l-valor'] = 'Coloque um valor.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data > hojeISO()) e['l-data'] = 'Escolha um dia até hoje.';
+  if (mostrarErros(f, e)) return;
+  const antiga = G.catDe(l.cat, D.orcamento).id, k = G.chaveDe(l.desc);
+  mudou('Gasto salvo.', () => {
+    if (k && cat !== antiga) { D.regrasGasto[k] = cat; D.lancamentos.forEach(x => { if (G.chaveDe(x.desc) === k) x.cat = cat; }); }
+    Object.assign(l, { valor: v, data, cat, desc }); D.lancamentos = emOrdem(D.lancamentos);
+  });
+}
+export const apagarLanc = id => mudou('Gasto apagado.', () => { S.D.lancamentos = S.D.lancamentos.filter(l => l.id !== id); });
+
+/* ---------- importar o extrato: mostra o que achou, pergunta só o que não reconheceu e guarda ---------- */
+let IMP = null;
+const pe = t => `<div class="dlg-rodape"><button type="button" class="btn btn-ghost" data-acao="fechar-dialogo">Cancelar</button><button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
+export async function abrirImportacao(arquivo) {
+  const cats = comPessoas(S.D.orcamento.map(c => ({ ...c }))), I = await lerArquivo(arquivo, cats);
+  if (!I.novos.length && !I.guardado.length && I.repetidos) return mudou('Todos os gastos desse arquivo já estão no Tino.', () => Object.assign(S.D.extrato, { em: hojeISO(), depois: null }));
+  if (!I.novos.length && !I.guardado.length) return toast('Não há gastos nesse arquivo, só entradas e transferências.', 'erro');
+  IMP = I; abrirDialogo(I.novos.length ? `Achei ${plural(I.novos.length, 'gasto', 'gastos')}` : 'Nenhum gasto novo', `De ${fmtData(I.de)} a ${fmtData(I.ate)}.`, `<form data-form="importar" novalidate>${revisaoHtml(I, cats)}${pe('Guardar')}`, true);
+}
+/* o que já entrou e ficou sem resposta: a mesma revisão, só com as perguntas */
+export function abrirOrganizar() {
+  const L = G.porOrganizar(S.D), cats = comPessoas(S.D.orcamento.map(c => ({ ...c }))); if (!L.length) return;
+  IMP = { novos: L.map(l => ({ ...l, certo: false, cat: / \([^)]+\)$/.test(l.desc) && /^Pix para /.test(l.desc) ? 'meu' : G.catDe(l.cat, cats).id })), guardado: [], recebidos: [], fora: {}, repetidos: 0, mapa: {}, de: L[0].data, ate: L.at(-1).data, existentes: new Set(L.map(l => l.id)) };
+  abrirDialogo('Organizar os gastos', 'Só os que o Tino não reconheceu.', `<form data-form="importar" novalidate>${revisaoHtml(IMP, cats, true)}${pe('Salvar')}`, true);
+}
+export const mexeuImportacao = () => mexeuRevisao(IMP);
+function guardarImportacao() {
+  if (!IMP) return;
+  const I = lerEscolhas(IMP), { lancamentos, guardados, regras } = fecharRevisao(I), org = I.existentes; IMP = null;
+  mudou(org ? 'Gastos organizados.' : lancamentos.length ? `${plural(lancamentos.length, 'gasto guardado', 'gastos guardados')}.` : 'Extrato guardado.', () => {
+    const D = S.D; if (!org) Object.assign(D.extrato, { em: hojeISO(), depois: null });
+    if (lancamentos.some(l => l.cat === 'pessoas')) comPessoas(D.orcamento);
+    Object.assign(D.regrasGasto, regras); D.lancamentos = emOrdem([...D.lancamentos.filter(l => !org?.has(l.id)), ...lancamentos]).slice(-MAX_LANC); D.guardados = emOrdem([...D.guardados, ...guardados]).slice(-MAX_LANC);
+  });
+}
+
+/* ===================================================================== RAIO-X */
+const SE = { id: null, corte: 30 };
+const rotMes = n => { const r = Math.round(n * 10) / 10; return r < 1 ? 'menos de 1 mês' : `${fmtN(r, 1)} ${r < 2 ? 'mês' : 'meses'}`; };
+const itemSe = t => t.itens.find(i => i.id === SE.id) || [...t.itens].sort((a, b) => (b.grupo === 'ajustavel') - (a.grupo === 'ajustavel') || b.valor - a.valor)[0];
+function resSe(t) {
+  const i = itemSe(t), v = Math.round(i.valor * SE.corte / 100), g = S.D.guia, noPlano = g?.gastos?.[i.id] > 0; if (!v) return '<p class="muted">Arraste a barra para ver o efeito.</p>';
+  const novo = Math.round(i.valor - v); let plano = '';
+  if (noPlano && g.divida !== 'cara') {
+    /* o plano como está contra o plano com este gasto no valor novo */
+    const x = respostasVivas(), mA = mesDe(hojeISO()), y = { ...x, valor: null, itens: x.itens.map(k => k.id === i.id ? { ...k, novo } : k) }, n = z => { const E = montarPlano(z, mA).etapas; return (E.find(e => e.id === 'reserva') || E.find(e => e.id === 'umMes'))?.n; }, na = n(x), nb = n(y);
+    if (na > 0 && nb > 0 && nb < na) plano = `<p>No seu plano, a reserva ficaria pronta em <strong>${emMeses(nb)}</strong>, e não em ${emMeses(na)}.</p>`;
+  }
+  return `<p class="muted">${esc(i.nome)}: de ${M(i.valor)} para ${M(i.valor - v)}. Você guardaria</p><dl class="se-nums"><div><dt>por mês</dt><dd class="m">${fmt0(v)}</dd></div><div><dt>em 1 ano</dt><dd class="m">${fmt0(v * 12)}</dd></div><div class="se-dez"><dt>em 10 anos</dt><dd class="m">${fmt0(G.efeito(v, 10))}</dd></div></dl>${plano}<p class="muted pequeno">Em 10 anos, supondo 4% ao ano acima da ${termo('Inflação', 'inflação')}, em dinheiro de hoje. É uma conta, não uma promessa.</p>
+    ${noPlano ? `<button type="button" class="btn" data-acao="se-combinar" data-id="${i.id}" data-valor="${novo}">${ic('ok', 18)}Combinar ${fmt0(novo)} no meu plano</button>` : ''}`;
+}
+export function mexeuSe() { const t = G.gastoTipico(S.D, hojeISO()); if (!t || !$('#seRes')) return; SE.id = $('#se-item').value; SE.corte = +$('#se-corte').value; $('#se-corte-v').textContent = SE.corte + '%'; $('#seRes').innerHTML = resSe(t); }
+export const combinarSe = (id, valor) => mudou(`${G.catDe(id, S.D.orcamento).nome}: combinado ${fmt0(valor)} por mês.`, () => gravarGuia({ ...respostasVivas(), alvoReserva: null, valor: null, novos: { ...S.D.guia.novos, [id]: valor } }));
+
+export function vRaioX() {
+  const D = S.D, h = hojeISO(), t = G.gastoTipico(D, h), cabeca = topo('Meus gastos', 'Para onde vai o seu dinheiro e o que dá para mudar', importar()) + abas(ABAS, 'raiox', 'Meus gastos');
+  if (!t?.itens.length) return `${cabeca}<section class="card">${vazio('lista', 'O Raio-X precisa dos seus gastos', 'Diga quanto gasta em cada coisa, ou importe o extrato de um mês inteiro.', `<button type="button" class="btn btn-primario" ${D.guia ? 'data-acao="q-mudar" data-q="gastos"' : 'data-ir="plano"'}>${ic('lista', 18)}Achar os meus gastos</button>`)}</section>`;
+  const renda = D.guia?.renda || 0, r = G.raioX(t.itens, renda), C = minhaCarteira(), c = classeReserva(), tem = c ? C.classes[c.id] || 0 : 0, f = G.folego(tem, t.itens), rec = G.recorrentes(D, h), cmp = G.compararMeses(D, h), i = itemSe(t), soEss = !t.itens.some(x => x.grupo === 'ajustavel') || r.pE >= 85;
+  const parte = (n, v, p, cor, x) => `<li><span class="tag"><i style="background:${cor}"></i>${n}</span><strong>${fmtPp(Math.round(p))}</strong><span class="m">${fmt0(v)}</span><small>${x}</small></li>`, mx = r.maiores[0].valor, pE = Math.round(r.pE), pA = Math.round(r.pA);
+  return `${cabeca}<div class="grid entrar raiox-tela">
+    <section class="card s7" aria-labelledby="h-rx"><div class="card-cab"><h2 id="h-rx">Raio-X do seu mês</h2><span class="selo cinza">${t.de === 'meses' ? (t.n === 1 ? 'último mês completo' : `média de ${t.n} meses`) : 'pelas suas respostas'}</span></div>
+      <p class="rx-total"><strong class="m numero">${fmt0(r.total)}</strong> <span class="muted">por mês, ou ${M(r.total * 12)} em um ano</span></p>
+      <div class="empilhada" aria-hidden="true"><span style="width:${r.pE}%;background:var(--k1)"></span><span style="width:${r.pA}%;background:var(--k5)"></span>${r.livre ? `<span style="width:${r.pL}%;background:var(--k3)"></span>` : ''}</div>
+      <ul class="rx-partes">${parte('Essencial', r.essencial, pE, 'var(--k1)', 'contas que não dá para parar')}${parte('Dá para ajustar', r.ajustavel, pA, 'var(--k5)', 'muda conforme a sua vontade')}${renda ? parte('Fica com você', r.livre, r.livre ? 100 - pE - pA : 0, 'var(--k3)', 'para guardar e investir') : ''}</ul>
+      ${r.passa ? `<p class="status-meta falta">${ic('aviso', 18)}<span>Os gastos passam o que você ganha em <strong class="m">${fmt0(r.passa)}</strong> por mês.</span></p>` : ''}</section>
+    ${card('fol', 'Seu fôlego', tem > 0 ? `<p class="muted">Se a renda parasse hoje, sua reserva de ${M(tem)} pagaria:</p><dl class="fol"><div><dt>Vivendo como hoje</dt><dd>${rotMes(f.hoje)}</dd></div><div><dt>Só com o essencial</dt><dd>${f.essencial ? rotMes(f.essencial) : '—'}</dd></div></dl><p class="muted pequeno">Quanto mais leve o mês, mais longe a mesma reserva vai.</p>` : vazio('escudo', 'Ainda sem fôlego', `Com 1 mês guardado (${fmt0(r.total)}), um imprevisto já não vira dívida.`, '<button type="button" class="btn" data-ir="plano">Ver meu plano</button>'), { s: 's5', classe: 'c-folego' })}
+    ${card('se', 'E se você gastasse menos?', `${seletor({ id: 'se-item', rotulo: 'Em quê', opcoes: t.itens.map(x => [x.id, x.nome]), valor: i.id, attrs: 'data-se' })}<div class="campo"><label for="se-corte">Quanto a menos: <strong id="se-corte-v">${SE.corte}%</strong></label><input type="range" id="se-corte" min="0" max="100" step="5" value="${SE.corte}" data-se></div><div id="seRes" aria-live="polite">${resSe(t)}</div>`, { s: 's7', classe: 'c-se' })}
+    ${card('mai', 'Quanto custa por ano', `<ul class="barras b-gastos">${r.maiores.slice(0, 6).map(x => `<li><div class="cab-b"><span>${esc(x.nome)}</span><strong class="m">${fmt0(x.ano)}</strong></div><div class="trilho" aria-hidden="true"><div class="ench" style="width:${x.valor / mx * 100}%;background:${x.grupo === 'essencial' ? 'var(--k1)' : 'var(--k5)'}"></div></div><small class="muted"><span class="m">${fmt0(x.valor)}</span> por mês, ${fmtPp(Math.round(x.parte))} ${renda ? 'do que ganha' : 'do total'}</small></li>`).join('')}</ul>`, { s: 's5' })}
+    ${soEss ? card('pes', 'As contas que mais pesam', `<p class="muted">Quase tudo no seu mês é essencial. Em vez de cortar, tente pagar menos pela mesma coisa.</p>${listaPesadas(t.itens)}`, { s: 's12', classe: 'c-pesadas' }) : ''}
+    ${card('cmp', cmp?.anterior ? `${cap(nomeMes(cmp.mes))} contra ${nomeMes(cmp.anterior)}` : 'Um mês contra o outro', comparacao(cmp), { s: 's7' })}
+    ${card('ass', 'Cobranças que se repetem', rec.length ? `<p class="muted">Juntas, são ${M(soma(rec.map(x => x.valor)))} por mês, ou ${M(soma(rec.map(x => x.ano)))} por ano. Ainda usa todas?</p><ul class="rec">${rec.map(x => `<li><div><strong>${esc(x.desc)}</strong><small>${x.subiu ? `<span class="warn">subiu: era <span class="m">${fmt(x.subiu)}</span></span>` : `apareceu em ${x.meses} meses`}</small></div><span class="rec-v"><strong class="m">${fmt(x.valor)}</strong><small><span class="m">${fmt0(x.ano)}</span> por ano</small></span></li>`).join('')}</ul>` : '<p class="muted">Com dois meses de extrato, o Tino acha sozinho as assinaturas e mostra quanto pesam no ano.</p>', { s: 's5' })}
+  </div>`;
+}
+function comparacao(c) {
+  if (!c) return '<p class="muted">Aparece quando você fechar o mês ou importar um mês inteiro do extrato.</p>';
+  const li = x => `<li><span>${esc(x.c.nome)}</span><span class="muted m cmp-de">${fmt0(x.antes)} para ${fmt0(x.depois)}</span><strong class="m ${x.dif > 0 ? 'neg' : 'pos'}">${x.dif > 0 ? '+' : '−'}${fmt0(Math.abs(x.dif))}</strong></li>`, dif = c.totalAntes == null ? null : c.total - c.totalAntes;
+  return `${dif == null ? `<p>${cap(nomeMes(c.mes))} fechou em <strong class="m">${fmt0(c.total)}</strong>. Com mais um mês, o Tino compara os dois.</p>` : `<p>${Math.abs(dif) < 1 ? 'Você gastou praticamente o mesmo.' : `Você gastou <strong class="${dif > 0 ? 'neg' : 'pos'}"><span class="m">${fmt0(Math.abs(dif))}</span> a ${dif > 0 ? 'mais' : 'menos'}</strong>: foi de ${M(c.totalAntes)} para ${M(c.total)}.`}</p>
+    <div class="cmp">${c.subiu.length ? `<div><h3>Subiu</h3><ul>${c.subiu.slice(0, 4).map(li).join('')}</ul></div>` : ''}${c.caiu.length ? `<div><h3>Caiu</h3><ul>${c.caiu.slice(0, 4).map(li).join('')}</ul></div>` : ''}</div>`}
+    ${c.limites ? `<p class="status-meta ${c.passou.length ? 'falta' : 'ok'}">${ic(c.passou.length ? 'aviso' : 'ok', 18)}<span>${c.passou.length ? `Dos ${c.limites} limites de hoje, ${c.passou.length === 1 ? '1 ficou' : `${c.passou.length} ficaram`} acima: ${c.passou.slice(0, 3).map(x => `${esc(x.c.nome)} (<span class="m">+${fmt0(x.mais)}</span>)`).join(', ')}${c.passou.length > 3 ? ' e outros' : ''}.` : `Dentro dos ${c.limites} limites combinados. Muito bem!`}</span></p>` : ''}`;
+}
+
+export const ENVIOS = { anotar, lanc: salvarLanc, importar: guardarImportacao };
