@@ -7,17 +7,45 @@
    A conta não tem senha nem e-mail: o app guarda uma chave aleatória (64 letras) e manda no cabeçalho.
    Aqui fica só o resumo dela (sha-256), então quem lê o KV não consegue se passar pelo app.
 
-   O que fica guardado (KV):
+   Onde fica guardado: no D1 (banco SQLite da Cloudflare), numa tabela chave-valor (kv). É consistente na hora
+   (o que o bot anota aparece no app no pedido seguinte) e o plano grátis aguenta 100 mil gravações por dia.
+   Sem D1 (nos testes), usa um KV comum. O que fica guardado:
      c:<id>  { chat, avisos, em, fatia }   fatia = o pedaço dos dados que o bot precisa (limites, contas, gastos recentes)
      x:<id>  { itens, ultimo }             gastos anotados pelo bot que o app ainda não buscou
      t:<chat> id                           de qual conta é esse chat
      k:<código> id                         link de ligar, vale 1 hora
-   Variáveis: KV (Workers KV), TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
+   Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
    ===================================================================== */
 import { lerAnotacao } from '../web/js/gastos.js';
 import { poteDoDia, possoComprar } from '../web/js/dia.js';
 
 const MAX_TEXTO = 400, MAX_CAIXA = 300;
+/* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
+const LIMITES = { chat: [20, 60e3], app: [40, 60e3] }, BALDES = new Map();
+export function passouLimite(tipo, quem, agora = Date.now()) {
+  const [max, janela] = LIMITES[tipo], k = tipo + ':' + quem, l = (BALDES.get(k) || []).filter(t => agora - t < janela);
+  l.push(agora); BALDES.set(k, l);
+  if (BALDES.size > 5000) for (const [kk, v] of BALDES) if (!v.length || agora - v.at(-1) > janela) BALDES.delete(kk);
+  return l.length > max;
+}
+
+/* ---------- armazenamento: D1 com a mesma cara de um KV ---------- */
+export const TABELA = 'CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)';
+export function loja(env) {
+  if (!env.DB) return env.KV;
+  const db = env.DB;
+  return {
+    get: async k => (await db.prepare('SELECT v FROM kv WHERE k = ?1 AND (expira IS NULL OR expira > ?2)').bind(k, Date.now()).first())?.v ?? null,
+    put: async (k, v, opt) => { await db.prepare('INSERT INTO kv (k, v, expira) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = excluded.v, expira = excluded.expira').bind(k, v, opt?.expirationTtl ? Date.now() + opt.expirationTtl * 1000 : null).run(); },
+    delete: async k => { await db.prepare('DELETE FROM kv WHERE k = ?1').bind(k).run(); },
+    list: async ({ prefix, cursor }) => {
+      const { results } = await db.prepare('SELECT k FROM kv WHERE k > ?1 AND k < ?2 ORDER BY k LIMIT 500').bind(cursor || prefix, prefix + '\uffff').all();
+      return { keys: results.map(r => ({ name: r.k })), list_complete: results.length < 500, cursor: results.at(-1)?.k };
+    },
+    limpar: async () => { await db.prepare('DELETE FROM kv WHERE expira IS NOT NULL AND expira <= ?1').bind(Date.now()).run(); },
+  };
+}
+const comLoja = env => env.DB ? { ...env, KV: loja(env) } : env;
 const AJUDA = [
   'É só me mandar o gasto do jeito que você falaria:',
   '• uber 18,90',
@@ -34,8 +62,8 @@ const AJUDA = [
 const TECLADO = { keyboard: [[{ text: 'Quanto posso gastar hoje?' }], [{ text: 'Próximas contas' }, { text: 'Ajuda' }]], resize_keyboard: true, is_persistent: true };
 
 export default {
-  async fetch(req, env, ctx) {
-    const u = new URL(req.url);
+  async fetch(req, envBruto, ctx) {
+    const u = new URL(req.url), env = comLoja(envBruto);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
     try {
       if (u.pathname === '/tg' && req.method === 'POST') {
@@ -50,7 +78,7 @@ export default {
     }
     return new Response('', { status: 404 });
   },
-  async scheduled(ev, env, ctx) { ctx.waitUntil(manha(env)); },
+  async scheduled(ev, envBruto, ctx) { const env = comLoja(envBruto); ctx.waitUntil(manha(env).finally(() => env.KV.limpar?.())); },
 };
 
 /* ---------- utilidades ---------- */
@@ -83,6 +111,7 @@ const dizer = (env, chat, text, extra = {}) => tg(env, 'sendMessage', { chat_id:
 async function doApp(req, env, rota) {
   const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
   if (!id) return json({ erro: 'Chave inválida.' }, 401);
+  if (passouLimite('app', id)) return json({ erro: 'Muitos pedidos seguidos. Espere um minutinho.' }, 429);
   const corpo = await req.json().catch(() => ({}));
   if (rota === 'ligar') {
     const cod = String(corpo.codigo || '');
@@ -137,6 +166,7 @@ export async function tratar(env, upd) {
   if (upd.callback_query) return botao(env, upd.callback_query);
   const m = upd.message; if (!m || m.chat?.type !== 'private' || typeof m.text !== 'string') return;
   const chat = m.chat.id, texto = m.text.trim().slice(0, MAX_TEXTO), cmd = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (passouLimite('chat', chat)) { if (BALDES.get('chat:' + chat).length === LIMITES.chat[0] + 1) await dizer(env, chat, 'Calma, muitas mensagens seguidas. Espere um minutinho e mande de novo.'); return; }
   if (cmd.startsWith('/start')) return ligar(env, chat, texto.split(/\s+/)[1] || '');
   const id = await env.KV.get('t:' + chat);
   if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Automático e toque em "Ligar no Telegram".');

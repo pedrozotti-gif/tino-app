@@ -1,11 +1,13 @@
 """Instala (ou atualiza) o bot do Tino na Cloudflare e liga o Telegram nele.
 
 Antes, crie o arquivo nuvem/segredos.json (ele NUNCA vai para o GitHub) assim:
-    {"telegram": "<token que o BotFather deu>", "cloudflare": "<API token com o modelo Edit Cloudflare Workers>"}
+    {"telegram": "<token que o BotFather deu>", "cloudflare": "<API token da Cloudflare>"}
+O token da Cloudflare: My Profile > API Tokens > Create Token > modelo "Edit Cloudflare Workers",
+e acrescente a permissão  Account > D1 > Edit  (é onde o bot guarda os dados).
 Se a conta Cloudflare tiver mais de uma conta, ponha também "conta": "<Account ID>".
 
 Depois rode:  python nuvem/instalar.py
-O que ele faz: cria o espaço de dados (KV), envia o código do bot, liga o relógio das 9h, abre o endereço
+O que ele faz: cria o banco de dados (D1) com a tabela do bot, envia o código do bot, liga o relógio das 9h, abre o endereço
 workers.dev, avisa o Telegram para mandar as mensagens para lá e grava web/nuvem.json (endereço + nome do bot,
 nada secreto) para o app saber onde falar. Pode rodar de novo quando o código do bot mudar.
 Os tokens nunca são mostrados na tela.
@@ -16,6 +18,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 NOME = "tino-bot"
 API_CF = "https://api.cloudflare.com/client/v4"
+TABELA = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)"   # igual a TABELA em bot.js
 MODULOS = ["nuvem/bot.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js"]
 COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("posso", "Posso comprar? Ex.: /posso 120"),
             ("contas", "As próximas contas a vencer"), ("desfazer", "Apaga o último gasto anotado"),
@@ -74,13 +77,14 @@ def main():
             contas = cf("GET", "/accounts?per_page=5", tok_cf) or []
             if len(contas) != 1: sys.exit("Achei " + str(len(contas)) + " contas. Ponha \"conta\": \"<Account ID>\" no segredos.json.")
             conta = contas[0]["id"]
-        passo = "criar o espaço de dados (KV)"
-        kvs = cf("GET", f"/accounts/{conta}/storage/kv/namespaces?per_page=100", tok_cf) or []
-        kv = next((x["id"] for x in kvs if x.get("title") == NOME), None) or cf("POST", f"/accounts/{conta}/storage/kv/namespaces", tok_cf, corpo={"title": NOME})["id"]
+        passo = "criar o banco de dados (D1). Confira se o token tem a permissão D1 > Edit"
+        bancos = cf("GET", f"/accounts/{conta}/d1/database?name={NOME}", tok_cf) or []
+        banco = next((x["uuid"] for x in bancos if x.get("name") == NOME), None) or cf("POST", f"/accounts/{conta}/d1/database", tok_cf, corpo={"name": NOME})["uuid"]
+        cf("POST", f"/accounts/{conta}/d1/database/{banco}/query", tok_cf, corpo={"sql": TABELA})
         passo = "enviar o código do bot"
         segredo = secrets.token_urlsafe(32)   # o Telegram manda junto; quem não tem, não entra
         meta = {"main_module": MODULOS[0], "compatibility_date": "2026-12-01",
-                "bindings": [{"type": "kv_namespace", "name": "KV", "namespace_id": kv},
+                "bindings": [{"type": "d1", "name": "DB", "id": banco},
                              {"type": "secret_text", "name": "TG", "text": tok_tg},
                              {"type": "secret_text", "name": "SEGREDO", "text": segredo},
                              {"type": "plain_text", "name": "BOT", "text": bot}]}

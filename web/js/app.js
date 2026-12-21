@@ -12,6 +12,8 @@ import * as B from './telas/bolsos.js';
 import * as R from './telas/retro.js';
 import * as A from './telas/amigos.js';
 import * as AU from './telas/automatico.js';
+import { estadoBot } from './bot.js';
+const BOT_LIGADO = () => !!estadoBot().chave;
 import * as VZ from './telas/vazamentos.js';
 import * as VI from './telas/vida.js';
 import * as PO from './telas/postar.js';
@@ -295,7 +297,10 @@ $('#marca').innerHTML = simbolo('l') + palavra;
 T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
 /* voltou para o app num outro dia: lança as contas que venceram */
 /* o que foi anotado pelo Telegram chega ao abrir, ao voltar para o app e a cada 2 minutos com ele aberto */
-AU.tgSync(false); setInterval(() => document.visibilityState === 'visible' && AU.tgSync(false), 120e3);
+/* Telegram quase na hora: a cada 15 s enquanto a pessoa mexe no app, a cada 1 min com ele parado. Só fala com o bot quem ligou */
+let tocouEm = Date.now();
+['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, () => { tocouEm = Date.now(); }, { passive: true }));
+(function ciclo() { const ativo = Date.now() - tocouEm < 5 * 60e3; if (document.visibilityState === 'visible' && BOT_LIGADO()) AU.tgSync(false); setTimeout(ciclo, ativo ? 15e3 : 60e3); })();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') AU.tgSync(false); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AU.rodarAuto() && atual === 'painel' && !document.querySelector('dialog[open]')) app.redesenhar(); });
 /* instalar como app: Chrome e Edge avisam que dá; o botão fica na tela Automático */
