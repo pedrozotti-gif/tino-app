@@ -22,8 +22,10 @@ const M0 = v => `<span class="m">${fmt0(v)}</span>`;
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const ESTADOS = {
   zero: ['Dia de boa', 'ok', 'verde'], ok: ['Dia de boa', 'ok', 'verde'], perto: ['Quase no limite de hoje', 'aviso', 'ambar'],
-  passou: ['Hoje estourou', 'alerta', 'coral'], acabou: ['O dinheiro do mês acabou', 'alerta', 'coral'],
+  passou: ['Hoje estourou', 'alerta', 'coral'], acabou: ['O combinado do mês acabou', 'alerta', 'coral'],
 };
+/* com o saldo, "acabou" é sobre o dinheiro de verdade; sem ele, é sobre o combinado no plano */
+const ACABOU_SALDO = ['O saldo já tem destino', 'alerta', 'coral'];
 const RITMO = { folga: 'Mês tranquilo', ritmo: 'Mês no ritmo', apertado: 'Mês apertado', acabou: 'Segura até o próximo dinheiro cair' };
 
 /* os últimos 7 dias em barras: a altura é o que gastou, a linha tracejada é o limite de um dia */
@@ -45,14 +47,20 @@ function heroi(P) {
       <p class="heroi-linha">${sem ? 'Seis perguntas rápidas e o Tino mostra quanto dá para gastar por dia.' : 'Quanto vai para as contas fixas? Com isso o Tino calcula quanto dá para gastar por dia.'}</p>
       <div class="heroi-acoes">${sem ? `<button type="button" class="btn btn-claro btn-largo" data-ir="plano">${ic('bandeira', 20)}Montar meu plano</button>` : `<button type="button" class="btn btn-claro btn-largo" data-acao="q-mudar" data-q="fixas">${ic('editar', 20)}Responder agora</button>`}<button type="button" class="btn btn-vidro btn-largo" data-acao="anotar">${ic('mais', 20)}Anotar gasto</button></div></section>`;
   }
-  const [tit, , cor] = ESTADOS[P.estado], resta = Math.max(0, P.limiteHoje - P.gastoHoje);
-  const [rot, valor, frase] = P.estado === 'acabou' ? (P.pode < -.5 ? ['Passou do limite do mês', fmt0(-P.pode), `Segura o que der até o fim de ${nomeMes(P.mes)}. Mês que vem tem mais.`] : ['Sobrou para o mês', fmt0(0), `O dinheiro do dia a dia de ${nomeMes(P.mes)} acabou.`])
-    : P.estado === 'passou' ? ['Passou hoje', fmt0(P.gastoHoje - P.limiteHoje), P.amanha == null ? 'Amanhã começa um mês novo.' : P.amanha < .5 ? `O dinheiro de ${nomeMes(P.mes)} acabou.` : `Amanhã é outro dia: dá ${fmt0(P.amanha)} por dia.`]
-    : ['Ainda dá hoje', fmt0(resta), `De ${fmt0(P.limiteHoje)} por dia. ${P.gastoHoje > .009 ? `Você já gastou ${fmt0(P.gastoHoje)} hoje.` : 'Nada gasto hoje ainda.'}`];
-  const sub = [RITMO[P.ritmo], P.restam > 1 ? `${plural(P.restam - 1, 'dia', 'dias')} até o fim do mês` : 'último dia do mês'].filter(Boolean).join(' · ');
+  const sal = P.modo === 'saldo', k = P.conta, [tit, , cor] = sal && P.estado === 'acabou' ? ACABOU_SALDO : ESTADOS[P.estado], resta = Math.max(0, P.limiteHoje - P.gastoHoje);
+  const quando = sal && k.recebe ? `até dia ${+k.recebe.slice(8)}` : `até o fim de ${nomeMes(P.mes)}`, amanhaNovo = sal && k.recebe ? 'Amanhã cai o dinheiro novo.' : 'Amanhã começa um mês novo.';
+  const destino = [k?.contas > .005 && `${fmt0(k.contas)} de contas que vencem`, k?.guardar > .005 && `${fmt0(k.guardar)} que falta guardar`].filter(Boolean).join(' e ');
+  const [rot, valor, frase] = P.estado === 'acabou'
+    ? (sal ? (P.pode < -.5 ? ['Faltam', fmt0(-P.pode), `Você tem ${fmt0(k.saldo)} na conta, mas ${destino || 'o que já foi anotado'} passa disso. Segura o que der ${quando}.`] : ['Livre para gastar', fmt0(0), `Os ${fmt0(k.saldo)} da conta já têm destino: ${destino || 'o que você anotou'}.`])
+      : (P.pode < -.5 ? ['Passou do combinado no plano', fmt0(-P.pode), `O plano combinava ${fmt0(P.pote)} para o dia a dia de ${nomeMes(P.mes)} e você já gastou ${fmt0(P.pote - P.pode)}. Isso é o plano, não o seu saldo.`] : ['Sobrou do combinado', fmt0(0), `O combinado para o dia a dia de ${nomeMes(P.mes)} acabou. Isso é o plano, não o seu saldo.`]))
+    : P.estado === 'passou' ? ['Passou hoje', fmt0(P.gastoHoje - P.limiteHoje), P.amanha == null ? amanhaNovo : P.amanha < .5 ? (sal ? 'O que sobrou na conta já tem destino.' : `O combinado de ${nomeMes(P.mes)} acabou.`) : `Amanhã é outro dia: dá ${fmt0(P.amanha)} por dia.`]
+    : ['Ainda dá hoje', fmt0(resta), `De ${fmt0(P.limiteHoje)} por dia ${sal ? `pelo seu saldo, ${quando}` : 'pelo combinado no plano'}. ${P.gastoHoje > .009 ? `Você já gastou ${fmt0(P.gastoHoje)} hoje.` : 'Nada gasto hoje ainda.'}`];
+  const dFim = sal && k.recebe ? `${plural(P.restam - 1, 'dia', 'dias')} até receber` : `${plural(P.restam - 1, 'dia', 'dias')} até o fim do mês`;
+  const sub = [sal ? `Saldo de ${fmt0(k.saldo)}${k.em === hojeISO() ? ' (hoje)' : ` (dia ${+k.em.slice(8)})`}` : RITMO[P.ritmo], P.restam > 1 ? dFim : sal && k.recebe ? 'amanhã cai o dinheiro' : 'último dia do mês'].filter(Boolean).join(' · ');
+  const btnSaldo = `<button type="button" class="hh-saldo" data-acao="saldo-conta">${ic(sal ? 'atualizar' : 'editar', 16)}${sal ? 'Atualizar saldo' : P.velho ? 'Atualizar o saldo' : 'Usar meu saldo'}</button>`;
   const B = bolinhas(P.semana, P.limDia);
   return `<section class="card hoje-heroi h-${cor}" aria-labelledby="hHeroi">
-    <div class="hh-topo"><span class="hh-status">${mascote(CARA[P.estado], 34)}<h2 id="hHeroi">${tit}</h2></span></div>
+    <div class="hh-topo"><span class="hh-status">${mascote(CARA[P.estado], 34)}<h2 id="hHeroi">${tit}</h2></span>${btnSaldo}</div>
     <div class="hh-meio"><div class="hh-num"><p class="hh-rot">${rot}</p><p class="hh-valor"><span class="m">${valor}</span></p><p class="hh-frase">${frase}</p></div></div>
     <p class="heroi-sub">${sub}</p>
     <div class="semana"><div class="semana-cab"><h3>Últimos 7 dias</h3><span>${B.conta ? `${B.no} de ${B.conta} no limite` : 'começa hoje'}</span></div>${B.html}</div>
@@ -62,11 +70,13 @@ function heroi(P) {
 export function abrirComoDia() {
   const D = S.D, P = poteDoDia(D, hojeISO()); if (!P.modo) return;
   const lin = (a, b, c = '') => `<li class="${c}"><span>${a}</span><strong class="m">${b}</strong></li>`, gasto = Math.max(0, P.pote - P.pode), fx = fixasDoMes(D) || 0;
-  const conta = P.modo === 'pote'
-    ? lin('Você ganha', fmt0(D.guia.renda)) + lin('Menos o que o plano guarda', '− ' + fmt0(D.plano.aporteMensal || 0)) + lin('Menos as contas fixas', '− ' + fmt0(fx)) + lin(`Para o dia a dia de ${nomeMes(P.mes)}`, fmt0(P.pote), 'cc-soma')
-    : lin('Soma dos seus limites (sem as contas fixas)', fmt0(P.pote), 'cc-soma');
-  abrirDialogo('Como o Tino chegou nisso', 'Sem mágica: só estas contas.', `<ol class="como-conta">${conta}${lin('Já gasto no mês (sem as fixas)', '− ' + fmt0(gasto))}${lin('Sobra', fmt0(P.pode), 'cc-soma')}${lin(`Dividido por ${plural(P.restam, 'dia que falta', 'dias que faltam')} (com hoje)`, fmt0(P.limiteHoje) + ' por dia')}${lin('Já gasto hoje', '− ' + fmt0(P.gastoHoje))}${lin('Ainda dá hoje', fmt0(Math.max(0, P.limiteHoje - P.gastoHoje)), 'cc-soma')}</ol>
-    <p class="muted">${P.modo === 'pote' ? 'Mudou o que ganha ou as contas fixas? Ajuste em Meu plano.' : 'Os limites se ajustam em Meus gastos.'}</p><div class="dlg-rodape"><button type="button" class="btn" data-ir="${P.modo === 'pote' ? 'plano' : 'gastos'}">${P.modo === 'pote' ? 'Abrir Meu plano' : 'Abrir Meus gastos'}</button></div>`);
+  const k = P.conta, conta = P.modo === 'saldo'
+    ? lin('Na conta agora', fmt0(k.saldo)) + lin('Menos contas que vencem', '− ' + fmt0(k.contas)) + lin('Menos o que falta guardar no mês', '− ' + fmt0(k.guardar)) + lin('Livre', fmt0(P.pode), 'cc-soma')
+    : (P.modo === 'pote'
+      ? lin('Você ganha (o que disse no plano)', fmt0(D.guia.renda)) + lin('Menos o que o plano guarda', '− ' + fmt0(D.plano.aporteMensal || 0)) + lin('Menos as contas fixas', '− ' + fmt0(fx)) + lin(`Combinado pro dia a dia de ${nomeMes(P.mes)}`, fmt0(P.pote), 'cc-soma')
+      : lin('Combinado no plano (seus limites, sem as contas fixas)', fmt0(P.pote), 'cc-soma')) + lin('Já gasto no mês (sem as fixas)', '− ' + fmt0(gasto)) + lin('Sobra do combinado', fmt0(P.pode), 'cc-soma');
+  abrirDialogo('Como o Tino chegou nisso', P.modo === 'saldo' ? 'Pelo dinheiro que você tem na conta.' : 'Pelo combinado no plano. Para usar o dinheiro de verdade, diga quanto tem na conta.', `<ol class="como-conta">${conta}${lin(`Dividido por ${plural(P.restam, 'dia que falta', 'dias que faltam')} (com hoje)`, fmt0(P.limiteHoje) + ' por dia')}${lin('Já gasto hoje', '− ' + fmt0(P.gastoHoje))}${lin('Ainda dá hoje', fmt0(Math.max(0, P.limiteHoje - P.gastoHoje)), 'cc-soma')}</ol>
+    <p class="muted">${P.modo === 'saldo' ? 'Recebeu ou o saldo mudou? Atualize quando quiser.' : P.modo === 'pote' ? 'Mudou o que ganha ou as contas fixas? Ajuste em Meu plano.' : 'Os limites se ajustam em Meus gastos.'}</p><div class="dlg-rodape">${P.modo === 'saldo' ? '<button type="button" class="btn" data-acao="saldo-conta">Atualizar saldo</button>' : `<button type="button" class="btn btn-fantasma" data-acao="saldo-conta">Usar meu saldo</button><button type="button" class="btn" data-ir="${P.modo === 'pote' ? 'plano' : 'gastos'}">${P.modo === 'pote' ? 'Abrir Meu plano' : 'Abrir Meus gastos'}</button>`}</div>`);
 }
 
 /* ---------- o próximo passo ---------- */
@@ -150,9 +160,9 @@ export function cartaoMes(D, h, comConta = true) {
       ${item('Entrou', M.entrou ? fmt0(M.entrou.v) : '—', M.entrou ? (M.entrou.plano ? 'pelo seu plano' : 'o que você anotou') : `<button type="button" class="link" data-acao="entrada-nova">Anotar</button>`, 'm4-ent')}
       ${item('Gastou', fmt0(M.gastou), M.fixas > .5 ? `${fmt0(M.fixas)} em contas do mês` : 'tudo o que anotou', 'm4-gas')}
       ${item('Guardou', fmt0(M.guardou), M.meta ? `de ${fmt0(M.meta)} do plano` : 'neste mês', 'm4-gua')}
-      ${item('Sobra pro mês', M.pode == null ? '—' : fmt0(Math.max(0, M.pode)), M.pode == null ? 'monte o plano' : M.pode < -.5 ? `passou ${fmt0(-M.pode)}` : `${fmt0(M.porDia)} por dia até dia ${dfim}`, 'm4-pode')}
+      ${item(M.P.modo === 'saldo' ? 'Livre na conta' : 'Sobra do combinado', M.pode == null ? '—' : fmt0(Math.max(0, M.pode)), M.pode == null ? 'monte o plano' : M.pode < -.5 ? (M.P.modo === 'saldo' ? `faltam ${fmt0(-M.pode)}` : `passou ${fmt0(-M.pode)} do plano`) : `${fmt0(M.porDia)} por dia ${M.P.conta?.recebe ? `até dia ${+M.P.conta.recebe.slice(8)}` : `até dia ${dfim}`}`, 'm4-pode')}
     </dl>
-    ${comConta && M.conta.length ? `<div class="m4-conta"><h3>De onde vem esse número</h3><ol class="como-conta">${M.conta.map(linha).join('')}</ol><p class="muted pequeno">${M.P.modo === 'pote' ? 'Mudou o que entra ou as contas do mês? <button type="button" class="link" data-ir="plano">Ajuste no plano</button>' : 'Os limites mudam em <button type="button" class="link" data-acao="abrir-orcamento">Meus gastos</button>.'}</p></div>` : ''}
+    ${comConta && M.conta.length ? `<div class="m4-conta"><h3>De onde vem esse número</h3><ol class="como-conta">${M.conta.map(linha).join('')}</ol><p class="muted pequeno">${M.P.modo === 'saldo' ? `Pelo saldo que você informou${M.P.conta.em === hojeISO() ? ' hoje' : ` no dia ${+M.P.conta.em.slice(8)}`}. <button type="button" class="link" data-acao="saldo-conta">Atualizar saldo</button>` : `Esta conta é o combinado no plano, não o seu saldo. <button type="button" class="link" data-acao="saldo-conta">Usar o saldo da conta</button>`}</p></div>` : ''}
   </section>`;
 }
 

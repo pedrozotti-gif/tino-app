@@ -9,7 +9,7 @@ import { respostasVivas, classeReserva, gravarGuia } from '../guia.js';
 import { listaPesadas } from './gastosplano.js';
 import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, rotuloGuardado } from './importacao.js';
 import { meses as emMeses } from './plano.js';
-import { ABAS_GASTOS, saiuDaConta } from './contas.js';
+import { ABAS_GASTOS } from './contas.js';
 import { ACEITA, faixaLembrete } from './extrato.js';
 import { deSempre } from '../dores.js';
 import { registrarEntrada } from './vida.js';
@@ -50,7 +50,6 @@ export function usarSempre(i) {
   if (!x.valor) { const c = $('#an-txt'); if (c) { c.value = x.desc + ' '; c.focus(); mexeuAnotar(c); } return; }
   const c = G.catDe(x.cat, S.D.orcamento);
   mudou(`${fmt(x.valor)} em ${c.nome}.`, () => {
-    saiuDaConta(hojeISO(), x.valor);
     S.D.lancamentos = emOrdem([...S.D.lancamentos, { id: novoId(), data: hojeISO(), valor: x.valor, cat: c.id, desc: x.desc, origem: 'mao' }]).slice(-MAX_LANC);
   });
 }
@@ -71,7 +70,6 @@ function anotar(f) {
   const cat = catMexida && sel ? sel : a.cat, c = G.catDe(cat, S.D.orcamento), k = G.chaveDe(a.desc); catMexida = false;
   mudou(`${fmt(a.valor)} em ${c.nome}.`, () => {
     if (k && cat !== a.cat) S.D.regrasGasto[k] = cat;
-    saiuDaConta(a.data, a.valor);
     S.D.lancamentos = emOrdem([...S.D.lancamentos, { id: novoId(), data: a.data, valor: a.valor, cat: c.id, desc: a.desc, origem: 'mao' }]).slice(-MAX_LANC);
   });
   $('#an-txt')?.focus({ preventScroll: true });

@@ -89,28 +89,26 @@ function salvarConta(f) {
 }
 export const apagarConta = id => mudou('Conta apagada.', () => { S.D.contas = S.D.contas.filter(c => c.id !== id); });
 
-/* O saldo é uma foto. O que sai no mesmo dia em que ela foi tirada desconta direto; o dos dias seguintes é contado em contas.js */
-const mexerSaldo = (data, v) => { const x = S.D.caixa; if (x && x.em === data) x.valor = Math.round((x.valor + v) * 100) / 100; };
-export const saiuDaConta = (data, v) => mexerSaldo(data, -v);
+/* O saldo é uma foto: o que sai depois dela é descontado em contas.js (saldoAgora), sem mexer no valor guardado */
 export function paguei(id, mes) {
   const D = S.D, c = D.contas.find(x => x.id === id), h = hojeISO(); if (!c) return;
   mudou(`${c.nome} paga. Já entrou nos seus gastos.`, () => {
     const g = { id: novoId(), data: h, valor: c.valor, cat: catDe(c.cat, D.orcamento).id, desc: c.nome, origem: 'mao' };
-    D.lancamentos = [...D.lancamentos, g].sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC); c.pagas[mes] = g.id; saiuDaConta(h, c.valor);
+    D.lancamentos = [...D.lancamentos, g].sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC); c.pagas[mes] = g.id;
   });
 }
 export function desfazerPago(id, mes) {
   const D = S.D, c = D.contas.find(x => x.id === id); if (!c) return;
   mudou(`${c.nome} voltou para a lista.`, () => {
     const g = D.lancamentos.find(l => l.id === c.pagas[mes]);
-    if (g) { D.lancamentos = D.lancamentos.filter(l => l !== g); mexerSaldo(g.data, g.valor); }
+    if (g) D.lancamentos = D.lancamentos.filter(l => l !== g);
     delete c.pagas[mes];
   });
 }
 export function abrirSaldo() {
   const D = S.D, a = B.saldoAgora(D, hojeISO());
   abrirDialogo('Quanto tem na conta?', 'Olhe no app do banco. Fica só neste aparelho.', `<form data-form="saldo" novalidate><div class="campos c2">
-    ${campo({ id: 'sd-valor', rotulo: 'Saldo de agora', tipo: 'dinheiro', valor: valorInput(a && !a.velho ? a.valor : null), ph: '0', dica: 'some as contas, se usar mais de uma' })}
+    ${campo({ id: 'sd-valor', rotulo: 'Saldo de agora', tipo: 'dinheiro', valor: valorInput(a && !a.velho ? a.valor : null), ph: '0', dica: 'some as contas e a caixinha que usa no dia a dia, sem a reserva' })}
     ${campo({ id: 'sd-dia', rotulo: 'Dia em que recebe', tipo: 'numero', valor: D.plano.diaAporte ?? '', ph: '5', attrs: 'maxlength="2"', dica: 'sem ele, a conta vai até o fim do mês' })}</div>${pe('Salvar')}`);
 }
 function salvarSaldo(f) {
@@ -118,7 +116,8 @@ function salvarSaldo(f) {
   if (!t || isNaN(v) || Math.abs(v) > 1e9) e['sd-valor'] = 'Coloque o saldo, só com números.';
   if (dia != null && !diaOk(dia)) e['sd-dia'] = 'Um dia de 1 a 31.';
   if (mostrarErros(f, e)) return;
-  mudou('Saldo atualizado.', () => { S.D.caixa = { valor: v, em: hojeISO() }; S.D.plano.diaAporte = dia; });
+  const h = hojeISO();   /* os gastos de hoje já anotados já saíram desse saldo */
+  mudou('Saldo atualizado. O Hoje agora conta com ele.', () => { S.D.caixa = { valor: v, em: h, ja: S.D.lancamentos.filter(l => l.data === h).map(l => l.id) }; S.D.plano.diaAporte = dia; });
 }
 export function abrirAchadas() {
   const L = B.acharContas(S.D, hojeISO()); if (!L.length) return toast('Não achei contas que se repetem.', 'erro');

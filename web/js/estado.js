@@ -6,6 +6,8 @@ import { TIPOS_RENDA, DIVIDAS, RITMOS } from './plano.js';
 import { TIPOS_DIVIDA } from './dividas.js';
 import { quemRecebeu, descAntiga, chaveDe, reconhecer } from './gastos.js';
 
+/* caixinha do banco (no Nubank, a RDB): é dinheiro da conta guardado de lado, não investimento. Igual ao Tino pessoal */
+const CAIXINHA = /caixinha|cofrinho|\brdb\b|dinheiro (guardado|retirado|resgatado)/i;
 export const Armazem = {
   ler() { const s = localStorage.getItem(CONFIG.chaveDados); return s ? JSON.parse(s) : null; },
   gravar(D) { localStorage.setItem(CONFIG.chaveDados, JSON.stringify(D)); },
@@ -140,7 +142,7 @@ export function normalizar(x) {
   D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && num(l.valor) > 0 && +l.valor <= 1e8)
     .map(l => ({ id: l.id, data: l.data, valor: +l.valor, cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso', 'bot', 'estimativa'].includes(l.origem) ? l.origem : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   D.regrasGasto = Object.fromEntries(Object.entries(x.regrasGasto && typeof x.regrasGasto === 'object' ? x.regrasGasto : {}).filter(([k, v]) => chaveOk(k) && idOk(v)).slice(-500));
-  D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+  D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && !CAIXINHA.test(txt(l.desc, 80)) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   /* extrato importado antes da versão 0.4: tira CPF e conta do texto e tenta reconhecer de novo o que ficou em "Outros" */
   D.lancamentos.filter(l => l.origem === 'extrato' && descAntiga(l.desc)).forEach(l => {
     const antes = chaveDe(l.desc), q = quemRecebeu(l.desc), k = chaveDe(q.desc); l.desc = q.desc;
@@ -156,7 +158,8 @@ export function normalizar(x) {
   }));
   const idsL = new Set(D.lancamentos.map(l => l.id)), idsC = new Set(D.contas.map(c => c.id));
   D.conferir = lista(x.conferir).filter(k => idsL.has(k?.id) && idsC.has(k.conta) && mesOk(k.mes) && dataOk(k.em)).slice(-20).map(k => ({ id: k.id, conta: k.conta, mes: k.mes, em: k.em }));
-  D.caixa = num(x.caixa?.valor) != null && dataOk(x.caixa.em) ? { valor: faixa(num(x.caixa.valor), -1e9, 1e9), em: x.caixa.em } : null;
+  /* ja: gastos do próprio dia do saldo que já estavam nele. Sem a lista (versão antiga), vale tudo o que havia naquele dia */
+  D.caixa = num(x.caixa?.valor) != null && dataOk(x.caixa.em) ? { valor: faixa(num(x.caixa.valor), -1e9, 1e9), em: x.caixa.em, ja: Array.isArray(x.caixa.ja) ? x.caixa.ja.filter(idOk).slice(0, 300) : D.lancamentos.filter(l => l.data === x.caixa.em).map(l => l.id) } : null;
   const vdv = new Set();
   D.dividas = lista(x.dividas).filter(d => idOk(d.id) && !vdv.has(d.id) && vdv.add(d.id) && num(d.saldo) > 0).slice(0, 30).map(d => ({
     id: d.id, nome: txt(d.nome) || 'Dívida', tipo: Object.hasOwn(TIPOS_DIVIDA, d.tipo) ? d.tipo : 'outra', saldo: din(d.saldo), juros: faixa(num(d.juros), 0, 40), parcela: din(d.parcela), quitada: dataOk(d.quitada) ? d.quitada : null,
@@ -288,7 +291,7 @@ export function exemplo() {
   D.contas.forEach(c => { if (c.cat !== 'moradia') { c.auto = true; c.desde = em(-1, '01'); } });
   const ult = D.contas.find(c => c.nome === 'Celular' && c.dia < +hojeISO().slice(8));
   if (ult) { D.lancamentos.push({ id: 'ex-auto', data: em(0, String(ult.dia).padStart(2, '0')), valor: ult.valor, cat: ult.cat, desc: ult.nome, origem: 'auto' }); ult.pagas = { ...ult.pagas, [mes]: 'ex-auto' }; D.conferir = [{ id: 'ex-auto', conta: ult.id, mes, em: hojeISO() }]; D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)); }
-  D.caixa = { valor: 380, em: hojeISO() };
+  D.caixa = { valor: 380, em: hojeISO(), ja: [] };
   D.metas = [
     { id: 'ex-g2', nome: 'Viagem com a galera', valor: 1500, prazo: addMes(mes, 7), conta: 'classe:ex-via' },
     { id: 'ex-g1', nome: 'Primeiros R$ 5 mil', valor: 5000, prazo: null, conta: 'tudo' },

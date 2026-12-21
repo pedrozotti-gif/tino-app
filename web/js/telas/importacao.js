@@ -41,6 +41,7 @@ export function fecharRevisao(I) {
 const FORA = {
   fatura: n => `${plural(n, 'pagamento de fatura ficou', 'pagamentos de fatura ficaram')} de fora, para não contar duas vezes. Traga também a fatura do cartão para ver essas compras.`,
   voltou: n => `${plural(n, 'valor que entrou e voltou ficou', 'valores que entraram e voltaram ficaram')} de fora, como estorno ou Pix devolvido.`,
+  caixinha: n => `${plural(n, 'ida e volta da caixinha ficou', 'idas e voltas da caixinha ficaram')} de fora: é dinheiro seu na conta, não gasto nem investimento.`,
   proprias: n => `${plural(n, 'transferência entre as suas contas ficou', 'transferências entre as suas contas ficaram')} de fora.`,
   futuro: n => `${plural(n, 'lançamento futuro ficou', 'lançamentos futuros ficaram')} de fora.`,
 };

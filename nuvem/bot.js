@@ -142,10 +142,12 @@ function limparFatia(f) {
   return {
     perfil: { nome: String(f.perfil?.nome || '').slice(0, 40) },
     guia: f.guia && typeof f.guia === 'object' ? { renda: +f.guia.renda || null, fixas: f.guia.fixas == null ? null : +f.guia.fixas } : null,
-    plano: { aporteMensal: +f.plano?.aporteMensal || 0 },
+    plano: { aporteMensal: +f.plano?.aporteMensal || 0, diaAporte: +f.plano?.diaAporte >= 1 && +f.plano.diaAporte <= 31 ? +f.plano.diaAporte : null },
+    caixa: f.caixa && Number.isFinite(+f.caixa.valor) && /^\d{4}-\d{2}-\d{2}$/.test(f.caixa.em) ? { valor: +f.caixa.valor, em: f.caixa.em, ja: lista(f.caixa.ja, 100).map(x => String(x).slice(0, 40)) } : null,
+    guardadoMes: Object.fromEntries(Object.entries(f.guardadoMes && typeof f.guardadoMes === 'object' ? f.guardadoMes : {}).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number.isFinite(+v)).slice(0, 2).map(([k, v]) => [k, +v])),
     orcamento: lista(f.orcamento, 40).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), limite: +c.limite || null })),
     contas: lista(f.contas, 60).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), valor: +c.valor || 0, dia: +c.dia || 1, cat: String(c.cat || 'contas').slice(0, 30), pagas: c.pagas && typeof c.pagas === 'object' ? c.pagas : {} })),
-    lancamentos: lista(f.lancamentos, 1500).filter(l => /^\d{4}-\d{2}-\d{2}$/.test(l.data) && +l.valor > 0).map(l => ({ id: String(l.id).slice(0, 40), data: l.data, valor: +l.valor, cat: String(l.cat).slice(0, 30), desc: String(l.desc || '').slice(0, 80) })),
+    lancamentos: lista(f.lancamentos, 1500).filter(l => /^\d{4}-\d{2}-\d{2}$/.test(l.data) && +l.valor > 0).map(l => ({ id: String(l.id).slice(0, 40), data: l.data, valor: +l.valor, cat: String(l.cat).slice(0, 30), desc: String(l.desc || '').slice(0, 80), ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
     regrasGasto: f.regrasGasto && typeof f.regrasGasto === 'object' ? f.regrasGasto : {},
   };
 }
@@ -153,7 +155,7 @@ function limparFatia(f) {
 /* ---------- os dados de agora: o que o app mandou + o que o bot anotou depois ---------- */
 export function dadosDeAgora(c, x) {
   const f = c?.fatia || {};
-  const D = { perfil: { nome: '' }, guia: null, plano: { aporteMensal: 0 }, orcamento: [], contas: [], lancamentos: [], regrasGasto: {}, ...structuredClone(f) };
+  const D = { perfil: { nome: '' }, guia: null, plano: { aporteMensal: 0 }, caixa: null, orcamento: [], contas: [], lancamentos: [], regrasGasto: {}, ...structuredClone(f) };
   const apagar = new Set((x?.itens || []).filter(i => i.apagar).map(i => i.apagar)), ja = new Set(D.lancamentos.map(l => l.id));
   for (const i of x?.itens || []) if (!i.apagar && !ja.has(i.id)) D.lancamentos.push({ id: i.id, data: i.data, valor: i.valor, cat: i.cat, desc: i.desc, origem: 'bot' });
   D.lancamentos = D.lancamentos.filter(l => !apagar.has(l.id));
@@ -230,9 +232,10 @@ export function textoHoje(D, hoje) {
   const P = poteDoDia(D, hoje);
   if (!P.modo) return 'Ainda não sei quanto dá por dia. No app, responda as perguntas do começo (renda e contas fixas) ou ponha limites nos gastos.';
   const resta = Math.max(0, P.limiteHoje - P.gastoHoje);
-  const l1 = P.estado === 'acabou' ? `O dinheiro combinado para ${P.restam > 1 ? 'o resto do mês' : 'hoje'} acabou.` : P.estado === 'passou' ? `Hoje passou ${reais(P.gastoHoje - P.limiteHoje)} do combinado.` : `Ainda dá ${reais(resta)} hoje.`;
+  const sal = P.modo === 'saldo', de = sal ? 'pelo seu saldo' : 'pelo combinado no plano';
+  const l1 = P.estado === 'acabou' ? (sal ? (P.pode < -.5 ? `Pelo seu saldo, faltam ${reais(-P.pode)} para as contas e o que falta guardar.` : 'O saldo da conta já tem destino: contas e o que falta guardar.') : (P.pode < -.5 ? `Passou ${reais(-P.pode)} do combinado no plano (não é o seu saldo).` : 'O combinado no plano para o mês acabou (não é o seu saldo).')) : P.estado === 'passou' ? `Hoje passou ${reais(P.gastoHoje - P.limiteHoje)} do que dava ${de}.` : `Ainda dá ${reais(resta)} hoje, ${de}.`;
   const l2 = P.gastoHoje > .009 ? `Você já gastou ${reais(P.gastoHoje)} hoje.` : 'Nada gasto hoje ainda.';
-  const l3 = P.amanha != null && P.estado !== 'acabou' ? `Para o resto do mês: ${reais(P.pode)}, ${reais(P.porDia)} por dia.` : '';
+  const l3 = P.amanha != null && P.estado !== 'acabou' ? `${sal && P.conta?.recebe ? `Até dia ${+P.conta.recebe.slice(8)}` : 'Para o resto do mês'}: ${reais(P.pode)}, ${reais(P.porDia)} por dia.` : '';
   return [l1, l2, l3].filter(Boolean).join('\n');
 }
 export function textoPosso(D, texto, hoje) {

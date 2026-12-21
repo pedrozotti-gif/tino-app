@@ -5,6 +5,7 @@
    O endereço do bot fica em nuvem.json (gravado por nuvem/instalar.py). Sem ele, o recurso aparece como "em breve". */
 import { mesDe, addMes } from './calculos.js';
 import { rendaDoMes } from './vida.js';
+import { guardadoMes } from './dia.js';
 
 const CHAVE_BOT = 'tino-app:bot';
 
@@ -15,10 +16,12 @@ export function fatiaParaBot(D, hoje) {
   return {
     perfil: { nome: D.perfil?.nome || '' },
     guia: D.guia ? { renda: rendaDoMes(D) ?? null, fixas: D.guia.fixas ?? null } : null,
-    plano: { aporteMensal: D.plano?.aporteMensal || 0 },
+    plano: { aporteMensal: D.plano?.aporteMensal || 0, diaAporte: D.plano?.diaAporte || null },
+    caixa: D.caixa ? { valor: D.caixa.valor, em: D.caixa.em, ja: (D.caixa.ja || []).slice(0, 100) } : null,
+    guardadoMes: { [mesDe(hoje)]: guardadoMes(D, mesDe(hoje)) },
     orcamento: D.orcamento.map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
     contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {} })),
-    lancamentos: D.lancamentos.filter(l => l.data >= desde).map(l => ({ id: l.id, data: l.data, valor: l.valor, cat: l.cat, desc: l.desc })),
+    lancamentos: D.lancamentos.filter(l => l.data >= desde).map(l => ({ id: l.id, data: l.data, valor: l.valor, cat: l.cat, desc: l.desc, ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
     regrasGasto: D.regrasGasto || {},
   };
 }

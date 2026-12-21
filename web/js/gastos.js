@@ -127,7 +127,9 @@ export function lerAnotacao(texto, hoje, cats, regras) {
 /* o que sai da conta mas não é gasto */
 const NAO_GASTO = [
   ['fatura', /(pagamento|pagto|pgto|pag|deb(ito)?)\b.*\b(fatura|cartao de credito)|fatura (do |de )?cartao|pagamento recebido|pagamento em \d|^pagamento de fatura/],
-  ['guardado', /\baplica(cao|r)|\bresgate|\brdb\b|\bcdb\b|\blci\b|\blca\b|poupanca|tesouro (direto|selic|ipca|prefix)|investiment|caixinha|cofrinho|corretora|\bguardado\b|dinheiro (guardado|retirado)/],
+  /* caixinha (no Nubank, aplicação e resgate de RDB): continua sendo dinheiro da conta. Não é gasto nem guardado */
+  ['caixinha', /caixinha|cofrinho|\brdb\b|\bguardado\b|dinheiro (guardado|retirado|resgatado)/],
+  ['guardado', /\baplica(cao|r)|\bresgate|\bcdb\b|\blci\b|\blca\b|poupanca|tesouro (direto|selic|ipca|prefix)|investiment|corretora/],
   ['devolvido', /estorn|reembols|devolu|cashback|rendiment|desconto antecip/],
   ['proprias', /mesma titularidade|entre contas|conta propria|contas proprias/],
 ];

@@ -629,6 +629,7 @@ body[data-area="mais"] { --area-bg: var(--t-roxo-bg); --area-fg: var(--t-roxo-fg
 /* ---------- Hoje ---------- */
 .hoje-heroi { padding: 22px 22px 20px; gap: 14px; }
 .hh-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.hh-saldo { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .32); color: #fff; font: 600 13.5px/1 var(--font-sans); cursor: pointer; transition: background var(--dur-fast); } .hh-saldo:hover { background: rgba(255, 255, 255, .24); } .hh-saldo:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .hh-status { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .hh-status h2 { font: 600 17px/1.25 var(--font-display); margin: 0; color: #fff; }
 .hh-status .mascote { flex: none; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .25)); }
