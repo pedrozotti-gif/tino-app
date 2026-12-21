@@ -1103,3 +1103,6 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
   .tela-2col { max-width: 1180px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; grid-auto-flow: row dense; }
   .tela-2col > .guardar-heroi, .tela-2col > .c-evo, .tela-2col > section:not(.card) { grid-column: 1 / -1; }
 }
+.m4-acoes { display: inline-flex; align-items: center; gap: 8px; }
+.m4-acoes .btn { min-height: 44px; }
+.des-ac { display: flex; flex-wrap: wrap; gap: 8px; }

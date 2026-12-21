@@ -25,7 +25,7 @@ export function vGuardar() {
   const D = S.D, C = minhaCarteira(), T = tenho(C), p = T.p, ano = situacaoMetas(D, T).slice(0, 4);
   const fr = T.alvoReserva ? T.reserva / T.alvoReserva : 0, pc = Math.floor(Math.min(1, fr) * 100);
   const heroi = `<section class="card heroi-area guardar-heroi c-reserva" aria-labelledby="hTenho"><h2 class="rotulo" id="hTenho">Guardado até hoje</h2><p class="valor-heroi"><span class="m">${fmt0(T.total)}</span></p>
-    ${T.alvoReserva ? `<div class="reserva-linha"><div class="rl-cab"><span>${ic('escudo', 18)}Reserva para imprevistos</span><strong>${pc}%</strong></div>${barra(fr, `Reserva: ${pc}% de ${fmt0(T.alvoReserva)}`)}<small class="muted">${fr >= 1 ? 'Completa. Agora o dinheiro vai para o longo prazo.' : `${M(T.reserva)} de ${M(T.alvoReserva)}`}</small></div>` : `<p class="muted">Monte o plano e o Tino mostra quanto guardar e em que ordem.</p>`}
+    ${T.alvoReserva ? `<div class="reserva-linha"><div class="rl-cab"><span>${ic('escudo', 18)}Reserva pra emergência</span><strong>${pc}%</strong></div>${barra(fr, `Reserva: ${pc}% de ${fmt0(T.alvoReserva)}`)}<small class="muted">${fr >= 1 ? 'Completa. Agora o dinheiro vai para o longo prazo.' : `${M(T.reserva)} de ${M(T.alvoReserva)}`}</small></div>` : `<p class="muted">Monte o plano e o Tino mostra quanto guardar e em que ordem.</p>`}
     <div class="heroi-acoes"><button type="button" class="btn btn-claro btn-largo" data-ir="aporte">${ic('moeda', 20)}Guardei dinheiro</button></div></section>`;
   const mes = p && !mesNoVermelho(p) ? `<section class="card c-passo" aria-labelledby="hEsteMes"><h2 id="hEsteMes">Este mês</h2>${usouReserva() && p.atual !== 'longo' ? '<p class="apoio">Você usou a reserva, e é para isso que ela existe. O plano já foi refeito para completar de novo.</p>' : ''}${esteMes(p)}</section>` : '';
   const desejos = D.desejos.filter(d => !d.comprado), comprados = D.desejos.filter(d => d.comprado);
@@ -47,7 +47,7 @@ export function vGuardar() {
   const ativos = D.desafios.filter(d => !d.fim);
   const cDsf = `<button type="button" class="card vazou" data-ir="desafios"><span class="passo-ic t-roxo">${ic('bandeira', 22)}</span><span class="vz-txt"><strong>Desafios de guardar</strong><small>${ativos.length ? `${plural(ativos.length, 'desafio', 'desafios')} em andamento` : '52 semanas, troco do dia, mês sem delivery...'}</small></span>${ic('seta', 18)}</button>`;
   const cConq = `<section class="card c-conquistas" aria-labelledby="h-conquistas">${CARTOES.conquistas.html(C)}</section>`;
-  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha tela-2col entrar">${heroi}${cEvo}${cDiv}${mes}${cDes}${cDsf}${cAno}${cConq}${lista}</div>${avisoLegal()}`;
+  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha tela-2col entrar">${heroi}${cDes}${cDsf}${mes}${cEvo}${cDiv}${cAno}${cConq}${lista}</div>${avisoLegal()}`;
 }
 export function depoisGuardar(animar) { depoisPainel(animar); }
 const NOMES_COR = { roxo: 'Roxo', coral: 'Coral', menta: 'Verde', azul: 'Azul', ambar: 'Amarelo', rosa: 'Rosa' };
@@ -57,7 +57,7 @@ function itemDesejo(d) {
   return `<li class="desejo cor-${d.cor}${d.comprado ? ' feito' : ''}"><div class="des-cab"><span class="des-icone" role="img" aria-label="${d.comprado ? 'comprado' : `${pc}% juntado`}">${anel}<span class="des-ic">${ic(d.comprado ? 'ok' : d.ic, 22)}</span></span>
     <button type="button" class="des-nome" data-acao="desejo-editar" data-id="${d.id}" aria-label="Editar: ${esc(d.nome)}"><strong>${esc(d.nome)}</strong><small>${d.comprado ? `comprado em ${fmtData(d.comprado)}` : pronto ? 'Já dá para comprar!' : `faltam ${M(falta)}`}</small></button>
     <span class="des-v"><span class="m">${fmt0(d.guardado)}</span> <small>de ${M(d.alvo)}</small></span></div>
-    ${d.comprado ? '' : `<div class="des-ac">${pronto ? `<button type="button" class="btn btn-primario" data-acao="desejo-comprei" data-id="${d.id}">${ic('ok', 18)}Comprei</button>` : `<button type="button" class="btn" data-acao="desejo-por" data-id="${d.id}">${ic('mais', 18)}Separei dinheiro</button>`}</div>`}</li>`;
+    <div class="des-ac">${d.comprado ? '' : pronto ? `<button type="button" class="btn btn-primario" data-acao="desejo-comprei" data-id="${d.id}">${ic('ok', 18)}Comprei</button>` : `<button type="button" class="btn" data-acao="desejo-por" data-id="${d.id}">${ic('mais', 18)}Separei dinheiro</button>`}<button type="button" class="btn btn-fantasma" data-acao="postar-desejo" data-id="${d.id}">${ic('compartilhar', 18)}Postar</button></div></li>`;
 }
 export function abrirDesejo(id = null, preco = null) {
   const d = id && S.D.desejos.find(x => x.id === id), icAt = d?.ic || 'coracao', corAt = d?.cor || 'roxo';

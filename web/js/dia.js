@@ -251,7 +251,16 @@ export function mesEmNumeros(D, hoje = hojeISO()) {
   /* o que a pessoa registrou na Carteira ou o que o extrato mostrou indo para investimento: o maior, para não contar duas vezes */
   const guardou = cent(Math.max(aporteDoMes(D, mes), guardadoNoMes(D, mes).total, 0)), meta = D.plano?.aporteMensal || 0;
   const conta = !P.modo ? [] : [
-    ...(P.modo === 'pote' ? [['Entra no mês', renda], ['Menos o que o plano guarda', -meta], ['Menos as contas fixas', -(fixasDoMes(D) || 0)], ['Para o dia a dia', P.pote, 'soma']] : [['Seus limites do dia a dia (sem as contas fixas)', P.pote, 'soma']]), ['Menos o que já gastou no dia a dia', -cent(Math.max(0, P.pote - P.pode))], ['Pode gastar até o fim do mês', P.pode, 'soma'],
+    ...(P.modo === 'pote' ? [['Entra no mês', renda], ['Menos o que você guarda', -meta], ['Menos as contas do mês', -(fixasDoMes(D) || 0)], ['Pro dia a dia', P.pote, 'soma']] : [['Seus limites do dia a dia (sem as contas do mês)', P.pote, 'soma']]), ['Menos o que já gastou no dia a dia', -cent(Math.max(0, P.pote - P.pode))], ['Sobra pro resto do mês', P.pode, 'soma'],
   ];
   return { P, mes, entrou, gastou, fixas, guardou, meta, pode: P.modo ? P.pode : null, porDia: P.modo ? P.limiteHoje : null, hoje: P.modo ? Math.max(0, P.limiteHoje - P.gastoHoje) : null, conta };
+}
+
+/* dias "de boa" no mês: os dias, até hoje, em que o dia a dia ficou dentro do limite de um dia */
+export function diasDeBoa(D, hoje = hojeISO()) {
+  const P = poteDoDia(D, hoje); if (!P.limDia) return null;
+  const ini = D.lancamentos.filter(l => mesDe(l.data) === P.mes).map(l => +l.data.slice(8)).sort((a, b) => a - b)[0] ?? P.dia;
+  let boa = 0, total = 0;
+  for (let d = Math.min(ini, P.dia); d <= P.dia; d++) { const dia = `${P.mes}-${String(d).padStart(2, '0')}`; total++; if (doDia(D, dia) <= P.limDia + .005) boa++; }
+  return { boa, total };
 }

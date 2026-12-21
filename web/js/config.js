@@ -25,17 +25,17 @@ export const CONFIG = {
   /* Ponto de partida dos gastos. A pessoa renomeia, tira, cria as dela e troca de grupo. dica = exemplos mostrados na pergunta.
      Os ids são usados para reconhecer a categoria pelo texto (gastos.js) */
   gastos: [
-    { id: 'moradia', nome: 'Moradia', cor: 'k1', grupo: 'essencial', dica: 'aluguel, financiamento, condomínio' },
-    { id: 'contas', nome: 'Contas da casa', cor: 'k2', grupo: 'essencial', dica: 'luz, água, gás, internet, celular' },
-    { id: 'comida', nome: 'Mercado e comida', cor: 'k3', grupo: 'essencial', dica: 'supermercado, feira, açougue' },
-    { id: 'transporte', nome: 'Transporte', cor: 'k4', grupo: 'essencial', dica: 'combustível, ônibus, aplicativo' },
-    { id: 'saude', nome: 'Saúde e estudo', cor: 'k6', grupo: 'essencial', dica: 'farmácia, plano, escola, curso' },
-    { id: 'familia', nome: 'Família', cor: 'k7', grupo: 'essencial', dica: 'filhos, pais, pensão, pets' },
-    { id: 'parcelas', nome: 'Parcelas e empréstimos', cor: 'k8', grupo: 'essencial', dica: 'compras parceladas, financiamento do carro' },
-    { id: 'lazer', nome: 'Festas e lazer', cor: 'k5', grupo: 'ajustavel', dica: 'bar, show, jogo, passeio' },
-    { id: 'delivery', nome: 'Delivery e restaurante', cor: 'k4', grupo: 'ajustavel', dica: 'lanche, pizza, almoço fora' },
-    { id: 'compras', nome: 'Compras', cor: 'k2', grupo: 'ajustavel', dica: 'roupa, presente, eletrônico' },
-    { id: 'assinaturas', nome: 'Assinaturas', cor: 'k7', grupo: 'ajustavel', dica: 'filmes, música, academia' },
+    { id: 'moradia', nome: 'Casa', cor: 'k1', grupo: 'essencial', dica: 'aluguel, república, ajuda em casa' },
+    { id: 'contas', nome: 'Celular e contas', cor: 'k2', grupo: 'essencial', dica: 'celular, internet, luz, água' },
+    { id: 'comida', nome: 'Mercado e comida', cor: 'k3', grupo: 'essencial', dica: 'mercado, padaria, lanche do dia a dia' },
+    { id: 'transporte', nome: 'Transporte', cor: 'k4', grupo: 'essencial', dica: 'ônibus, metrô, aplicativo, gasolina' },
+    { id: 'saude', nome: 'Estudo e saúde', cor: 'k6', grupo: 'essencial', dica: 'faculdade, curso, material, farmácia' },
+    { id: 'familia', nome: 'Família e pets', cor: 'k7', grupo: 'essencial', dica: 'ajuda pros pais, irmãos, pets' },
+    { id: 'parcelas', nome: 'Parcelas', cor: 'k8', grupo: 'essencial', dica: 'celular parcelado, compra no cartão, empréstimo' },
+    { id: 'lazer', nome: 'Rolê e lazer', cor: 'k5', grupo: 'ajustavel', dica: 'festa, show, barzinho, jogo' },
+    { id: 'delivery', nome: 'Delivery e lanche fora', cor: 'k4', grupo: 'ajustavel', dica: 'app de comida, pizza, lanche na rua' },
+    { id: 'compras', nome: 'Compras', cor: 'k2', grupo: 'ajustavel', dica: 'roupa, tênis, presente, eletrônico' },
+    { id: 'assinaturas', nome: 'Assinaturas', cor: 'k7', grupo: 'ajustavel', dica: 'streaming, música, jogo, academia' },
     { id: 'outros', nome: 'Outros', cor: 'k8', grupo: 'ajustavel', dica: 'o que não cabe nos de cima' },
   ],
   /* Entra sozinha quando o extrato traz Pix para gente. Não aparece nas perguntas de quem responde à mão */

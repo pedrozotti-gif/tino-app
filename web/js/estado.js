@@ -242,64 +242,65 @@ export function corLivre(classes) {
 
 /* ---------- pessoa fictícia, para conhecer o app sem digitar nada. Os números são inventados ---------- */
 export function exemplo() {
+  /* um jovem de 19 anos: estágio de R$ 1.400, freela de vez em quando, mora com os pais e ajuda em casa.
+     Guarda R$ 200 por mês: primeiro a reserva, depois a viagem com a galera */
   const D = modelo(), h = hojeISO(), mes = mesDe(h), em = (n, dia) => `${addMes(mes, n)}-${dia}`;
   D.pronto = true; D.exemplo = true;
-  D.plano = { aporteMensal: 800, diaAporte: 5, rendimento: 4, tolerancia: 5, rendaDesejada: 3000 };
+  D.plano = { aporteMensal: 200, diaAporte: 5, rendimento: 4, tolerancia: 5, rendaDesejada: 3000 };
   D.classes = [
-    { id: 'ex-res', nome: 'Reserva', cor: 'k1', alvo: null, primeiroAte: 8800 },
-    { id: 'ex-via', nome: 'Viagem', cor: 'k5', alvo: null, primeiroAte: null },
-    { id: 'ex-rf', nome: 'Renda fixa', cor: 'k2', alvo: 50, primeiroAte: null },
-    { id: 'ex-ac', nome: 'Ações', cor: 'k3', alvo: 30, primeiroAte: null },
-    { id: 'ex-fii', nome: 'Fundos imobiliários', cor: 'k4', alvo: 20, primeiroAte: null },
+    { id: 'ex-res', nome: 'Reserva', cor: 'k1', alvo: null, primeiroAte: 2100 },
+    { id: 'ex-via', nome: 'Viagem com a galera', cor: 'k5', alvo: null, primeiroAte: null },
+    { id: 'ex-rf', nome: 'Renda fixa', cor: 'k2', alvo: 100, primeiroAte: null },
   ];
   D.ativos = [
     { id: 'ex-1', nome: 'Minha reserva', classe: 'ex-res', instituicao: 'Banco A', modo: 'valor' },
     { id: 'ex-5', nome: 'Viagem', classe: 'ex-via', instituicao: 'Banco A', modo: 'valor' },
     { id: 'ex-2', nome: 'CDB', classe: 'ex-rf', instituicao: 'Banco B', modo: 'valor' },
-    { id: 'ex-3', nome: 'Ação de exemplo', classe: 'ex-ac', instituicao: 'Corretora C', modo: 'cotas', codigo: '' },
-    { id: 'ex-4', nome: 'FII de exemplo', classe: 'ex-fii', instituicao: 'Corretora C', modo: 'cotas', codigo: '' },
   ];
   let k = 0;
   const mv = (ativo, data, tipo, valor, qtd, extra) => D.movimentos.push({ id: 'ex-m' + k++, ativo, data, tipo, valor: Math.round(valor * 100) / 100, ...(qtd ? { qtd } : {}), ...extra });
-  const ini = { inicial: true };
-  mv('ex-1', em(-7, '20'), 'compra', 1500, 0, ini); mv('ex-2', em(-7, '20'), 'compra', 1900, 0, ini);
-  mv('ex-3', em(-7, '20'), 'compra', 900, 60, ini); mv('ex-4', em(-7, '20'), 'compra', 686, 7, ini);
-  /* seis meses seguindo o plano: 1 mês de gastos, depois metade na reserva e metade na viagem. Um deles ficou abaixo da meta */
-  let r = 1500, v = 0;
+  mv('ex-1', em(-7, '20'), 'compra', 300, 0, { inicial: true }); mv('ex-2', em(-7, '20'), 'compra', 200, 0, { inicial: true });
+  /* seis meses seguindo o plano. Num deles o freela não veio e guardou menos */
+  let r = 300, v = 0;
   for (let i = -6; i < 0; i++) {
-    const [a, b] = i === -6 ? [650, 150] : i === -4 ? [250, 250] : [400, 400];
-    r = (r + a) * 1.009; v = (v + b) * 1.009;
-    mv('ex-1', em(i, '05'), 'compra', a); mv('ex-5', em(i, '05'), 'compra', b); mv('ex-4', em(i, '15'), 'provento', 5.6 + (i + 6) * .2);
-    mv('ex-1', em(i, '28'), 'saldo', r); mv('ex-5', em(i, '28'), 'saldo', v); mv('ex-2', em(i, '28'), 'saldo', 1900 * 1.01 ** (i + 7));
-    const x = [0, 60, -40, 90, 20, -30][i + 6];
-    D.meses.push({ mes: addMes(mes, i), renda: 4000, extra: i === -3 ? 300 : 0, divida: 0, meta: 800, gastos: { moradia: 950, contas: 310, comida: 500 + x, transporte: 210, saude: 120, lazer: [400, 380, 360, 300, 270, 235][i + 6], delivery: [260, 250, 230, 190, 150, 175][i + 6], compras: [150, 130, 160, 120, 90, 85][i + 6], assinaturas: 85, outros: 80 } });
+    const [a, b] = i === -6 ? [200, 0] : i === -4 ? [80, 20] : [150, 50];
+    r = (r + a) * 1.008; v = (v + b) * 1.008;
+    mv('ex-1', em(i, '05'), 'compra', a); if (b) mv('ex-5', em(i, '05'), 'compra', b);
+    mv('ex-1', em(i, '28'), 'saldo', r); if (v) mv('ex-5', em(i, '28'), 'saldo', v); mv('ex-2', em(i, '28'), 'saldo', 200 * 1.009 ** (i + 7));
+    const x = [0, 20, -15, 25, 5, -10][i + 6], freela = [250, 0, 0, 400, 150, 300][i + 6];
+    D.meses.push({ mes: addMes(mes, i), renda: 1400, extra: freela, divida: 0, meta: 200, gastos: { moradia: 150, contas: 45, comida: 160 + x, transporte: 130, saude: 40, lazer: [220, 200, 160, 210, 180, 170][i + 6], delivery: [170, 150, 120, 140, 110, 115][i + 6], compras: [120, 60, 50, 150, 80, 70][i + 6], assinaturas: 32, outros: 30 } });
   }
-  mv('ex-3', em(-1, '28'), 'saldo', 978);
-  D.orcamento = D.orcamento.map(c => ({ ...c, limite: { moradia: 950, contas: 300, comida: 480, transporte: 200, saude: 120, lazer: 245, delivery: 155, compras: 90, assinaturas: 65, outros: 65 }[c.id] ?? null }));
+  if (em(0, '05') <= h) { mv('ex-1', em(0, '05'), 'compra', 150); mv('ex-5', em(0, '05'), 'compra', 50); }   // o deste mês já foi guardado
+  D.orcamento = D.orcamento.map(c => ({ ...c, limite: { moradia: 150, contas: 50, comida: 170, transporte: 130, saude: 40, lazer: 180, delivery: 110, compras: 80, assinaturas: 35, outros: 30 }[c.id] ?? null }));
   /* gastos anotados: só os que já aconteceram até hoje */
-  const gasto = (n, dia, valor, cat, desc) => { const d = em(n, String(dia).padStart(2, '0')); if (d <= h) D.lancamentos.push({ id: 'ex-l' + k++, data: d, valor, cat, desc, origem: 'extrato' }); };
-  for (let i = -3; i <= 0; i++) { gasto(i, 3, i ? 39.9 : 44.9, 'assinaturas', 'Filmes em casa'); gasto(i, 8, 21.9, 'assinaturas', 'Música sem anúncio'); gasto(i, 10, 19.9, 'outros', 'Espaço na nuvem'); }
-  [[1, 64.3, 'comida', 'Supermercado'], [2, 18.5, 'transporte', 'Corrida de aplicativo'], [4, 42, 'delivery', 'Pizza'], [5, 950, 'moradia', 'Aluguel'], [6, 118.2, 'comida', 'Feira e supermercado'], [7, 85, 'lazer', 'Bar com amigos'], [9, 96.4, 'contas', 'Luz'], [11, 60, 'transporte', 'Recarga do bilhete'], [12, 99.9, 'contas', 'Internet'], [13, 38, 'delivery', 'Almoço fora'], [14, 34.7, 'saude', 'Farmácia'], [15, 92.6, 'comida', 'Supermercado'], [17, 49.9, 'compras', 'Presente'], [19, 70, 'lazer', 'Cinema'], [21, 45, 'delivery', 'Hambúrguer'], [23, 88.1, 'comida', 'Supermercado'], [26, 40, 'lazer', 'Show na praça']].forEach(x => gasto(0, ...x));
+  const gasto = (n, dia, valor, cat, desc) => { const d = em(n, String(dia).padStart(2, '0')); if (d <= h) D.lancamentos.push({ id: 'ex-l' + k++, data: d, valor, cat, desc, origem: 'mao' }); };
+  for (let i = -3; i <= 0; i++) { gasto(i, 8, 11.9, 'assinaturas', 'Música (plano estudante)'); gasto(i, 10, 14.97, 'assinaturas', 'Streaming dividido'); }
+  for (let i = -2; i < 0; i++) [[3, 14, 'comida', 'Lanche na facul'], [9, 18.5, 'transporte', 'Uber'], [16, 14, 'comida', 'Lanche na facul'], [23, 18.5, 'transporte', 'Uber']].forEach(x => gasto(i, ...x));
+  [[1, 14, 'comida', 'Lanche na facul'], [2, 18.5, 'transporte', 'Uber'], [3, 120, 'transporte', 'Recarga do bilhete'], [4, 38, 'delivery', 'Lanche pelo app'], [5, 150, 'moradia', 'Ajuda em casa'], [6, 25, 'lazer', 'Sinuca com a galera'],
+    [8, 14.5, 'comida', 'Açaí'], [9, 59.9, 'compras', 'Camiseta'], [11, 32, 'delivery', 'Pizza dividida'], [12, 14, 'comida', 'Lanche na facul'], [13, 60, 'lazer', 'Ingresso do show'], [16, 22, 'comida', 'Padaria'],
+    [18, 35, 'delivery', 'Hambúrguer'], [19, 28, 'lazer', 'Cinema'], [20, 18.5, 'transporte', 'Uber'], [21, 16, 'comida', 'Lanche na facul'], [23, 40, 'lazer', 'Festa da turma'], [27, 45, 'compras', 'Presente de amigo secreto']].forEach(x => gasto(0, ...x));
   D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
-  D.lancamentos.filter(l => l.cat === 'outros').forEach(l => { D.regrasGasto[chaveDe(l.desc)] = 'outros'; });   // no exemplo não há nada para organizar
+  /* o que entrou no mês: a bolsa do estágio e um freela */
+  D.entradas = [[5, 1400, 'Bolsa do estágio'], [12, 250, 'Freela: arte pra uma loja']].map(([dia, valor, desc], i) => ({ id: 'ex-e' + i, data: em(0, String(dia).padStart(2, '0')), valor, desc })).filter(e => e.data <= h);
   const pago = dia => dia < +hojeISO().slice(8) ? { [mes]: 'antes' } : {};
-  D.contas = [['Aluguel', 950, 5, 'moradia'], ['Luz', 96.4, 9, 'contas'], ['Internet', 99.9, 12, 'contas'], ['Academia', 79.9, 20, 'saude'], ['Celular', 45, 15, 'contas']].map(([nome, valor, dia, cat], i) => ({ id: 'ex-c' + i, nome, valor, dia, cat, chave: '', pagas: pago(dia) }));
+  D.contas = [['Ajuda em casa', 150, 5, 'moradia'], ['Música', 11.9, 8, 'assinaturas'], ['Celular', 45, 15, 'contas'], ['Academia', 69.9, 25, 'saude']].map(([nome, valor, dia, cat], i) => ({ id: 'ex-c' + i, nome, valor, dia, cat, chave: '', pagas: pago(dia) }));
   /* contas automáticas: a última que já venceu aparece em "O Tino lançou sozinho" */
   D.contas.forEach(c => { if (c.cat !== 'moradia') { c.auto = true; c.desde = em(-1, '01'); } });
   const ult = D.contas.find(c => c.nome === 'Celular' && c.dia < +hojeISO().slice(8));
   if (ult) { D.lancamentos.push({ id: 'ex-auto', data: em(0, String(ult.dia).padStart(2, '0')), valor: ult.valor, cat: ult.cat, desc: ult.nome, origem: 'auto' }); ult.pagas = { ...ult.pagas, [mes]: 'ex-auto' }; D.conferir = [{ id: 'ex-auto', conta: ult.id, mes, em: hojeISO() }]; D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)); }
-  D.caixa = { valor: 1480, em: hojeISO() };
+  D.caixa = { valor: 380, em: hojeISO() };
   D.metas = [
-    { id: 'ex-g2', nome: 'Viagem', valor: 5000, prazo: addMes(mes, 8), conta: 'classe:ex-via' },
-    { id: 'ex-g1', nome: 'Primeiros R$ 15 mil', valor: 15000, prazo: null, conta: 'tudo' },
+    { id: 'ex-g2', nome: 'Viagem com a galera', valor: 1500, prazo: addMes(mes, 7), conta: 'classe:ex-via' },
+    { id: 'ex-g1', nome: 'Primeiros R$ 5 mil', valor: 5000, prazo: null, conta: 'tudo' },
   ];
-  D.guia = { renda: 4000, tipo: 'fixa', sobra: null, divida: 'nao', meses: null, ritmo: 'medio', valor: null, reserva: 'ex-res', objetivo: 'ex-via', meta: 'ex-g2',
-    gastos: { moradia: 950, contas: 300, comida: 480, transporte: 200, saude: 120, lazer: 350, delivery: 220, compras: 130, assinaturas: 90, outros: 90 }, falta: 'sobra', novos: {}, fixas: null };
-  D.desejos = [{ id: 'ex-d1', nome: 'Tênis de corrida', alvo: 450, guardado: 310, criado: em(-2, '10'), comprado: null, ic: 'sacola', cor: 'coral' }, { id: 'ex-d2', nome: 'Fone sem fio', alvo: 300, guardado: 60, criado: em(-1, '02'), comprado: null, ic: 'musica', cor: 'azul' }];
-  D.racha = [{ id: 'ex-r1', pessoa: 'Ana', valor: 40, motivo: 'pizza de sexta', data: em(0, '01'), pago: null, tipo: 'racha', prazo: null },
-    { id: 'ex-r2', pessoa: 'Bruno', valor: 25, motivo: 'corrida dividida', data: em(-1, '20'), pago: em(-1, '22'), tipo: 'racha', prazo: null },
-    { id: 'ex-r3', pessoa: 'Diego', valor: 50, motivo: 'empréstimo', data: em(0, '02'), pago: null, tipo: 'emprestei', prazo: em(1, '05') },
-    { id: 'ex-r4', pessoa: 'Carol', valor: 22, motivo: 'ingresso do cinema', data: em(0, '01'), pago: null, tipo: 'devo', prazo: null }];
+  D.guia = { renda: 1400, tipo: 'fixa', sobra: null, divida: 'nao', meses: null, ritmo: 'medio', valor: null, reserva: 'ex-res', objetivo: 'ex-via', meta: 'ex-g2',
+    gastos: { moradia: 150, contas: 45, comida: 170, transporte: 130, saude: 40, lazer: 190, delivery: 130, compras: 90, assinaturas: 32, outros: 30 }, falta: 'sobra', novos: {}, fixas: null };
+  D.desejos = [{ id: 'ex-d1', nome: 'Tênis novo', alvo: 400, guardado: 260, criado: em(-2, '10'), comprado: null, ic: 'sacola', cor: 'coral' }, { id: 'ex-d2', nome: 'Fone sem fio', alvo: 250, guardado: 60, criado: em(-1, '02'), comprado: null, ic: 'musica', cor: 'azul' }];
+  D.desafios = [{ id: 'ex-ds1', tipo: '52', inicio: em(0, '01'), mult: 1, feitos: [1, 2], desejo: 'ex-d1', guardado: 0 }];
+  D.racha = [{ id: 'ex-r1', pessoa: 'Ana', valor: 16, motivo: 'pizza dividida', data: em(0, '11'), pago: null, tipo: 'racha', prazo: null },
+    { id: 'ex-r2', pessoa: 'Bruno', valor: 9.25, motivo: 'Uber dividido', data: em(-1, '20'), pago: em(-1, '22'), tipo: 'racha', prazo: null },
+    { id: 'ex-r3', pessoa: 'Diego', valor: 30, motivo: 'empréstimo', data: em(0, '02'), pago: null, tipo: 'emprestei', prazo: em(1, '05') },
+    { id: 'ex-r4', pessoa: 'Carol', valor: 22, motivo: 'ingresso do cinema', data: em(0, '01'), pago: null, tipo: 'devo', prazo: null }].filter(x => x.data <= h);
   D.roles = [{ id: 'ex-ro1', tipo: 'role', nome: 'Praia no feriado', data: em(0, '01'), pessoas: ['Ana', 'Bruno'], fechado: null, alvo: null, pagos: [],
     contas: [{ id: 'ex-c1', desc: 'Gasolina', valor: 120, pagou: 'eu' }, { id: 'ex-c2', desc: 'Almoço', valor: 150, pagou: 'Ana' }, { id: 'ex-c3', desc: 'Açaí', valor: 36, pagou: 'Bruno' }] }];
   D.partilhas = [{ id: 'ex-p1', nome: 'Streaming', valor: 44.9, dia: 10, pessoas: ['Ana', 'Bruno'], pagos: { [mes]: ['Ana'] }, criado: em(-2, '10') }];

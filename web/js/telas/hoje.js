@@ -21,10 +21,10 @@ import { cartaoConferir } from './automatico.js';
 const M0 = v => `<span class="m">${fmt0(v)}</span>`;
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const ESTADOS = {
-  zero: ['Dia tranquilo', 'ok', 'verde'], ok: ['Dia tranquilo', 'ok', 'verde'], perto: ['Perto do limite de hoje', 'aviso', 'ambar'],
-  passou: ['Passou do limite hoje', 'alerta', 'coral'], acabou: ['O dinheiro do mês acabou', 'alerta', 'coral'],
+  zero: ['Dia de boa', 'ok', 'verde'], ok: ['Dia de boa', 'ok', 'verde'], perto: ['Quase no limite de hoje', 'aviso', 'ambar'],
+  passou: ['Hoje estourou', 'alerta', 'coral'], acabou: ['O dinheiro do mês acabou', 'alerta', 'coral'],
 };
-const RITMO = { folga: 'Mês com folga', ritmo: 'Mês no ritmo', apertado: 'Mês apertado', acabou: 'Segure até o pagamento' };
+const RITMO = { folga: 'Mês tranquilo', ritmo: 'Mês no ritmo', apertado: 'Mês apertado', acabou: 'Segura até o próximo dinheiro cair' };
 
 /* os últimos 7 dias em barras: a altura é o que gastou, a linha tracejada é o limite de um dia */
 export function bolinhas(sem, lim = null) {
@@ -46,8 +46,8 @@ function heroi(P) {
       <div class="heroi-acoes">${sem ? `<button type="button" class="btn btn-claro btn-largo" data-ir="plano">${ic('bandeira', 20)}Montar meu plano</button>` : `<button type="button" class="btn btn-claro btn-largo" data-acao="q-mudar" data-q="fixas">${ic('editar', 20)}Responder agora</button>`}<button type="button" class="btn btn-vidro btn-largo" data-acao="anotar">${ic('mais', 20)}Anotar gasto</button></div></section>`;
   }
   const [tit, , cor] = ESTADOS[P.estado], resta = Math.max(0, P.limiteHoje - P.gastoHoje);
-  const [rot, valor, frase] = P.estado === 'acabou' ? (P.pode < -.5 ? ['Passou do combinado do mês', fmt0(-P.pode), `Segure o que der até o fim de ${nomeMes(P.mes)}.`] : ['Sobrou para o mês', fmt0(0), `O dinheiro do dia a dia de ${nomeMes(P.mes)} acabou.`])
-    : P.estado === 'passou' ? ['Passou hoje', fmt0(P.gastoHoje - P.limiteHoje), P.amanha == null ? 'Amanhã começa um mês novo.' : P.amanha < .5 ? `O combinado de ${nomeMes(P.mes)} acabou.` : `Amanhã dá ${fmt0(P.amanha)} por dia.`]
+  const [rot, valor, frase] = P.estado === 'acabou' ? (P.pode < -.5 ? ['Passou do limite do mês', fmt0(-P.pode), `Segura o que der até o fim de ${nomeMes(P.mes)}. Mês que vem tem mais.`] : ['Sobrou para o mês', fmt0(0), `O dinheiro do dia a dia de ${nomeMes(P.mes)} acabou.`])
+    : P.estado === 'passou' ? ['Passou hoje', fmt0(P.gastoHoje - P.limiteHoje), P.amanha == null ? 'Amanhã começa um mês novo.' : P.amanha < .5 ? `O dinheiro de ${nomeMes(P.mes)} acabou.` : `Amanhã é outro dia: dá ${fmt0(P.amanha)} por dia.`]
     : ['Ainda dá hoje', fmt0(resta), `De ${fmt0(P.limiteHoje)} por dia. ${P.gastoHoje > .009 ? `Você já gastou ${fmt0(P.gastoHoje)} hoje.` : 'Nada gasto hoje ainda.'}`];
   const sub = [RITMO[P.ritmo], P.restam > 1 ? `${plural(P.restam - 1, 'dia', 'dias')} até o fim do mês` : 'último dia do mês'].filter(Boolean).join(' · ');
   const B = bolinhas(P.semana, P.limDia);
@@ -135,7 +135,7 @@ export function vHoje() {
   </div><div class="hoje-col">
     ${cartaoMes(D, h)}
     ${pp ? `<section class="card passo-hoje c-proximo t-${COR_IC[pp.ic] || 'roxo'} ${pp.cls || ''}" aria-labelledby="hPasso"><span class="passo-ic">${ic(pp.ic, 22)}</span><div class="passo-txt"><h2 class="rotulo" id="hPasso">Próximo passo</h2><p class="passo-tit">${pp.t}</p><p class="muted">${pp.x}</p></div>${pp.b ? `<button type="button" class="btn" ${pp.b[1]}>${pp.b[0]}</button>` : ''}</section>` : ''}
-    <section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">Lembretes</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 3).map(linhaLembrete).join('')}</ul>${L.length > 3 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 3, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(3).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Nada pendente. Bom dia para você!</p>`}</section>
+    <section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">Lembretes</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 3).map(linhaLembrete).join('')}</ul>${L.length > 3 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 3, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(3).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Tudo em dia por aqui.</p>`}</section>
     <button type="button" class="link link-hoje" data-ir="guardar">${ic('moeda', 18)}Ver o que você já guardou ${ic('seta', 16)}</button>
   </div></div>${avisoLegal()}`;
 }
@@ -145,14 +145,14 @@ export function cartaoMes(D, h, comConta = true) {
   const M = mesEmNumeros(D, h), n = cap(nomeMes(M.mes)), dfim = M.P.dias;
   const item = (t, v, x, cls = '') => `<div class="m4-i ${cls}"><dt>${t}</dt><dd class="m">${v}</dd><small>${x}</small></div>`;
   const linha = ([t, v, c]) => `<li class="${c === 'soma' ? 'cc-soma' : ''}"><span>${t}</span><strong class="m">${v == null ? '' : v < 0 ? '− ' + fmt0(-v) : fmt0(v)}</strong></li>`;
-  return `<section class="card mes4" aria-labelledby="hMes4"><div class="card-cab"><h2 id="hMes4">${n} até agora</h2><button type="button" class="link" data-ir="gastos">Ver os gastos</button></div>
+  return `<section class="card mes4" aria-labelledby="hMes4"><div class="card-cab"><h2 id="hMes4">${n} até agora</h2><span class="m4-acoes"><button type="button" class="btn btn-p btn-fantasma" data-acao="postar-mes">${ic('compartilhar', 16)}Postar</button><button type="button" class="link" data-ir="gastos">Ver os gastos</button></span></div>
     <dl class="m4">
       ${item('Entrou', M.entrou ? fmt0(M.entrou.v) : '—', M.entrou ? (M.entrou.plano ? 'pelo seu plano' : 'o que você anotou') : `<button type="button" class="link" data-acao="entrada-nova">Anotar</button>`, 'm4-ent')}
-      ${item('Gastou', fmt0(M.gastou), M.fixas > .5 ? `${fmt0(M.fixas)} em contas fixas` : 'tudo o que anotou', 'm4-gas')}
+      ${item('Gastou', fmt0(M.gastou), M.fixas > .5 ? `${fmt0(M.fixas)} em contas do mês` : 'tudo o que anotou', 'm4-gas')}
       ${item('Guardou', fmt0(M.guardou), M.meta ? `de ${fmt0(M.meta)} do plano` : 'neste mês', 'm4-gua')}
-      ${item('Pode gastar', M.pode == null ? '—' : fmt0(Math.max(0, M.pode)), M.pode == null ? 'monte o plano' : M.pode < -.5 ? `passou ${fmt0(-M.pode)}` : `${fmt0(M.porDia)} por dia até dia ${dfim}`, 'm4-pode')}
+      ${item('Sobra pro mês', M.pode == null ? '—' : fmt0(Math.max(0, M.pode)), M.pode == null ? 'monte o plano' : M.pode < -.5 ? `passou ${fmt0(-M.pode)}` : `${fmt0(M.porDia)} por dia até dia ${dfim}`, 'm4-pode')}
     </dl>
-    ${comConta && M.conta.length ? `<div class="m4-conta"><h3>De onde vem o "pode gastar"</h3><ol class="como-conta">${M.conta.map(linha).join('')}</ol><p class="muted pequeno">${M.P.modo === 'pote' ? 'Mudou o que ganha ou as contas fixas? <button type="button" class="link" data-ir="plano">Ajuste no plano</button>' : 'Os limites mudam em <button type="button" class="link" data-acao="abrir-orcamento">Meus gastos</button>.'}</p></div>` : ''}
+    ${comConta && M.conta.length ? `<div class="m4-conta"><h3>De onde vem esse número</h3><ol class="como-conta">${M.conta.map(linha).join('')}</ol><p class="muted pequeno">${M.P.modo === 'pote' ? 'Mudou o que entra ou as contas do mês? <button type="button" class="link" data-ir="plano">Ajuste no plano</button>' : 'Os limites mudam em <button type="button" class="link" data-acao="abrir-orcamento">Meus gastos</button>.'}</p></div>` : ''}
   </section>`;
 }
 
