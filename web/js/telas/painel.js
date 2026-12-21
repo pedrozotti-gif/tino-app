@@ -4,7 +4,7 @@ import { S, classeDe, corDe, PAINEL_PADRAO } from '../estado.js';
 import { resumoMes, sequencia, registroDe, mesParaFechar, entradasIniciais, linhaDoPlano, aporteDoMes, proventosDoMes, serieMensal, desvios, divisaoValida, valorDaMeta, aporteNecessario, mesesAte, hojeISO, mesDe, addMes, difMes, diasEntre } from '../calculos.js';
 import { ctx, precoDe } from '../mercado.js';
 import { rosca, sparkline, corTend, evolucao, anel } from '../graficos.js';
-import { termo, topo, vazio, minhaCarteira, semMercado, avisoLegal } from '../nucleo.js';
+import { termo, topo, vazio, minhaCarteira, semMercado } from '../nucleo.js';
 import { APRENDA } from '../aprenda.js';
 import { planoVivo, classeReserva, usouReserva, conquistas } from '../guia.js';
 import { esteMes, mesNoVermelho, meses } from './plano.js';
@@ -166,7 +166,7 @@ export function vPainel() {
   const largura = (c, l) => l.length === 1 || c.id === 'metas' || c.id === 'gastos' ? 12 : c.id === 'passo' ? (junta && l.some(x => x.id === 'reserva') ? 8 : 12) : c.tam;
   return `${topo(saudacao() + (n ? `, ${esc(n)}` : ''), dia + (S.D.guia ? ` · ${FASES[planoVivo(C).atual]}` : ''), `<button type="button" class="btn btn-icone" data-acao="abrir-painel" aria-label="Personalizar o painel" title="Personalizar o painel">${ic('ajustes')}</button>`)}
   ${on.length ? `<div class="bento livre entrar">${rel ? `<div class="zona"><h2>O seu relatório</h2><p>Feito com as suas respostas.</p></div>${relatorioHtml(C)}` : ''}${mostraPrimeiros() && !(rel && mesNoVermelho(planoVivo(C))) ? `<div class="zona"><h2>Comece por aqui</h2><p>Do zero, um passo de cada vez.</p></div>${cartaoPrimeiros()}` : ''}${zonas.map(([z, t, sub, ids]) => { const l = ordem(on.filter(c => ids.includes(c.id)), ids); return l.length ? `<div class="zona"><h2>${t}</h2><p>${sub}</p></div>${l.map(c => `<section class="card b-${novo ? largura(c, l) : c.tam} c-${c.id} ${CARTOES[c.id].classe || ''}" aria-labelledby="h-${c.id}">${CARTOES[c.id].html(C)}</section>`).join('')}` : ''; }).join('')}</div>${novo ? `<p class="muted pequeno nota">${rel ? 'Quando você registrar o primeiro valor, o seu patrimônio vem para o topo e aparecem outros cartões, como gastos, conquistas e divisão. O relatório continua em Meu plano e no Raio-X.' : 'Outros cartões, como gastos, conquistas e divisão, aparecem quando você registrar o primeiro valor.'}</p>` : ''}` : vazio('painel', 'Seu painel está vazio', 'Escolha os cartões que quer ver aqui.', `<button type="button" class="btn btn-primario" data-acao="abrir-painel">Escolher cartões</button>`)}
-  ${avisoLegal()}`;
+  `;
 }
 export function depoisPainel(animar) {
   const g = document.getElementById('grafEvo'); if (!g) return;

@@ -3,7 +3,7 @@
 import { $, $$, ic, esc, fmt0, nomeMes, cap, plural, novoId, parseValor, valorInput, campo, mostrarErros, toast, MESES } from '../util.js';
 import { S, salvar } from '../estado.js';
 import { hojeISO, mesDe, addMes } from '../calculos.js';
-import { app, topo, vazio, abrirDialogo, mudou, avisoLegal, mascote } from '../nucleo.js';
+import { app, topo, vazio, abrirDialogo, mudou, mascote } from '../nucleo.js';
 import { retrospectiva, resumoSemana, situacaoMetas, metasSugeridas, TIPOS_META, estiloDoAno, conquistas } from '../dia.js';
 import { tenho } from './bolsos.js';
 
@@ -109,7 +109,7 @@ export function vRetro(periodo) {
         <button type="button" class="icone-redondo" data-acao="st-pausa" id="wrPausa" aria-pressed="false" aria-label="Pausar">${ic('pausa', 20)}</button>
         <ol class="st-pontos" aria-hidden="true">${T.map((_, i) => `<li${i ? '' : ' class="on"'}></li>`).join('')}</ol>
         <button type="button" class="icone-redondo" data-acao="st-prox" aria-label="Próxima tela">${ic('seta', 20)}</button></div>
-    </div>${avisoLegal()}`;
+    </div>`;
 }
 /* depois de desenhar: marca como vista e começa a passar */
 export function depoisRetro(periodo) {
@@ -212,7 +212,7 @@ export function vMetasAno() {
       <div class="barra" role="img" aria-label="${esc(m.nome)}: ${m.curto}"><i style="width:${Math.round(m.f * 100)}%"></i></div><p class="ma-pe"><span>${m.tipo === 'reserva' || m.tipo === 'juntar' ? `${M(m.tem)} de ${M(m.alvo)}${m.porMes > 0 && m.estado !== 'feita' ? ` · ${M(m.porMes)} por mês até lá` : ''}` : `${m.curto} meses${m.agora != null ? ` · este mês: ${M(m.agora)}` : ''}`}</span></p></li>`; };
   return `${topo(`Metas de ${M0.ano}`, feitas ? `${feitas} de ${L.length} já ${feitas === 1 ? 'feita' : 'feitas'}` : 'O Tino confere sozinho, com o que você anota', M0.ano < alvo ? `<button type="button" class="btn btn-primario" data-acao="metas-novo">${ic('bandeira', 18)}Metas de ${alvo}</button>` : `<button type="button" class="btn" data-acao="metas-mudar">${ic('editar', 18)}Mudar</button>`)}
     <div class="tela-pilha entrar"><ul class="metas-ano">${L.map((m, i) => item(m, M0.metas[i])).join('')}</ul>
-    <p class="muted nota-metas">${ic('info', 16)}As metas de cada mês são conferidas quando o mês fecha.</p></div>${avisoLegal()}`;
+    <p class="muted nota-metas">${ic('info', 16)}As metas de cada mês são conferidas quando o mês fecha.</p></div>`;
 }
 /* as sugestões do ano; ao mudar metas do mesmo ano, começa pelas que a pessoa já tem, com os valores dela */
 function opcoes(ano, T, antigas) {
@@ -229,7 +229,7 @@ function escolher(ano, T, antigas) {
     ${campo({ id: `ma-v${i}`, rotulo: m.tipo === 'limite' ? 'Limite por mês' : m.tipo === 'guardar' ? 'Por mês' : 'Valor', tipo: 'dinheiro', valor: valorInput(m.valor), classe: 'ma-campo' })}</li>`;
   return `${topo(`Metas de ${ano}`, 'Sugestões a partir do seu plano. Fique com as que fizerem sentido.')}
     <form data-form="metasano" data-ano="${ano}" class="tela-pilha entrar" novalidate><section class="card"><ul class="ma-lista">${S0.map(linha).join('')}</ul></section>
-    <div class="dlg-rodape">${antigas ? `<button type="button" class="btn" data-acao="metas-cancelar">Agora não</button>` : ''}<button type="submit" class="btn btn-primario">${ic('ok', 18)}Começar ${ano}</button></div></form>${avisoLegal()}`;
+    <div class="dlg-rodape">${antigas ? `<button type="button" class="btn" data-acao="metas-cancelar">Agora não</button>` : ''}<button type="submit" class="btn btn-primario">${ic('ok', 18)}Começar ${ano}</button></div></form>`;
 }
 function salvarMetas(f) {
   const ano = +f.dataset.ano, S0 = OPC, e = {}, L = [], h = hojeISO(), velhas = S.D.metasAno?.ano === ano ? S.D.metasAno : null;

@@ -3,7 +3,7 @@
 import { $, ic, esc, fmt, fmt0, fmtP, campo, parseValor, valorInput, plural } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO, diasEntre } from '../calculos.js';
-import { app, topo, termo, avisoLegal, semMercado } from '../nucleo.js';
+import { app, topo, termo, semMercado } from '../nucleo.js';
 import { ctx } from '../mercado.js';
 import { planoVivo } from '../guia.js';
 import { NIVEIS, tiposDo, lerOferta, conferirOferta, opcoesDoMes } from '../ondeguardar.js';
@@ -95,7 +95,7 @@ export function vOnde(arg) {
       <div class="campos c-of">${campo({ id: 'of-txt', rotulo: 'A oferta', valor: OF.txt, dica: 'como aparece no banco', attrs: 'maxlength="120"' })}${campo({ id: 'of-valor', rotulo: 'Quanto colocaria', tipo: 'dinheiro', valor: valorInput(OF.valor) })}</div>
       <p class="of-ex"><span class="muted pequeno">Exemplos:</span> ${EXEMPLOS.map(t => `<button type="button" class="chip" data-acao="oferta-ex" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</p>
       <div id="ofRes" aria-live="polite">${resultadoOferta()}</div></details></section>
-  </div>${avisoLegal()}`;
+  </div>`;
 }
 export function escolherNivel(b) {
   nivel = b.dataset.id; filtro = b.dataset.filtro || null;

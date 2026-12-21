@@ -5,7 +5,7 @@ import { S, salvar } from '../estado.js';
 import { hojeISO, diasEntre } from '../calculos.js';
 import { catDe } from '../gastos.js';
 import { contasDevidas, lerAvisos, avisosNovos, quemPagou, agenda, itensAgenda } from '../automatico.js';
-import { app, topo, abrirDialogo, mudou, avisoLegal, mascote } from '../nucleo.js';
+import { app, topo, abrirDialogo, mudou, mascote } from '../nucleo.js';
 import * as BOT from '../bot.js';
 
 const MAX_LANC = 3000;
@@ -131,7 +131,7 @@ export function vAuto() {
     <section class="card au" aria-labelledby="hAu4"><div class="au-cab"><span class="acao-ic t-menta">${ic('sino', 22)}</span><div><h2 id="hAu4">Lembretes na agenda</h2><p class="muted">A agenda do celular avisa na véspera, mesmo com o Tino fechado: contas, dia de guardar e cobranças dos amigos.</p></div></div>
       <button type="button" class="btn btn-primario" data-acao="agenda-baixar" ${nA ? '' : 'aria-disabled="true"'}>${ic('baixar', 18)}${nA ? `Pôr ${plural(nA, 'lembrete', 'lembretes')} na agenda` : 'Nada para pôr na agenda ainda'}</button>
       <p class="muted au-obs">${ios ? 'No iPhone, abra o arquivo e toque em <b>Adicionar tudo</b>.' : 'No celular, abra o arquivo com o app de agenda. No Google Agenda pelo computador: Configurações, Importar.'} Mudou alguma conta? Baixe de novo.</p></section>
-  </div>${avisoLegal()}`;
+  </div>`;
 }
 
 export const ENVIOS = { colar: salvarColar };

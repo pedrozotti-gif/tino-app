@@ -4,7 +4,7 @@ import { S, classeDe, ativoDe, corDe } from '../estado.js';
 import { distribuir, divisaoValida, projetar, mesesAte, soma, mesDe, emOrdem, hojeISO, compararIndices, paraViverDeRenda } from '../calculos.js';
 import { nomeTitulo, ctx } from '../mercado.js';
 import { CONFIG } from '../config.js';
-import { termo, topo, vazio, abas, minhaCarteira, avisoLegal } from '../nucleo.js';
+import { termo, topo, vazio, abas, minhaCarteira } from '../nucleo.js';
 import { ABAS_HIST } from './fechar.js';
 import { mostraPrimeiros, guiaPrimeiros } from './primeiros.js';
 import { meses as emMeses } from './plano.js';
@@ -55,14 +55,14 @@ function resultado(C) {
 }
 export const refazerAporte = () => { const el = $('#resAporte'); if (el) el.innerHTML = resultado(minhaCarteira()); };
 export function vAporte() {
-  if (mostraPrimeiros()) return topo('Investir', 'Do zero, um passo de cada vez') + guiaPrimeiros() + avisoLegal();
+  if (mostraPrimeiros()) return topo('Investir', 'Do zero, um passo de cada vez') + guiaPrimeiros();
   const D = S.D, C = minhaCarteira(), v = valorAporte ?? D.plano.aporteMensal;
   return `${topo('Investir', D.guia ? 'Diga quanto tem e o Tino divide pelo seu plano' : 'Diga quanto tem e o Tino divide do jeito que você definiu')}<div class="grid entrar">
     <section class="card s7" aria-labelledby="hAp"><div class="card-cab"><h2 id="hAp">Quanto vai guardar agora?</h2></div><div class="aporte-valor">${campo({ id: 'ap-valor', rotulo: '<span class="sr-only">Valor do aporte</span>', tipo: 'dinheiro', valor: valorInput(v), ph: '0' }).replace('class="moeda"', 'class="moeda grande"')}</div><div id="resAporte" aria-live="polite">${resultado(C)}</div></section>
     <section class="card s5" aria-labelledby="hDv"><div class="card-cab"><h2 id="hDv">Sua divisão</h2><button type="button" class="link" data-acao="abrir-divisao">${ic('editar', 16)}Mudar</button></div>
       ${divisaoValida(D.classes) ? barrasAlvo(C) : '<p class="muted">Você ainda não definiu quanto quer em cada tipo.</p>'}
       ${D.classes.filter(c => c.primeiroAte > 0).map(c => { const p = Math.min(1, C.classes[c.id] / c.primeiroAte); return `<div class="primeiro"><div class="cab-b"><span>${esc(c.nome)} <span class="selo roxo">completa primeiro</span></span><span class="muted m">${fmt0(C.classes[c.id])} de ${fmt0(c.primeiroAte)}</span></div><div class="barrinha" role="img" aria-label="${fmtPp(p * 100)}"><span style="width:${p * 100}%;background:${corDe(c)}"></span></div></div>`; }).join('')}</section>
-  </div>${avisoLegal()}`;
+  </div>`;
 }
 
 /* ===================================================================== MOVIMENTAÇÕES */

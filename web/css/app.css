@@ -24,6 +24,8 @@
 .arq:focus-within { outline: 2px solid var(--focus); outline-offset: 3px; }
 .entrar:not(.grid, .bento) > .card + .card, .entrar > .grid { margin-top: var(--gap); }
 .aviso-legal { grid-column: 1 / -1; margin-top: var(--space-6); font-size: 12.5px; color: var(--text-muted); max-width: 78ch; }
+/* rodapé: sempre no fim da tela, centralizado, separado do conteúdo */
+#conteudo > .aviso-legal { max-width: 68ch; margin: var(--space-8) auto 0; padding-top: var(--space-5); border-top: 1px solid var(--line); text-align: center; line-height: 1.5; }
 .aviso-exemplo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--accent-soft); color: var(--text); }
 .aviso-exemplo svg { color: var(--accent-text); } .aviso-exemplo .btn svg { color: inherit; }
 .aviso-exemplo > span { flex: 1 1 240px; }

@@ -3,7 +3,7 @@ import { $, $$, ic, toast, parseValor, semAcento, fmtHora } from './util.js';
 import { S, carregar, salvar, modelo, exemplo, restaurar, copia, codigoOk } from './estado.js';
 import { carregarMercado } from './mercado.js';
 import { focoRosca } from './graficos.js';
-import { app, VIEWS, MENU, ATALHOS_LADO, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto } from './nucleo.js';
+import { app, VIEWS, MENU, ATALHOS_LADO, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto, avisoLegal } from './nucleo.js';
 import * as F from './formularios.js';
 import * as K from './comeco.js';
 import { vHoje } from './telas/hoje.js';
@@ -61,10 +61,12 @@ function renderNav() {
 /* Investir tem outra cara, e outro tutorial, para quem ainda está no passo a passo */
 const chaveTut = () => atual === 'aporte' && mostraPrimeiros() ? 'comecar' : atual;
 const endereco = () => '#' + atual + (arg ? '/' + arg : '');
+/* o aviso da CVM fica só onde se fala de plano e de onde guardar, sempre no rodapé */
+const COM_AVISO = new Set(['painel', 'guardar', 'plano', 'onde', 'futuro', 'aporte', 'carteira', 'comparar', 'metas', 'metasano', 'radar', 'aprenda', 'fechar', 'dividas', 'salario']);
 function desenhar(animar) {
   const comeco = !S.D.pronto, y = scrollY;
   document.body.classList.toggle('no-comeco', comeco);
-  $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg);
+  $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg) + (COM_AVISO.has(atual) ? avisoLegal() : '');
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
   else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }

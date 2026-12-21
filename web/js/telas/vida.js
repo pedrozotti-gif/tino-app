@@ -2,7 +2,7 @@
 import { $, ic, esc, campo, seletor, mostrarErros, parseValor, fmt, fmt0, nomeMes, plural, novoId, toast } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO, mesDe } from '../calculos.js';
-import { topo, abrirDialogo, mudou, avisoLegal, mascote, minhaCarteira } from '../nucleo.js';
+import { topo, abrirDialogo, mudou, mascote, minhaCarteira } from '../nucleo.js';
 import { salario, sugerirSalario, entradasDoMes, futuro, carta, desafio, TIPOS_DESAFIO } from '../vida.js';
 import { tenho } from './bolsos.js';
 
@@ -26,7 +26,7 @@ export function vSalario() {
           ${campo({ id: 'sl-valor', rotulo: 'Salário por mês', tipo: 'dinheiro', valor: sug ? String(sug) : '', dica: sug ? 'Sugestão: um pouco abaixo da sua média, para sobrar nos meses bons.' : 'Um valor que você consegue tirar até nos meses mais fracos.' })}
           ${campo({ id: 'sl-caixa', rotulo: 'Quanto você já tem separado para os meses fracos? (opcional)', tipo: 'dinheiro', ph: '0' })}
           <button type="submit" class="btn btn-primario btn-largo">${ic('ok', 18)}Ligar meu salário</button></form></section>
-    </div>${avisoLegal()}`;
+    </div>`;
   }
   const mx = Math.max(s.valor, ...s.historico.map(x => x.entrou)) || 1;
   const hist = s.historico.map(x => `<li class="sal-bar ${x.entrou >= s.valor ? 'bom' : ''}" aria-label="${nomeMes(x.mes)}: entrou ${fmt0(x.entrou)}"><i style="height:${Math.max(3, Math.round(x.entrou / mx * 108))}px"></i><span aria-hidden="true">${nomeMes(x.mes).slice(0, 3)}</span></li>`).join('');
@@ -43,7 +43,7 @@ export function vSalario() {
       ${doMes.length ? `<ul class="vz-cortes">${doMes.map(e => `<li><span>${esc(e.desc || 'Entrada')} <small class="muted">${dm(e.data)}</small></span><span class="m pos">+${fmt0(e.valor)}</span></li>`).join('')}</ul>` : `<p class="muted pequeno">Nada entrou em ${nomeMes(mesDe(h))} ainda. Anote quando receber, ou escreva "recebi 800 cliente" no Anotar.</p>`}</section>
     <section class="card" aria-labelledby="hSal3"><h2 id="hSal3" class="vz-tit">Ajustar</h2><p class="muted">O dia a dia (quanto dá por dia) já usa o salário de ${fmt0(s.valor)}.</p>
       <div class="vz-acoes"><button type="button" class="btn" data-acao="salario-mudar">${ic('editar', 18)}Mudar o salário</button><button type="button" class="btn btn-fantasma" data-acao="salario-desligar">Desligar</button></div></section>
-  </div>${avisoLegal()}`;
+  </div>`;
 }
 function salvarSalario(f) {
   const v = parseValor($('#sl-valor').value), c = $('#sl-caixa').value.trim() ? parseValor($('#sl-caixa').value) : 0;
@@ -80,7 +80,7 @@ export function registrarEntrada(v, desc, data) {
 export function vFuturo() {
   const D = S.D, h = hojeISO(), F = futuro(D, h, tenho(minhaCarteira()).total), L = carta(F, D.perfil.nome);
   const cab = topo('Daqui a 10 anos', 'Quanto você pode ter, e uma carta de quem você vai ser', voltar('mais'));
-  if (!F) return `${cab}<div class="tela-pilha entrar"><section class="card sal-intro"><div class="vz-topo">${mascote('calmo', 34)}<h2>O seu eu do futuro ainda não escreveu</h2></div><p>Ele precisa saber quanto você guarda por mês. Monte o seu plano e a carta aparece aqui.</p><button type="button" class="btn btn-primario" data-ir="plano">${ic('bandeira', 18)}Montar meu plano</button></section></div>${avisoLegal()}`;
+  if (!F) return `${cab}<div class="tela-pilha entrar"><section class="card sal-intro"><div class="vz-topo">${mascote('calmo', 34)}<h2>O seu eu do futuro ainda não escreveu</h2></div><p>Ele precisa saber quanto você guarda por mês. Monte o seu plano e a carta aparece aqui.</p><button type="button" class="btn btn-primario" data-ir="plano">${ic('bandeira', 18)}Montar meu plano</button></section></div>`;
   const m = F.marcos;
   return `${cab}<div class="tela-pilha entrar">
     <section class="card carta" aria-labelledby="hCarta"><p class="carta-de" id="hCarta">${ic('enviar', 16)}De: você, ${m[2].ano} · Para: você, ${F.ano}</p>${L.map(l => `<p>${esc(l)}</p>`).join('')}<p class="carta-ass">Com carinho,<br>você do futuro</p></section>
@@ -90,7 +90,7 @@ export function vFuturo() {
     ${F.habito && F.aMais > 0 ? `<section class="card fut-ese" aria-labelledby="hFut2"><h2 id="hFut2" class="vz-tit">E se...</h2><p>Você gasta uns ${M0(F.habito.porMes)} por mês em ${esc(F.habito.nome.toLowerCase())}. Com ${M0(F.corte)} a menos por mês, guardados:</p><p class="fut-mais">+${M0(F.aMais)}<span class="por-mes"> em ${m[2].ano}</span></p><button type="button" class="btn" data-acao="desafio-sem" data-cat="${esc(F.habito.id)}">${ic('bandeira', 18)}Topar o desafio "Mês sem ${esc(F.habito.nome.toLowerCase())}"</button></section>` : ''}
     <div class="vz-acoes"><button type="button" class="btn btn-primario" data-acao="futuro-compartilhar">${ic('enviar', 18)}Compartilhar a carta</button></div>
     <p class="muted pequeno">Conta educativa: rendimento de ${String(F.taxa).replace('.', ',')}% ao ano acima da inflação, o que você colocou no plano. Não é promessa nem recomendação de investimento.</p>
-  </div>${avisoLegal()}`;
+  </div>`;
 }
 export async function compartilharFuturo() {
   const F = futuro(S.D, hojeISO(), tenho(minhaCarteira()).total), L = carta(F, S.D.perfil.nome); if (!L) return;
@@ -122,7 +122,7 @@ export function vDesafios() {
     ${ativos.length ? `<ul class="dsf-lista">${ativos.map(cartao).join('')}</ul>` : `<section class="card sal-intro"><div class="vz-topo">${mascote('feliz', 34)}<h2>Guardar fica mais fácil como jogo</h2></div><p>Escolha um desafio. Se falhar um dia, tudo bem: aqui ninguém perde a sequência nem leva bronca.</p></section>`}
     <section aria-labelledby="hDsf"><h2 class="mais-grupo" id="hDsf">Começar um desafio</h2><ul class="atalhos">${opc('52', 'calendario', 't-roxo')}${opc('troco', 'moeda', 't-menta')}${opc('sem', 'bandeira', 't-coral')}</ul></section>
     ${feitos.length ? `<section class="card" aria-labelledby="hDsf2"><h2 id="hDsf2" class="vz-tit">Desafios que você fez</h2><ul class="vz-cortes">${feitos.slice().reverse().map(d => `<li><span>${TIPOS_DESAFIO[d.tipo].nome}${d.tipo === 'sem' ? ` (${esc(desafio(d, D, d.fim).nome.toLowerCase())})` : ''}</span><span class="muted">${dm(d.inicio)} a ${dm(d.fim)}</span></li>`).join('')}</ul></section>` : ''}
-  </div>${avisoLegal()}`;
+  </div>`;
 }
 export function abrirNovoDesafio(tipo, cat = '') {
   const D = S.D, T = TIPOS_DESAFIO[tipo]; if (!T) return;

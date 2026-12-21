@@ -3,7 +3,7 @@ import { $, ic, esc, fmt, fmt0, fmtN, fmtP, fmtData, fmtHora, campo, seletor, pa
 import { S } from '../estado.js';
 import { ctx, leitura, cotacao, titulosOrdenados, prefixoTaxa, nomeTitulo, compararHoje, rendeEmCada } from '../mercado.js';
 import { sparkline, corTend } from '../graficos.js';
-import { topo, abas, semMercado, avisoLegal, termo } from '../nucleo.js';
+import { topo, abas, semMercado, termo } from '../nucleo.js';
 import { planoVivo } from '../guia.js';
 import { ordemDePagar, jurosDe, eCara } from '../dividas.js';
 import { reservaHoje } from './sugestoes.js';
@@ -68,5 +68,5 @@ export function vComparar() {
     ${seletor({ id: 'c-meses', rotulo: 'Por quanto tempo', valor: CP.meses, opcoes: [[3, '3 meses'], [6, '6 meses'], [12, '1 ano'], [24, '2 anos'], [36, '3 anos'], [60, '5 anos']], attrs: 'data-comp' })}
     ${campo({ id: 'c-cdb', rotulo: 'CDB ou caixinha', tipo: 'numero', valor: valorInput(CP.cdb), suf: '% do CDI', dica: 'a taxa que o seu banco oferece', attrs: 'data-comp' })}
     ${campo({ id: 'c-lci', rotulo: 'LCI ou LCA', tipo: 'numero', valor: valorInput(CP.lci), suf: '% do CDI', attrs: 'data-comp' })}</div></section>
-    <section class="card s8" aria-labelledby="hRc"><div class="card-cab"><h2 id="hRc">Rendimento no período</h2></div><div id="resComp" aria-live="polite">${resultado()}</div></section></div>${avisoLegal()}`;
+    <section class="card s8" aria-labelledby="hRc"><div class="card-cab"><h2 id="hRc">Rendimento no período</h2></div><div id="resComp" aria-live="polite">${resultado()}</div></section></div>`;
 }

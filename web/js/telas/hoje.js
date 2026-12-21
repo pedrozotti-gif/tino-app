@@ -3,7 +3,7 @@
 import { ic, esc, fmt0, nomeMes, cap, saudacao, plural, MESES, novoId } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO, mesDe, addMes, diasEntre, mesParaFechar, registroDe } from '../calculos.js';
-import { topo, minhaCarteira, avisoLegal, mascote, abrirDialogo, mudou } from '../nucleo.js';
+import { topo, minhaCarteira, mascote, abrirDialogo, mudou } from '../nucleo.js';
 import { lacuna, previsao, vazamentos } from '../dores.js';
 import { planoVivo } from '../guia.js';
 import { mesNoVermelho } from './plano.js';
@@ -137,7 +137,7 @@ export function vHoje() {
     ${pp ? `<section class="card passo-hoje c-proximo t-${COR_IC[pp.ic] || 'roxo'} ${pp.cls || ''}" aria-labelledby="hPasso"><span class="passo-ic">${ic(pp.ic, 22)}</span><div class="passo-txt"><h2 class="rotulo" id="hPasso">Próximo passo</h2><p class="passo-tit">${pp.t}</p><p class="muted">${pp.x}</p></div>${pp.b ? `<button type="button" class="btn" ${pp.b[1]}>${pp.b[0]}</button>` : ''}</section>` : ''}
     <section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">Lembretes</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 3).map(linhaLembrete).join('')}</ul>${L.length > 3 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 3, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(3).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Tudo em dia por aqui.</p>`}</section>
     <button type="button" class="link link-hoje" data-ir="guardar">${ic('moeda', 18)}Ver o que você já guardou ${ic('seta', 16)}</button>
-  </div></div>${avisoLegal()}`;
+  </div></div>`;
 }
 
 /* ---------- o mês em 4 números e, embaixo, de onde vem o "pode gastar" ---------- */

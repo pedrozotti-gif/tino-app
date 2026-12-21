@@ -8,7 +8,7 @@ import { ctx } from '../mercado.js';
 import { CONFIG } from '../config.js';
 import { ordemDePagar } from '../dividas.js';
 import { ABAS_PLANO } from './dividas.js';
-import { abas, termo, topo, avisoLegal, minhaCarteira, abrirDialogo, mudou } from '../nucleo.js';
+import { abas, termo, topo, minhaCarteira, abrirDialogo, mudou } from '../nucleo.js';
 import { respostasVivas, gravarGuia, classeReserva } from '../guia.js';
 import { itensDe, rendaDoExtrato, mediaMensal } from '../gastos.js';
 import * as G from './gastosplano.js';
@@ -219,9 +219,9 @@ export function salvarPergunta(id, v) { if (responder(id, v)) mudou('Plano refei
 
 /* ---------- tela "Meu plano" ---------- */
 export function vPlano() {
-  if (!S.D.guia) { if (!R) iniciarFluxo(); return `${topo('Meu plano', 'Responda e o Tino monta o caminho')}<div class="q-dentro">${fluxoHtml('h2')}</div>${avisoLegal()}`; }
+  if (!S.D.guia) { if (!R) iniciarFluxo(); return `${topo('Meu plano', 'Responda e o Tino monta o caminho')}<div class="q-dentro">${fluxoHtml('h2')}</div>`; }
   R = vivas(); const p = plano();
-  return `${topo('Meu plano', 'Quanto guardar, em que ordem e em quanto tempo')}${abas(ABAS_PLANO, 'plano', 'Meu plano')}<div class="plano-tela entrar">${corpoPlano(p)}</div>${avisoLegal()}`;
+  return `${topo('Meu plano', 'Quanto guardar, em que ordem e em quanto tempo')}${abas(ABAS_PLANO, 'plano', 'Meu plano')}<div class="plano-tela entrar">${corpoPlano(p)}</div>`;
 }
 
 /* ---------- o que guardar neste mês, usado no painel ---------- */

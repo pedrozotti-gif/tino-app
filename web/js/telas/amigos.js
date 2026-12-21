@@ -4,7 +4,7 @@
 import { $, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtData, nomeMes, plural, novoId, toast } from '../util.js';
 import { S, MAX_LANC } from '../estado.js';
 import { hojeISO, mesDe, diasEntre } from '../calculos.js';
-import { app, topo, abrirDialogo, mudou, avisoLegal } from '../nucleo.js';
+import { app, topo, abrirDialogo, mudou } from '../nucleo.js';
 import { chave, abertos, acertoRole, vaquinha, partilhaDoMes, diaDaPartilha } from '../amigos.js';
 import { possoComprar } from '../dia.js';
 import { horasDeVida } from '../dores.js';
@@ -79,7 +79,7 @@ export function vAmigos() {
     ${roles.length ? `<section class="card" aria-labelledby="hRoles"><h2 id="hRoles">Rolês e vaquinhas</h2><ul class="atalhos">${roles.map(cardRole).join('')}</ul></section>` : ''}
     ${D.partilhas.length ? `<section class="card" aria-labelledby="hPt"><h2 id="hPt">Assinaturas divididas</h2><ul class="partilhas">${D.partilhas.map(cardPartilha).join('')}</ul></section>` : ''}
     ${pagos.length || fechados.length ? `<details class="mais card"><summary>Já acertados (${pagos.length + fechados.length})</summary><ul class="racha-pagos">${pagos.map(r => `<li><span>${esc(r.pessoa)}${r.tipo === 'devo' ? ' (você pagou)' : ''}${r.motivo ? ` · ${esc(r.motivo)}` : ''}</span><span class="m">${fmt(r.valor)}</span><button type="button" class="link" data-acao="racha-desfaz" data-id="${r.id}" aria-label="Desfazer: ${esc(r.pessoa)}">Desfazer</button></li>`).join('')}${fechados.map(r => `<li><span>${esc(r.nome)} · ${r.tipo === 'vaquinha' ? 'vaquinha' : 'rolê'}</span><span>${dm(r.fechado)}</span><button type="button" class="link" data-ir="role" data-arg="${r.id}">Ver</button></li>`).join('')}</ul></details>` : ''}
-    <p class="muted pix-nota">${ic('cadeado', 14)}${D.perfil.pix ? `Chave Pix na cobrança: ${esc(D.perfil.pix)} · <button type="button" class="link" data-acao="racha-pix">Mudar</button>` : `<button type="button" class="link" data-acao="racha-pix">Colocar sua chave Pix no texto da cobrança</button>`}</p></div>${avisoLegal()}`;
+    <p class="muted pix-nota">${ic('cadeado', 14)}${D.perfil.pix ? `Chave Pix na cobrança: ${esc(D.perfil.pix)} · <button type="button" class="link" data-acao="racha-pix">Mudar</button>` : `<button type="button" class="link" data-acao="racha-pix">Colocar sua chave Pix no texto da cobrança</button>`}</p></div>`;
 }
 
 /* ---------- racha ---------- */
@@ -184,7 +184,7 @@ export function vRole(id) {
         <div class="barra barra-clara" role="img" aria-label="${Math.round(f * 100)}% juntado"><i style="width:${Math.round(f * 100)}%"></i></div><p>${v.completa ? 'Todo mundo mandou. É só comprar!' : `Faltam ${plural(v.faltam.length, 'pessoa', 'pessoas')}.`}</p></section>
       <section class="card" aria-labelledby="hVqP"><h2 id="hVqP">Quem já mandou</h2><ul class="chips chips-grandes"><li><span class="chip on">${ic('ok', 16)}Você</span></li>${r.pessoas.map(n => { const ok = r.pagos.includes(n); return `<li><button type="button" class="chip${ok ? ' on' : ''}" aria-pressed="${ok}" data-acao="vaquinha-pagou" data-id="${r.id}" data-pessoa="${esc(n)}" ${aberto ? '' : 'disabled'}>${ic(ok ? 'ok' : 'relogio', 16)}${esc(n)}<span class="sr-only">${ok ? ': já mandou' : ': ainda não mandou'}</span></button></li>`; }).join('')}</ul>
         ${aberto && v.faltam.length ? `<a class="btn btn-primario btn-largo" href="${wa(`Oi! Vaquinha de ${r.nome}: ${fmt(v.cota)} de cada.${pix()} Valeu!`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar a cobrança no WhatsApp</a>` : ''}</section>
-      ${aberto ? `<div class="linha-acoes"><button type="button" class="btn" data-acao="role-concluir" data-id="${r.id}">${ic('ok', 18)}Concluir a vaquinha</button><button type="button" class="btn btn-perigo" data-acao="role-apagar" data-id="${r.id}">${ic('lixo', 18)}Apagar</button></div>` : `<p class="muted">Concluída em ${fmtData(r.fechado)}.</p>`}</div>${avisoLegal()}`;
+      ${aberto ? `<div class="linha-acoes"><button type="button" class="btn" data-acao="role-concluir" data-id="${r.id}">${ic('ok', 18)}Concluir a vaquinha</button><button type="button" class="btn btn-perigo" data-acao="role-apagar" data-id="${r.id}">${ic('lixo', 18)}Apagar</button></div>` : `<p class="muted">Concluída em ${fmtData(r.fechado)}.</p>`}</div>`;
   }
   const A = acertoRole(r), comigo = A.pix.filter(p => p.de === 'eu' || p.para === 'eu');
   const linhaPix = p => `<li class="${p.de === 'eu' || p.para === 'eu' ? 'pix-eu' : ''}"><span>${esc(nomeDe(p.de))} passa Pix para ${p.para === 'eu' ? 'você' : esc(p.para)}</span><strong class="m">${fmt(p.valor)}</strong>${aberto && p.para === 'eu' ? `<a class="btn btn-p" href="${wa(`Oi, ${p.de}! Acerto do rolê ${r.nome}: ficou ${fmt(p.valor)} para você me passar.${pix()} Valeu!`)}" target="_blank" rel="noopener" aria-label="Cobrar ${esc(p.de)} no WhatsApp">${ic('conversa', 16)}Cobrar</a>` : ''}</li>`;
@@ -194,7 +194,7 @@ export function vRole(id) {
       ${r.contas.length ? `<ul class="role-contas">${r.contas.map(c => `<li><span><strong>${esc(c.desc || 'Conta')}</strong><small>pagou: ${esc(nomeDe(c.pagou))}</small></span><span class="m">${fmt(c.valor)}</span>${aberto ? `<button type="button" class="btn btn-icone" data-acao="role-conta-apagar" data-id="${r.id}" data-conta="${c.id}" aria-label="Apagar ${esc(c.desc || 'conta')}">${ic('lixo', 18)}</button>` : ''}</li>`).join('')}</ul>` : `<p class="muted">Gasolina, comida, ingresso: anote cada conta e quem pagou.</p>`}</section>
     ${A.pix.length ? `<section class="card" aria-labelledby="hRoA"><h2 id="hRoA">Acerto</h2><p class="muted">O menor número de Pix para todo mundo ficar quite.</p><ul class="acerto">${A.pix.map(linhaPix).join('')}</ul></section>` : ''}
     ${aberto ? `<div class="linha-acoes">${r.contas.length ? `<button type="button" class="btn btn-primario" data-acao="role-fechar" data-id="${r.id}">${ic('ok', 18)}Fechar o rolê</button>` : ''}<button type="button" class="btn btn-perigo" data-acao="role-apagar" data-id="${r.id}">${ic('lixo', 18)}Apagar</button></div>
-      <p class="muted">Ao fechar, ${comigo.length ? 'o que é com você vai para Te devem e Você deve, e' : ''} a sua parte pode ir para os seus gastos.</p>` : `<p class="muted">Fechado em ${fmtData(r.fechado)}.</p>`}</div>${avisoLegal()}`;
+      <p class="muted">Ao fechar, ${comigo.length ? 'o que é com você vai para Te devem e Você deve, e' : ''} a sua parte pode ir para os seus gastos.</p>` : `<p class="muted">Fechado em ${fmtData(r.fechado)}.</p>`}</div>`;
 }
 export function abrirConta(id) {
   const r = S.D.roles.find(x => x.id === id); if (!r) return;

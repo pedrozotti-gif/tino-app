@@ -3,7 +3,7 @@
 import { ic, esc, fmt, fmt0, plural, novoId } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO } from '../calculos.js';
-import { topo, mudou, avisoLegal, mascote } from '../nucleo.js';
+import { topo, mudou, mascote } from '../nucleo.js';
 import { vazamentos, horasDeVida } from '../dores.js';
 
 const M = v => `<span class="m">${fmt(v)}</span>`, M0 = v => `<span class="m">${fmt0(v)}</span>`;
@@ -30,7 +30,7 @@ export function vVazamentos() {
     ${V.assinaturas.length ? sec('hVz3', 'O que se repete todo mês', `Somando tudo: ${M0(V.porAno)} por ano. Vale a pena cada uma?`, `<ul class="vz-lista">${V.assinaturas.filter(a => !a.subiu).map(assin).join('')}</ul>`) : ''}
     ${nada ? sec('hVz4', 'Nada escapando por enquanto', 'Quanto mais gastos anotados (ou extratos trazidos), mais o Tino encontra. Ele precisa de uns 2 meses para achar o que se repete.', `<button type="button" class="btn" data-ir="gastos">${ic('recibo', 18)}Ir para os gastos</button>`) : ''}
     ${E.length ? sec('hVz5', 'Seus cortes', '', `<ul class="vz-cortes">${E.slice().reverse().map(e => `<li><span>${esc(e.desc)}</span><span class="m pos">+${fmt0(e.valor * 12)}/ano</span></li>`).join('')}</ul>`) : ''}
-  </div>${avisoLegal()}`;
+  </div>`;
 }
 
 export function vzCancelei(k) {
