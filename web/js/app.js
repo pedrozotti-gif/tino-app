@@ -12,6 +12,7 @@ import * as B from './telas/bolsos.js';
 import * as R from './telas/retro.js';
 import * as A from './telas/amigos.js';
 import * as AU from './telas/automatico.js';
+import * as VZ from './telas/vazamentos.js';
 import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
 import { vRadar, vComparar, refazerComparador } from './telas/mercado.js';
 import { vAprenda } from './telas/aprenda.js';
@@ -30,7 +31,7 @@ import { APRENDA } from './aprenda.js';
 import { hojeISO } from './calculos.js';
 import { CONFIG } from './config.js';
 
-const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, vazamentos: VZ.vVazamentos, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
@@ -162,7 +163,7 @@ const ACOES = {
   'comeco-pular': () => { S.D.pronto = true; salvar(); P.largarPlano(); limparPasso(); app.irPara('painel'); app.atualizarMercado(); },
   'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
   'organizar': () => E.abrirOrganizar(), 'extrato-guia': () => X.abrirGuia(), 'extrato-depois': () => X.lembrarDepois(),
-  'anotar': () => E.abrirAnotar(), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
+  'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
   'q-resp': b => respondeu(b.dataset.q, b.dataset.v),
   'q-voltar': () => { if (!S.D.pronto && history.state?.q) return history.back(); const f = P.passoFluxo(); if (f.i > 0) P.irFluxo(P.passoAtras()); else return app.irPara('painel'); desenhar(true); },
   'q-mudar': b => P.abrirPergunta(b.dataset.q),
@@ -184,7 +185,7 @@ const ACOES = {
   'role-apagar': b => A.apagarRole(b.dataset.id), 'role-concluir': b => A.concluirRole(b.dataset.id), 'vaquinha-pagou': b => A.vaquinhaPagou(b.dataset.id, b.dataset.pessoa),
   'partilha-nova': () => A.abrirPartilha(), 'partilha-editar': b => A.abrirPartilha(b.dataset.id), 'partilha-apagar': b => A.apagarPartilha(b.dataset.id), 'partilha-pagou': b => A.partilhaPagou(b.dataset.id, b.dataset.pessoa),
   'colar': () => AU.abrirColar(), 'colar-area': () => AU.colarArea(), 'auto-ok': b => AU.autoOk(b.dataset.id), 'auto-tudo': () => AU.autoTudo(), 'auto-mudou': b => AU.autoMudou(b.dataset.id), 'auto-nao': b => AU.autoNao(b.dataset.id),
-  'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
+  'vz-cancelei': b => VZ.vzCancelei(b.dataset.k), 'vz-uso': b => VZ.vzUso(b.dataset.k), 'vz-apagar': b => VZ.vzApagar(b.dataset.k), 'lac-estimar': () => H.lacEstimar(), 'lac-nada': () => H.lacNada(), 'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
   'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
   'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
   'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
@@ -228,6 +229,7 @@ document.addEventListener('input', ev => {
   if (t.dataset?.gv || t.id === 'q-renda' || t.id === 'q-fixas') P.mexeuFluxo(t);
   if (t.id === 'rc-total' || t.id === 'rc-pessoas') A.mexeuRacha();
   if (t.id === 'pc-preco') A.mexeuPosso();
+  if (t.id === 'pc-horas') A.mudouHoras(t);
   if (t.id === 'cl-txt') AU.mexeuColar();
   if (t.dataset?.novo) P.mexeuNovo(t);
   if (t.id === 'an-txt') E.mexeuAnotar(t);

@@ -28,7 +28,7 @@ export const modelo = () => ({
   versao: 1, pronto: false, exemplo: false,
   guia: null,       // plano a partir da renda: { renda, tipo, sobra, divida, meses, ritmo, valor, reserva: id do tipo, objetivo: id do tipo, meta: id da meta,
                     //   gastos: { categoria: R$ } ou null (não respondeu), falta: 'sobra' | 'sumiu' | null, novos: { categoria: R$ que a pessoa combinou } }
-  perfil: { nome: '', pix: '' },   // pix: a chave que vai no texto da cobrança do racha (opcional)
+  perfil: { nome: '', pix: '', horas: null },   // pix: a chave que vai no texto da cobrança do racha (opcional); horas: de trabalho por semana ("quanto custa em horas")
   plano: { aporteMensal: null, diaAporte: null, rendimento: 4, tolerancia: 5, rendaDesejada: null },
   classes: [],      // { id, nome, cor, alvo (%) ou null, primeiroAte (R$) ou null }
   ativos: [],       // { id, nome, classe, instituicao, modo, codigo?, tesouro? }
@@ -36,7 +36,7 @@ export const modelo = () => ({
   metas: [],        // { id, nome, valor, prazo, conta: 'tudo' | 'classe:ID' | 'ativo:ID' }
   meses: [],        // { mes, renda, extra, divida, meta, gastos: { categoria: R$ }, pendente?, nota? }: o que a pessoa informou ao fechar o mês
   orcamento: CONFIG.gastos.map(c => ({ id: c.id, nome: c.nome, cor: c.cor, grupo: c.grupo, limite: null })),   // grupo: 'essencial' | 'ajustavel'; limite (R$) ou null
-  lancamentos: [],  // gastos um a um: { id, data, valor, cat, desc, origem: 'mao' | 'extrato' | 'auto' (conta que entrou sozinha) | 'aviso' (aviso do banco colado) }
+  lancamentos: [],  // gastos um a um: { id, data, valor, cat, desc, origem: 'mao' | 'extrato' | 'auto' (conta que entrou sozinha) | 'aviso' (aviso do banco colado) | 'bot' (Telegram) | 'estimativa' (dias sem anotar) }
   guardados: [],    // o que o extrato mostrou indo para investimento ou outra conta da pessoa: { id, data, valor (+ guardou, − tirou), desc, nada? (não é gasto nem guardado) }
   regrasGasto: {},  // o que a pessoa corrigiu: { 'nome de quem recebeu': categoria, 'meu' (conta da própria pessoa) ou 'pessoas' }
   contas: [],       // o que vence todo mês: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { mes: id do gasto, 'antes' ou 'sim' }, auto (entra sozinha no dia), desde (ligada em), espera (não lançar antes de) }
@@ -53,6 +53,7 @@ export const modelo = () => ({
   roles: [],        // rolês e vaquinhas: { id, tipo: 'role' | 'vaquinha', nome, data, pessoas: [nomes, sem você], contas: [{ id, desc, valor, pagou: 'eu' ou nome }], alvo, pagos: [nomes], fechado: data ou null }
   partilhas: [],    // assinaturas divididas: { id, nome, valor, dia, pessoas: [nomes], pagos: { 'AAAA-MM': [nomes] }, criado }
   metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar', valor, ate (mês) ou null, minimo (meses) ou null }] }
+  economias: [],   // o que a pessoa cortou com a ajuda do Tino: { id, desc, valor (por mês), data }
   vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
 });
 
@@ -76,7 +77,7 @@ export const codigoOk = c => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(c);
 export function normalizar(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x) || x.versao !== 1) throw new Error('Este arquivo não é uma cópia do Tino.');
   const D = modelo(), p = x.plano || {};
-  D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil.nome = txt(x.perfil?.nome, 40); D.perfil.pix = txt(x.perfil?.pix, 80);
+  D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil.nome = txt(x.perfil?.nome, 40); D.perfil.pix = txt(x.perfil?.pix, 80); D.perfil.horas = faixa(num(x.perfil?.horas), 1, 100);
   D.plano = {
     aporteMensal: faixa(num(p.aporteMensal), 0, 1e9), diaAporte: faixa(num(p.diaAporte), 1, 31),
     rendimento: faixa(num(p.rendimento), -20, 50) ?? 4, tolerancia: faixa(num(p.tolerancia), 1, 50) ?? 5,
@@ -134,7 +135,7 @@ export function normalizar(x) {
   }
   const vl = new Set();
   D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && num(l.valor) > 0 && +l.valor <= 1e8)
-    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso'].includes(l.origem) ? l.origem : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso', 'bot', 'estimativa'].includes(l.origem) ? l.origem : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   D.regrasGasto = Object.fromEntries(Object.entries(x.regrasGasto && typeof x.regrasGasto === 'object' ? x.regrasGasto : {}).filter(([k, v]) => chaveOk(k) && idOk(v)).slice(-500));
   D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   /* extrato importado antes da versão 0.4: tira CPF e conta do texto e tenta reconhecer de novo o que ficou em "Outros" */
@@ -194,6 +195,7 @@ export function normalizar(x) {
       id: m.id, tipo: m.tipo, valor: faixa(num(m.valor), 0, 1e9), ate: mesOk(m.ate) ? m.ate : null, minimo: m.minimo == null ? null : Math.round(faixa(num(m.minimo), 1, 12) ?? 10),
     })),
   };
+  D.economias = lista(x.economias).filter(e => idOk(e.id) && txt(e.desc) && num(e.valor) > 0 && dataOk(e.data)).slice(-60).map(e => ({ id: e.id, desc: txt(e.desc, 60), valor: Math.min(1e6, +e.valor), data: e.data }));
   D.vistos = Object.fromEntries(Object.entries(x.vistos && typeof x.vistos === 'object' ? x.vistos : {}).filter(([k, v]) => chaveOk(k) && typeof v === 'string' && v.length <= 20).slice(-40));
   const vistos = new Set(), pad = Object.fromEntries(PAINEL_PADRAO.map(c => [c.id, c]));
   /* painel guardado antes da versão 0.2: os cartões mudaram, então começa pelo padrão novo */

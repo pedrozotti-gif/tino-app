@@ -11,6 +11,7 @@ import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, rotu
 import { meses as emMeses } from './plano.js';
 import { ABAS_GASTOS, saiuDaConta } from './contas.js';
 import { ACEITA, faixaLembrete } from './extrato.js';
+import { deSempre } from '../dores.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`, ABAS = ABAS_GASTOS;
 const emOrdem = l => [...l].sort((a, b) => a.data.localeCompare(b.data));
@@ -34,8 +35,23 @@ const barras = v => {
 };
 const itemLanc = l => { const c = G.catDe(l.cat, S.D.orcamento); return `<li><button type="button" class="mov" data-acao="lanc-editar" data-id="${l.id}" aria-label="Editar: ${esc(l.desc || c.nome)}, ${fmt(l.valor)}"><span class="mov-ic lanc-ic"><i class="bola" style="background:var(--${c.cor})"></i></span><span class="mov-nome"><strong>${esc(l.desc || c.nome)}</strong><small>${esc(c.nome)}</small></span><span class="mov-val"><strong class="m">${fmt(l.valor)}</strong><small>${fmtData(l.data).slice(0, 5)}</small></span></button></li>`; };
 
-const formAnotar = () => `<form data-form="anotar" class="anotar" novalidate>${campo({ id: 'an-txt', rotulo: 'O que você gastou?', ph: 'Ex.: 30 mercado', dica: 'escreva do seu jeito: "ontem uber 18,90"', attrs: 'maxlength="100" enterkeyhint="done"' })}
+const formAnotar = () => `<form data-form="anotar" class="anotar" novalidate>${chipsSempre()}${campo({ id: 'an-txt', rotulo: 'O que você gastou?', ph: 'Ex.: 30 mercado', dica: 'escreva do seu jeito: "ontem uber 18,90"', attrs: 'maxlength="100" enterkeyhint="done"' })}
     ${seletor({ id: 'an-cat', rotulo: 'Categoria', opcoes: [['', 'O Tino reconhece'], ...optsCat()] })}<p class="an-previa" id="anPrevia" role="status"></p><button type="submit" class="btn btn-primario">${ic('mais', 18)}Anotar</button><button type="button" class="link an-colar" data-acao="colar">${ic('copiar', 16)}Tem o aviso do banco? Cole aqui</button></form>`;
+/* os de sempre: um toque anota (valor fixo) ou preenche o nome (valor que varia) */
+let SEMPRE = [];
+function chipsSempre() {
+  SEMPRE = deSempre(S.D, hojeISO()); if (!SEMPRE.length) return '';
+  return `<div class="sempre" role="group" aria-labelledby="sempreT"><p class="sempre-t" id="sempreT">${ic('raio', 14)}Os de sempre</p><div class="sempre-chips">${SEMPRE.map((x, i) => `<button type="button" class="chip" data-acao="sempre" data-i="${i}" aria-label="${x.valor ? `Anotar ${esc(x.desc)}, ${fmt(x.valor)}` : `Escrever ${esc(x.desc)}`}">${esc(x.desc)}${x.valor ? ` <span class="m">${fmt(x.valor)}</span>` : ''}</button>`).join('')}</div></div>`;
+}
+export function usarSempre(i) {
+  const x = SEMPRE[+i]; if (!x) return;
+  if (!x.valor) { const c = $('#an-txt'); if (c) { c.value = x.desc + ' '; c.focus(); mexeuAnotar(c); } return; }
+  const c = G.catDe(x.cat, S.D.orcamento);
+  mudou(`${fmt(x.valor)} em ${c.nome}.`, () => {
+    saiuDaConta(hojeISO(), x.valor);
+    S.D.lancamentos = emOrdem([...S.D.lancamentos, { id: novoId(), data: hojeISO(), valor: x.valor, cat: c.id, desc: x.desc, origem: 'mao' }]).slice(-MAX_LANC);
+  });
+}
 let catMexida = false;   // a pessoa escolheu a categoria, em vez de aceitar a reconhecida
 const lerAn = () => G.lerAnotacao($('#an-txt').value, hojeISO(), S.D.orcamento, S.D.regrasGasto);
 export function mexeuAnotar(t) {

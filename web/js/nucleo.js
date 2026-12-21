@@ -20,6 +20,7 @@ export const VIEWS = [
   { id: 'raiox', nome: 'Raio-X dos gastos', dentro: 'gastos' },
   { id: 'role', nome: 'Rolê', dentro: 'racha' },
   { id: 'auto', nome: 'Automático', dentro: 'mais' },
+  { id: 'vazamentos', nome: 'O Tino se paga', dentro: 'mais' },
   { id: 'plano', nome: 'Meu plano', dentro: 'guardar' },
   { id: 'dividas', nome: 'Dívidas', dentro: 'guardar' },
   { id: 'aporte', nome: 'Guardar dinheiro', dentro: 'guardar' },

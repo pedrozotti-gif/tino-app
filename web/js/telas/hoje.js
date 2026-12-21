@@ -1,9 +1,10 @@
 /* Hoje: a tela inicial. Uma resposta só (como está o dia e quanto ainda dá), o próximo passo e até três lembretes.
    O resto mora nas abas Gastos, Guardar e Mais. As contas ficam em dia.js. */
-import { ic, esc, fmt0, nomeMes, cap, saudacao, plural, MESES } from '../util.js';
+import { ic, esc, fmt0, nomeMes, cap, saudacao, plural, MESES, novoId } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO, mesDe, addMes, diasEntre, mesParaFechar, registroDe } from '../calculos.js';
-import { topo, minhaCarteira, avisoLegal, mascote, abrirDialogo } from '../nucleo.js';
+import { topo, minhaCarteira, avisoLegal, mascote, abrirDialogo, mudou } from '../nucleo.js';
+import { lacuna, previsao, vazamentos } from '../dores.js';
 import { planoVivo } from '../guia.js';
 import { mesNoVermelho } from './plano.js';
 import { rotuloFechar } from './fechar.js';
@@ -132,10 +133,58 @@ export function vHoje() {
   const pp = proximo(C), L = lembretes(C);
   return `${topo(saudacao() + (n ? `, ${esc(n)}` : ''), quando)}
   <div class="hoje entrar">
+    ${cartaoLacuna(h)}
     ${heroi(P)}
     ${cartaoConferir()}
+    ${cartaoPrevisao(h)}
+    ${cartaoVazou(h)}
     ${pp ? `<section class="card passo-hoje c-proximo t-${COR_IC[pp.ic] || 'roxo'} ${pp.cls || ''}" aria-labelledby="hPasso"><span class="passo-ic">${ic(pp.ic, 22)}</span><div class="passo-txt"><h2 class="rotulo" id="hPasso">Próximo passo</h2><p class="passo-tit">${pp.t}</p><p class="muted">${pp.x}</p></div>${pp.b ? `<button type="button" class="btn" ${pp.b[1]}>${pp.b[0]}</button>` : ''}</section>` : ''}
     <section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">Lembretes</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 3).map(linhaLembrete).join('')}</ul>${L.length > 3 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 3, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(3).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Nada pendente. Bom dia para você!</p>`}</section>
     <button type="button" class="link link-hoje" data-ir="guardar">${ic('moeda', 18)}Ver o que você já guardou ${ic('seta', 16)}</button>
   </div>${avisoLegal()}`;
+}
+
+/* ---------- recomeçar sem culpa: dias sem anotar ---------- */
+const dmCurto = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
+function cartaoLacuna(h) {
+  const L = lacuna(S.D, h); if (!L) return '';
+  const quando = L.dias === 1 ? dmCurto(L.desde) : `${dmCurto(L.desde)} a ${dmCurto(L.ate)}`;
+  return `<section class="card lacuna" aria-labelledby="hLac"><span class="passo-ic t-azul">${ic('calendario', 22)}</span><div class="lac-txt">
+    <h2 id="hLac">${plural(L.dias, 'dia', 'dias')} sem anotar? Tudo bem.</h2><p class="muted">Ninguém anota tudo. De ${quando}, escolha o jeito mais fácil de seguir:</p>
+    <div class="lac-acoes">${L.estimativa > 0 ? `<button type="button" class="btn btn-primario" data-acao="lac-estimar">Pôr uma estimativa de ${M0(L.estimativa)}</button>` : ''}
+    <button type="button" class="btn" data-acao="anotar">${ic('mais', 18)}Anotar o que lembro</button><button type="button" class="btn btn-fantasma" data-acao="lac-nada">Não gastei nada</button></div></div></section>`;
+}
+export function lacEstimar() {
+  const L = lacuna(S.D, hojeISO()); if (!L) return;
+  mudou(`Estimativa de ${fmt0(L.estimativa)} anotada. Dá para mudar quando quiser em Gastos.`, () => {
+    S.D.lancamentos = [...S.D.lancamentos, { id: novoId(), data: L.ate, valor: L.estimativa, cat: S.D.orcamento.some(c => c.id === 'livre') ? 'livre' : 'outros', desc: `Estimativa de ${dmCurto(L.desde)} a ${dmCurto(L.ate)}`, origem: 'estimativa' }].sort((a, b) => a.data.localeCompare(b.data));
+    S.D.vistos.lacuna = L.ate;
+  });
+}
+export function lacNada() {
+  const L = lacuna(S.D, hojeISO()); if (!L) return;
+  mudou('Combinado. Segue o jogo a partir de hoje.', () => { S.D.vistos.lacuna = L.ate; });
+}
+
+/* ---------- a previsão do tempo do dinheiro ---------- */
+const TEMPO = { sol: ['sol', 'Sol', 't-ambar'], nuvem: ['nuvem', 'Nublado', 't-azul'], chuva: ['chuva', 'Chuva', 't-coral'], novo: ['sol', 'Mês novo', 't-menta'] };
+function cartaoPrevisao(h) {
+  const R = previsao(S.D, h); if (!R) return '';
+  const chuva = R.dias.find(d => d.tempo === 'chuva'), nuvem = R.dias.some(d => d.tempo === 'nuvem');
+  const [tit, txt] = chuva ? [`Chuva a partir de ${dmCurto(chuva.d)}`, `No ritmo de agora (${M0(R.ritmo)} por dia), o dinheiro do mês acaba antes do fim. Gastando até ${M0(R.limDia)} por dia, o sol volta.`]
+    : R.acabaEm ? ['Nuvens no fim do mês', `No ritmo de agora, o dinheiro do mês acaba dia ${+R.acabaEm.slice(8)}. Gastando até ${M0(R.limDia)} por dia, chega até o fim.`]
+    : nuvem ? ['Nublado, mas sem chuva', `Você está gastando ${M0(R.ritmo)} por dia, um pouco acima do combinado. Ainda chega ao fim do mês.`]
+    : ['Sol na semana', `No ritmo de agora, sobram ${M0(R.sobraFim)} no fim do mês.`];
+  const dia = x => { const [icn, nome, cor] = TEMPO[x.tempo]; return `<li class="pv-dia ${cor}" aria-label="Dia ${+x.d.slice(8)}: ${nome}${x.contas.length ? `, vence ${esc(x.contas.join(' e '))}` : ''}"><span class="pv-l" aria-hidden="true">${x.letra}</span>${ic(icn, 24)}<span class="pv-n m" aria-hidden="true">${+x.d.slice(8)}</span><i class="pv-conta" ${x.contas.length ? '' : 'hidden'} aria-hidden="true"></i></li>`; };
+  const contas = R.dias.filter(d => d.contas.length);
+  return `<section class="card previsao" aria-labelledby="hPrev"><div class="pv-cab"><h2 id="hPrev" class="rotulo">Previsão do seu dinheiro</h2><span class="muted pequeno">próximos 7 dias</span></div>
+    <p class="pv-tit">${tit}</p><p class="muted pv-txt">${txt}</p><ul class="pv-dias">${R.dias.map(dia).join('')}</ul>
+    ${contas.length ? `<p class="pequeno muted pv-leg"><i class="pv-conta"></i>${contas.map(d => `${esc(d.contas.join(', '))} dia ${+d.d.slice(8)}`).join(' · ')}</p>` : ''}</section>`;
+}
+
+/* ---------- o Tino achou dinheiro escapando ---------- */
+function cartaoVazou(h) {
+  const V = vazamentos(S.D, h); if (!V.total) return '';
+  const partes = [V.aumentos.length ? plural(V.aumentos.length, 'assinatura subiu de preço', 'assinaturas subiram de preço') : '', V.repetidas.length ? plural(V.repetidas.length, 'cobrança parece repetida', 'cobranças parecem repetidas') : ''].filter(Boolean);
+  return `<button type="button" class="card vazou" data-ir="vazamentos"><span class="passo-ic t-coral">${ic('gota', 22)}</span><span class="vz-txt"><strong>O Tino achou dinheiro escapando</strong><small>${partes.join(' e ')}. Vale conferir.</small></span>${ic('seta', 18)}</button>`;
 }

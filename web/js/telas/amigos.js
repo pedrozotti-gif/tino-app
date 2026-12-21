@@ -7,6 +7,8 @@ import { hojeISO, mesDe, diasEntre } from '../calculos.js';
 import { app, topo, abrirDialogo, mudou, avisoLegal } from '../nucleo.js';
 import { chave, abertos, acertoRole, vaquinha, partilhaDoMes, diaDaPartilha } from '../amigos.js';
 import { possoComprar } from '../dia.js';
+import { horasDeVida } from '../dores.js';
+import { salvar } from '../estado.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`;
 const pe = (t, antes = '') => `<div class="dlg-rodape">${antes}<button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
@@ -262,6 +264,7 @@ export function abrirPosso() {
   abrirDialogo('Posso comprar isso?', 'Coloque o preço e veja como fica o seu dia e o seu mês.', `<form data-form="posso" novalidate>
     ${campo({ id: 'pc-preco', rotulo: 'Quanto custa', tipo: 'dinheiro', ph: '0', attrs: 'enterkeyhint="done"' })}
     <div id="pcResp" class="posso-resp" role="status" aria-live="polite"></div>
+    <details class="pc-horas"><summary>${ic('ampulheta', 16)}Quantas horas você trabalha por semana?</summary>${campo({ id: 'pc-horas', rotulo: 'Horas por semana', tipo: 'numero', ph: '40', valor: S.D.perfil.horas || '', dica: 'para mostrar o preço em horas do seu trabalho', attrs: 'maxlength="3"' })}</details>
     <div class="dlg-rodape"><button type="button" class="btn" data-acao="posso-desejo">${ic('coracao', 18)}Guardar para isso</button><button type="submit" class="btn btn-primario">${ic('mais', 18)}Comprei: anotar</button></div></form>`);
 }
 export function mexeuPosso() {
@@ -276,6 +279,8 @@ export function mexeuPosso() {
     !r.cabeMes ? `Passa ${M(r.passaMes)} do que dá para o mês. Vale esperar o próximo pagamento ou juntar num desejo.` : '',
     r.diasDeFolga >= 1 ? `É como ${plural(Math.round(r.diasDeFolga), 'dia', 'dias')} do seu dia a dia.` : '',
   ].filter(Boolean);
+  const H = horasDeVida(S.D, v);
+  if (H) linhas.push(`<span class="pc-vida">${ic('ampulheta', 16)}Custa ${H.horas < 1 ? `${Math.max(1, Math.round(H.horas * 60))} minutos` : H.horas < 16 ? `${String(H.horas).replace('.', ',')} horas` : `${String(H.dias).replace('.', ',')} dias`} do seu trabalho${H.padrao ? ' (contando 40 h por semana)' : ''}.</span>`);
   o.className = `posso-resp ${cls}`;
   o.innerHTML = `<p class="pr-tit">${ic(ico, 20)}<strong>${tit}</strong></p>${linhas.map(l => `<p>${l}</p>`).join('')}`;
 }
@@ -283,6 +288,9 @@ function comprouPosso() {
   const v = parseValor($('#pc-preco').value);
   if (!(v > 0)) return mostrarErros($('#dialogo form'), { 'pc-preco': 'Coloque o preço.' });
   app.anotar(`${String(v).replace('.', ',')} `);
+}
+export function mudouHoras(t) {
+  const h = parseInt(t.value, 10); S.D.perfil.horas = h >= 1 && h <= 100 ? h : null; salvar(); mexeuPosso();
 }
 export function possoDesejo() { const v = parseValor($('#pc-preco')?.value || ''); app.novoDesejo(v > 0 ? v : null); }
 
