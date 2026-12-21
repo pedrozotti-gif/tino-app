@@ -6,7 +6,7 @@ import * as B from '../contas.js';
 import { topo, vazio, abas, abrirDialogo, mudou } from '../nucleo.js';
 import { chaveDe, catDe } from '../gastos.js';
 
-export const ABAS_GASTOS = [['gastos', 'Este mês'], ['contas', 'Contas'], ['racha', 'Racha'], ['raiox', 'Raio-X']];
+export const ABAS_GASTOS = [['gastos', 'Este mês'], ['contas', 'Contas'], ['raiox', 'Raio-X']];
 const MAX_CONTAS = 60;
 const M = v => `<span class="m">${fmt0(v)}</span>`, dm = d => fmtData(d).slice(0, 5);
 const ESTADO = { paga: ['verde', 'Paga'], atrasada: ['vermelho', 'Venceu'], hoje: ['amarelo', 'Vence hoje'], perto: ['amarelo', ''], depois: ['cinza', ''] };

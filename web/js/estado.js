@@ -47,14 +47,18 @@ export const modelo = () => ({
   acompanhar: [], fotos: {}, lidos: [],
   passos: [],       // o que já fez em "Seu primeiro investimento"; 'oculto' = disse que já investe
   painel: PAINEL_PADRAO.map(c => ({ ...c })),
-  desejos: [],      // o que a pessoa está juntando para comprar: { id, nome, alvo, guardado, criado, comprado: data ou null }
-  racha: [],        // quem deve a parte de uma conta dividida: { id, pessoa, valor, motivo, data, pago: data ou null }
+  desejos: [],      // o que a pessoa está juntando para comprar: { id, nome, alvo, guardado, criado, comprado: data ou null, ic, cor }
+  racha: [],        // acertos com amigos: { id, pessoa, valor, motivo, data, pago: data ou null, tipo: 'racha' | 'emprestei' (te devem) | 'devo' (você deve), prazo: data ou null }
+  roles: [],        // rolês e vaquinhas: { id, tipo: 'role' | 'vaquinha', nome, data, pessoas: [nomes, sem você], contas: [{ id, desc, valor, pagou: 'eu' ou nome }], alvo, pagos: [nomes], fechado: data ou null }
+  partilhas: [],    // assinaturas divididas: { id, nome, valor, dia, pessoas: [nomes], pagos: { 'AAAA-MM': [nomes] }, criado }
   metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar', valor, ate (mês) ou null, minimo (meses) ou null }] }
   vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
 });
 
 /* ---------- conferência de tudo que vem de fora (arquivo importado, versão antiga) ----------
    O que não serve é descartado e os textos são cortados: um arquivo ruim nunca quebra a tela. */
+export const ICONES_DESEJO = ['coracao', 'sacola', 'musica', 'celular', 'jogo', 'aviao', 'carro', 'presente', 'casa', 'livro'];
+export const CORES_DESEJO = ['roxo', 'coral', 'menta', 'azul', 'ambar', 'rosa'];
 const txt = (v, n = 60) => String(v ?? '').slice(0, n).trim();
 const num = v => v == null || v === '' || !isFinite(+v) ? null : +v;
 const idOk = v => typeof v === 'string' && /^[\w-]{1,40}$/.test(v);
@@ -158,14 +162,31 @@ export function normalizar(x) {
   const vds = new Set();
   D.desejos = lista(x.desejos).filter(d => idOk(d.id) && !vds.has(d.id) && vds.add(d.id) && txt(d.nome) && num(d.alvo) > 0).slice(0, 40).map(d => ({
     id: d.id, nome: txt(d.nome, 40), alvo: din(d.alvo), guardado: din(d.guardado), criado: dataOk(d.criado) ? d.criado : hojeISO(), comprado: dataOk(d.comprado) ? d.comprado : null,
+    ic: ICONES_DESEJO.includes(d.ic) ? d.ic : 'coracao', cor: CORES_DESEJO.includes(d.cor) ? d.cor : 'roxo',
   }));
   const vrc = new Set();
   D.racha = lista(x.racha).filter(r => idOk(r.id) && !vrc.has(r.id) && vrc.add(r.id) && txt(r.pessoa) && num(r.valor) > 0 && dataOk(r.data)).slice(-200).map(r => ({
     id: r.id, pessoa: txt(r.pessoa, 40), valor: din(r.valor), motivo: txt(r.motivo, 60), data: r.data, pago: dataOk(r.pago) ? r.pago : null,
+    tipo: ['racha', 'emprestei', 'devo'].includes(r.tipo) ? r.tipo : 'racha', prazo: dataOk(r.prazo) ? r.prazo : null,
   }));
+  const nomesOk = v => [...new Set((Array.isArray(v) ? v : []).map(n => txt(n, 40)).filter(Boolean))].slice(0, 20);
+  const vro = new Set();
+  D.roles = lista(x.roles).filter(r => idOk(r.id) && !vro.has(r.id) && vro.add(r.id) && txt(r.nome) && dataOk(r.data)).slice(-30).map(r => {
+    const pessoas = nomesOk(r.pessoas), quem = new Set(['eu', ...pessoas]);
+    return { id: r.id, tipo: r.tipo === 'vaquinha' ? 'vaquinha' : 'role', nome: txt(r.nome, 40), data: r.data, pessoas,
+      contas: lista(r.contas).filter(c => idOk(c.id) && num(c.valor) > 0 && quem.has(c.pagou)).slice(0, 60).map(c => ({ id: c.id, desc: txt(c.desc, 40), valor: din(c.valor), pagou: c.pagou })),
+      alvo: num(r.alvo) > 0 ? din(r.alvo) : null, pagos: nomesOk(r.pagos).filter(n => pessoas.includes(n)), fechado: dataOk(r.fechado) ? r.fechado : null };
+  });
+  const vpa = new Set();
+  D.partilhas = lista(x.partilhas).filter(p => idOk(p.id) && !vpa.has(p.id) && vpa.add(p.id) && txt(p.nome) && num(p.valor) > 0).slice(0, 20).map(p => {
+    const pessoas = nomesOk(p.pessoas);
+    return { id: p.id, nome: txt(p.nome, 40), valor: din(p.valor), dia: Math.round(faixa(num(p.dia), 1, 31) ?? 1), pessoas, criado: dataOk(p.criado) ? p.criado : hojeISO(),
+      pagos: Object.fromEntries(Object.entries(p.pagos && typeof p.pagos === 'object' ? p.pagos : {}).filter(([m]) => mesOk(m)).slice(-24).map(([m, L]) => [m, nomesOk(L).filter(n => pessoas.includes(n))])) };
+  });
   const ma = x.metasAno, TM = ['reserva', 'guardar', 'limite', 'juntar'];
-  if (ma && Number.isInteger(ma.ano) && ma.ano >= 2020 && ma.ano <= 2100) D.metasAno = {
-    ano: ma.ano, metas: lista(ma.metas).filter(m => idOk(m.id) && TM.includes(m.tipo)).slice(0, 6).map(m => ({
+  const metasOk = ma && lista(ma.metas).filter(m => idOk(m.id) && TM.includes(m.tipo) && num(m.valor) > 0);
+  if (ma && Number.isInteger(ma.ano) && ma.ano >= 2020 && ma.ano <= 2100 && metasOk.length) D.metasAno = {
+    ano: ma.ano, desde: mesOk(ma.desde) ? ma.desde : null, metas: metasOk.slice(0, 6).map(m => ({
       id: m.id, tipo: m.tipo, valor: faixa(num(m.valor), 0, 1e9), ate: mesOk(m.ate) ? m.ate : null, minimo: m.minimo == null ? null : Math.round(faixa(num(m.minimo), 1, 12) ?? 10),
     })),
   };
@@ -253,7 +274,13 @@ export function exemplo() {
   ];
   D.guia = { renda: 4000, tipo: 'fixa', sobra: null, divida: 'nao', meses: null, ritmo: 'medio', valor: null, reserva: 'ex-res', objetivo: 'ex-via', meta: 'ex-g2',
     gastos: { moradia: 950, contas: 300, comida: 480, transporte: 200, saude: 120, lazer: 350, delivery: 220, compras: 130, assinaturas: 90, outros: 90 }, falta: 'sobra', novos: {}, fixas: null };
-  D.desejos = [{ id: 'ex-d1', nome: 'Tênis de corrida', alvo: 450, guardado: 310, criado: em(-2, '10'), comprado: null }, { id: 'ex-d2', nome: 'Fone sem fio', alvo: 300, guardado: 60, criado: em(-1, '02'), comprado: null }];
-  D.racha = [{ id: 'ex-r1', pessoa: 'Ana', valor: 40, motivo: 'pizza de sexta', data: em(0, '01'), pago: null }, { id: 'ex-r2', pessoa: 'Bruno', valor: 25, motivo: 'corrida dividida', data: em(-1, '20'), pago: em(-1, '22') }];
+  D.desejos = [{ id: 'ex-d1', nome: 'Tênis de corrida', alvo: 450, guardado: 310, criado: em(-2, '10'), comprado: null, ic: 'sacola', cor: 'coral' }, { id: 'ex-d2', nome: 'Fone sem fio', alvo: 300, guardado: 60, criado: em(-1, '02'), comprado: null, ic: 'musica', cor: 'azul' }];
+  D.racha = [{ id: 'ex-r1', pessoa: 'Ana', valor: 40, motivo: 'pizza de sexta', data: em(0, '01'), pago: null, tipo: 'racha', prazo: null },
+    { id: 'ex-r2', pessoa: 'Bruno', valor: 25, motivo: 'corrida dividida', data: em(-1, '20'), pago: em(-1, '22'), tipo: 'racha', prazo: null },
+    { id: 'ex-r3', pessoa: 'Diego', valor: 50, motivo: 'empréstimo', data: em(0, '02'), pago: null, tipo: 'emprestei', prazo: em(1, '05') },
+    { id: 'ex-r4', pessoa: 'Carol', valor: 22, motivo: 'ingresso do cinema', data: em(0, '01'), pago: null, tipo: 'devo', prazo: null }];
+  D.roles = [{ id: 'ex-ro1', tipo: 'role', nome: 'Praia no feriado', data: em(0, '01'), pessoas: ['Ana', 'Bruno'], fechado: null, alvo: null, pagos: [],
+    contas: [{ id: 'ex-c1', desc: 'Gasolina', valor: 120, pagou: 'eu' }, { id: 'ex-c2', desc: 'Almoço', valor: 150, pagou: 'Ana' }, { id: 'ex-c3', desc: 'Açaí', valor: 36, pagou: 'Bruno' }] }];
+  D.partilhas = [{ id: 'ex-p1', nome: 'Streaming', valor: 44.9, dia: 10, pessoas: ['Ana', 'Bruno'], pagos: { [mes]: ['Ana'] }, criado: em(-2, '10') }];
   return D;
 }

@@ -7,8 +7,10 @@ import { app, VIEWS, MENU, mudou, fecharDialogo, devolverFoco, soltarToast, guar
 import * as F from './formularios.js';
 import * as K from './comeco.js';
 import { vHoje } from './telas/hoje.js';
+import * as H from './telas/hoje.js';
 import * as B from './telas/bolsos.js';
 import * as R from './telas/retro.js';
+import * as A from './telas/amigos.js';
 import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
 import { vRadar, vComparar, refazerComparador } from './telas/mercado.js';
 import { vAprenda } from './telas/aprenda.js';
@@ -27,7 +29,7 @@ import { APRENDA } from './aprenda.js';
 import { hojeISO } from './calculos.js';
 import { CONFIG } from './config.js';
 
-const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: B.vRacha, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
@@ -39,6 +41,7 @@ const logo = id => `<span class="marca" role="img" aria-label="${CONFIG.nome}">$
 function renderNav() {
   const curto = innerWidth <= 760, fechado = document.body.classList.contains('menu-fechado') && !curto;
   const aqui = VIEWS.find(v => v.id === atual)?.dentro || atual;
+  document.body.dataset.area = aqui;
   const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
   if (curto) {
     $('#nav').innerHTML = MENU.map(b).join('');
@@ -56,13 +59,15 @@ function desenhar(animar) {
   $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg);
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
-  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
 }
 app.irPara = (v, a = null) => { if (!(v in TELAS)) return; fecharDialogo(); P.largarPlano(); V.largarDividas(); atual = v; arg = a; if (location.hash !== endereco()) history.pushState(null, '', endereco()); desenhar(true); };
 /* redesenha sem perder o foco do teclado (volta para o mesmo botão, se ele ainda existir) */
+app.anotar = txt => E.abrirAnotar(txt);
+app.novoDesejo = preco => B.abrirDesejo(null, preco);
 app.redesenhar = () => {
   const el = document.activeElement, k = el && $('#conteudo').contains(el) ? el.id ? '#' + CSS.escape(el.id) : el.dataset.acao ? `[data-acao="${el.dataset.acao}"]${el.dataset.id ? `[data-id="${CSS.escape(el.dataset.id)}"]` : ''}` : null : null;
   desenhar(false); if (k) $(k)?.focus({ preventScroll: true });
@@ -164,8 +169,13 @@ const ACOES = {
   'divida-nova': () => V.abrirDivida(), 'divida-editar': b => V.abrirDivida(b.dataset.id), 'divida-apagar': b => V.apagarDivida(b.dataset.id), 'divida-quitei': b => pedirDeNovo(b, 'dv' + b.dataset.id, 'Quitou mesmo?') && V.quiteiDivida(b.dataset.id),
   'sug-depois': b => esconderSugestao(b.dataset.id),
   'desejo-novo': () => B.abrirDesejo(), 'desejo-editar': b => B.abrirDesejo(b.dataset.id), 'desejo-por': b => B.abrirPorNoDesejo(b.dataset.id), 'desejo-comprei': b => B.comprei(b.dataset.id), 'desejo-apagar': b => B.apagarDesejo(b.dataset.id),
-  'racha-novo': () => B.abrirRacha(), 'racha-pagou': b => B.pagou(b.dataset.pessoa), 'racha-desfaz': b => B.desfazerPago(b.dataset.id), 'racha-pix': () => B.abrirPix(),
-  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false),
+  'racha-novo': () => A.abrirRacha(), 'racha-pagou': b => A.pagou(b.dataset.pessoa, b.dataset.lado), 'racha-desfaz': b => A.desfazerPago(b.dataset.id), 'racha-pix': () => A.abrirPix(), 'racha-apagar': b => A.apagarRacha(b.dataset.id),
+  'emprestei-novo': () => A.abrirEmprestei(), 'devo-novo': () => A.abrirDevo(), 'role-novo': () => A.abrirRole('role'), 'vaquinha-novo': () => A.abrirRole('vaquinha'),
+  'role-conta': b => A.abrirConta(b.dataset.id), 'role-conta-apagar': b => A.apagarConta(b.dataset.id, b.dataset.conta), 'role-fechar': b => A.abrirFecharRole(b.dataset.id),
+  'role-apagar': b => A.apagarRole(b.dataset.id), 'role-concluir': b => A.concluirRole(b.dataset.id), 'vaquinha-pagou': b => A.vaquinhaPagou(b.dataset.id, b.dataset.pessoa),
+  'partilha-nova': () => A.abrirPartilha(), 'partilha-editar': b => A.abrirPartilha(b.dataset.id), 'partilha-apagar': b => A.apagarPartilha(b.dataset.id), 'partilha-pagou': b => A.partilhaPagou(b.dataset.id, b.dataset.pessoa),
+  'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
+  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
   'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
 };
 let apertou = null; // só fecha se o clique começou E terminou fora da caixa (selecionar texto não fecha)
@@ -196,7 +206,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
@@ -205,7 +215,8 @@ document.addEventListener('input', ev => {
   if (t.id === 'v-renda' && mudarViver(t)) salvar();
   if (t.dataset?.gv || t.dataset?.gn) P.gastosPergunta.mexeu();
   if (t.dataset?.gv || t.id === 'q-renda' || t.id === 'q-fixas') P.mexeuFluxo(t);
-  if (t.id === 'rc-total' || t.id === 'rc-pessoas') B.mexeuRacha();
+  if (t.id === 'rc-total' || t.id === 'rc-pessoas') A.mexeuRacha();
+  if (t.id === 'pc-preco') A.mexeuPosso();
   if (t.dataset?.novo) P.mexeuNovo(t);
   if (t.id === 'an-txt') E.mexeuAnotar(t);
   if (t.dataset?.se !== undefined) E.mexeuSe();

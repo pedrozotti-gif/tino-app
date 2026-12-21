@@ -9,15 +9,16 @@ import { CONFIG } from './config.js';
 export const app = { irPara: () => {}, redesenhar: () => {}, atualizarMercado: async () => {} };
 
 export const VIEWS = [
-  /* as 4 abas do menu (embaixo no celular, ao lado no computador) */
+  /* as 5 abas do menu (embaixo no celular, ao lado no computador). O botão + fica por cima, em todas */
   { id: 'painel', nome: 'Hoje', icone: 'sol', principal: true },
   { id: 'gastos', nome: 'Meus gastos', curto: 'Gastos', icone: 'recibo', principal: true },
+  { id: 'racha', nome: 'Amigos', icone: 'pessoas', principal: true },
   { id: 'guardar', nome: 'Guardar', icone: 'moeda', principal: true },
   { id: 'mais', nome: 'Mais', icone: 'pontos', principal: true },
   /* telas que moram dentro de uma aba: não aparecem no menu, abrem pela própria aba */
   { id: 'contas', nome: 'Contas a vencer', dentro: 'gastos' },
   { id: 'raiox', nome: 'Raio-X dos gastos', dentro: 'gastos' },
-  { id: 'racha', nome: 'Racha', dentro: 'gastos' },
+  { id: 'role', nome: 'Rolê', dentro: 'racha' },
   { id: 'plano', nome: 'Meu plano', dentro: 'guardar' },
   { id: 'dividas', nome: 'Dívidas', dentro: 'guardar' },
   { id: 'aporte', nome: 'Guardar dinheiro', dentro: 'guardar' },
@@ -45,9 +46,18 @@ export function topo(titulo, sub = '', acoes = '') {
   const rT = escuro ? 'Usar o tema claro' : 'Usar o tema escuro', rP = priv ? 'Mostrar valores' : 'Esconder valores';
   return `<div class="topo"><div><h1 id="tituloView" tabindex="-1">${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}</div>
     <div class="topo-acoes">${acoes}<button type="button" class="btn btn-icone" data-acao="tutorial" aria-label="Como usar esta tela" title="Como usar esta tela">${ic('ajuda')}</button><button type="button" class="btn btn-icone so-grande" data-acao="tema" aria-label="${rT}" title="${rT}">${ic(escuro ? 'sol' : 'lua')}</button><button type="button" class="btn btn-icone" data-acao="privacidade" aria-label="${rP}" title="${rP}">${ic(priv ? 'olhoFechado' : 'olho')}</button></div></div>
-    ${S.D.exemplo ? `<div class="aviso-topo aviso-exemplo">${ic('info', 18)}<span>Você está vendo uma <strong>carteira de exemplo</strong>, com números inventados.</span><button type="button" class="btn btn-p btn-primario" data-acao="sair-exemplo">Montar a minha</button></div>` : ''}`;
+    ${S.D.exemplo ? `<div class="aviso-topo aviso-exemplo">${ic('info', 18)}<span><strong>Exemplo:</strong> números inventados.</span><button type="button" class="btn btn-p btn-primario" data-acao="sair-exemplo">Montar a minha</button></div>` : ''}`;
 }
-export const vazio = (icone, titulo, texto, acao = '') => `<div class="vazio vazio-guia"><span class="vazio-ic">${ic(icone, 24)}</span><strong>${titulo}</strong><p>${texto}</p>${acao}</div>`;
+/* o Tino: o símbolo da marca com rosto. Expressões: feliz, calmo, atento, preocupado, uau */
+let nMasc = 0;
+const BOCAS = { feliz: 'M22 38Q32 48 42 38', calmo: 'M24 39Q32 44.5 40 39', atento: 'M25 41H39', preocupado: 'M24 44Q32 36.5 40 44' };
+export function mascote(expr = 'feliz', s = 56) {
+  const id = 'tg' + ++nMasc, boca = expr === 'uau' ? '<ellipse cx="32" cy="41.5" rx="4" ry="5" fill="#1E1433"/>' : `<path d="${BOCAS[expr] || BOCAS.feliz}" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>`;
+  const sobr = expr === 'atento' || expr === 'preocupado' ? `<path d="${expr === 'preocupado' ? 'M18 21.5L27 19M46 21.5L37 19' : 'M18 19.5L27 21M46 19.5L37 21'}" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>` : '';
+  return `<svg class="mascote m-${expr}" width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A57CFF"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#5B1FC9"/></linearGradient></defs>
+    <rect x="3" y="4" width="58" height="57" rx="19" fill="url(#${id})"/><ellipse cx="24" cy="29" rx="4.4" ry="5.6" fill="#fff"/><ellipse cx="40" cy="29" rx="4.4" ry="5.6" fill="#fff"/><circle cx="25" cy="30.5" r="2.3" fill="#1E1433"/><circle cx="41" cy="30.5" r="2.3" fill="#1E1433"/>${sobr}${boca}<circle cx="51" cy="38" r="4.2" fill="#5EF2C2"/></svg>`;
+}
+export const vazio = (icone, titulo, texto, acao = '') => `<div class="vazio vazio-guia"><span class="vazio-ic">${mascote('calmo', 64)}<span class="vazio-selo">${ic(icone, 16)}</span></span><strong>${titulo}</strong><p>${texto}</p>${acao}</div>`;
 /* palavra que se explica ao tocar. t = nome no glossário do Aprenda */
 export const termo = (t, texto = t) => `<button type="button" class="termo" data-acao="termo" data-t="${t}" aria-label="${texto}: o que é">${texto}</button>`;
 export const avisoLegal = () => `<p class="aviso-legal">${CONFIG.avisoLegal}</p>`;
@@ -79,7 +89,7 @@ export function mudou(msg, fn, { desdeMes = null, fechar = true, ir = null } = {
   if (fechar) fecharDialogo();
   if (ir) app.irPara(...ir); else app.redesenhar();
   if (!ok) return toast('Não consegui salvar neste navegador. Baixe uma cópia em Ajustes antes de fechar.', 'erro');
-  toast(msg, 'ok', { rotulo: 'Desfazer', fn: () => { restaurar(antes); app.redesenhar(); toast('Pronto, voltou como estava.'); } });
+  if (msg) toast(msg, 'ok', { rotulo: 'Desfazer', fn: () => { restaurar(antes); app.redesenhar(); toast('Pronto, voltou como estava.'); } });
 }
 /* guarda o total do mês, para o gráfico não depender de preços antigos */
 export function guardarFoto() {

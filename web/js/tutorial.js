@@ -9,11 +9,13 @@ const PASSOS = {
   painel: [
     { ic: 'sol', t: 'Boas-vindas ao Tino', x: 'Esta é a tela de Hoje. Em 20 segundos eu mostro como ela funciona. Se preferir, pule: dá para rever em Mais.' },
     { s: '.hoje-heroi', ic: 'ok', t: 'Como está o seu dia', x: 'Quanto ainda dá para gastar hoje sem apertar o resto do mês. Já descontando as contas fixas e o que você quer guardar.' },
-    { s: '.bolinhas', ic: 'tendencia', t: 'A sua semana', x: 'Verde: o dia ficou no limite. Vermelho: passou. Cinza: nada gasto.' },
+    { s: '.hh-anel', ic: 'tendencia', t: 'O anel do mês', x: 'Quanto ainda sobra do dinheiro do dia a dia do mês. Verde: com folga. Amarelo: apertado.' },
+    { s: '.bolinhas', ic: 'tendencia', t: 'A sua semana', x: 'Cada barra é um dia: a altura é o que você gastou. A linha tracejada é o limite de um dia; barra rosa com ponto de exclamação passou dele.' },
     { s: '.c-anotar', ic: 'mais', t: 'Anote em segundos', x: 'Escreva "30 mercado" e pronto. O Tino reconhece a categoria e aprende quando você corrige.' },
+    { s: '#fab', ic: 'mais', t: 'O botão +', x: 'Gastou, dividiu uma conta, emprestou ou quer saber se pode comprar algo? Comece por aqui, de qualquer tela.' },
     { s: '.c-proximo', ic: 'bandeira', t: 'Um passo de cada vez', x: 'O que fazer agora para o plano andar. Só um.' },
     { s: '.lembretes', ic: 'sino', t: 'Lembretes', x: 'Conta vencendo, alguém para cobrar, o resumo da semana. No máximo três à vista.' },
-    { s: '#nav', ic: 'lista', t: 'Quatro abas', x: 'Hoje, Gastos, Guardar e Mais. Cada uma explica como funciona na primeira vez que você abre.' },
+    { s: '#nav', ic: 'lista', t: 'Cinco abas', x: 'Hoje, Gastos, Amigos, Guardar e Mais. Cada uma explica como funciona na primeira vez que você abre.' },
   ],
   guardar: [
     { s: '.guardar-heroi', ic: 'escudo', t: 'O que você já guardou', x: 'A soma de tudo e a sua reserva para imprevistos. Quando a barra encher, ela está completa.' },
@@ -21,8 +23,9 @@ const PASSOS = {
     { s: '[aria-labelledby="hDes"]', ic: 'coracao', t: 'Desejos', x: 'Juntando para um tênis ou um fone? Coloque aqui e veja quanto falta.' },
   ],
   racha: [
-    { s: '[data-acao="racha-novo"]', ic: 'dividir', t: 'Dividiu uma conta?', x: 'Coloque o total e com quem. O Tino calcula a parte de cada um.' },
-    { s: '.rc-ac a, .vazio', ic: 'conversa', t: 'Cobrança pronta', x: 'O botão abre o WhatsApp com a mensagem escrita. Você só escolhe a pessoa e envia.' },
+    { s: '.amigos-heroi', ic: 'pessoas', t: 'O dinheiro com a galera', x: 'Quanto te devem e quanto você deve, somando tudo.' },
+    { s: '.acoes-grade', ic: 'dividir', t: 'O que aconteceu?', x: 'Dividiu uma conta, emprestou, ficou devendo, foi num rolê, fez vaquinha ou divide uma assinatura: escolha e o Tino faz a conta.' },
+    { s: '.rc-ac a', ic: 'conversa', t: 'Cobrança pronta', x: 'O botão abre o WhatsApp com a mensagem escrita. Você só escolhe a pessoa e envia.' },
   ],
   mais: [
     { s: '.atalhos', ic: 'pontos', t: 'Tudo o mais mora aqui', x: 'Retrospectiva, metas do ano, fechar o mês, aprender e os ajustes do app.' },
@@ -36,6 +39,7 @@ const PASSOS = {
   gastos: [
     { s: '.vivo-heroi', ic: 'recibo', t: 'O mês ao vivo', x: 'Quanto dá para gastar por dia até o fim do mês, já separando as contas fixas.' },
     { s: '.c-anotar', ic: 'mais', t: 'Anote em segundos', x: 'Escreva "30 mercado" e pronto. O Tino reconhece a categoria e aprende quando você corrige.' },
+    { s: '#fab', ic: 'mais', t: 'O botão +', x: 'Gastou, dividiu uma conta, emprestou ou quer saber se pode comprar algo? Comece por aqui, de qualquer tela.' },
     { s: '.topo .arq', ic: 'subir', t: 'Ou traga tudo de uma vez', x: 'No app do banco, baixe o extrato em OFX ou CSV e abra aqui. O arquivo não sai do seu aparelho.' },
     { s: '#conteudo .abas', ic: 'tendencia', t: 'Depois, veja o Raio-X', x: 'Para onde vai o dinheiro, quanto custa por ano e o que muda se você gastar menos.' },
   ],
@@ -113,7 +117,6 @@ const PASSOS = {
   ],
   ajustes: [
     { s: '[aria-labelledby="hPl"]', ic: 'ajustes', t: 'Do seu jeito', x: 'Seu nome, quanto quer guardar e o dia em que recebe.' },
-    { s: '[aria-labelledby="hPa"]', ic: 'painel', t: 'Monte o seu painel', x: 'Escolha quais cartões aparecem, o tamanho e a ordem.' },
     { s: '[aria-labelledby="hDa"]', ic: 'baixar', t: 'Guarde uma cópia', x: 'Os seus dados ficam só neste navegador. Baixe uma cópia de vez em quando.' },
   ],
 };

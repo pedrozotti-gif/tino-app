@@ -56,7 +56,10 @@ function anotar(f) {
   });
   $('#an-txt')?.focus({ preventScroll: true });
 }
-export function abrirAnotar() { catMexida = false; abrirDialogo('Anotar um gasto', 'O Tino reconhece a categoria pelo que você escreve.', formAnotar()); }
+export function abrirAnotar(txt = '') {
+  catMexida = false; abrirDialogo('Anotar um gasto', 'O Tino reconhece a categoria pelo que você escreve.', formAnotar());
+  const c = $('#an-txt'); if (txt && c) { c.value = txt; mexeuAnotar(c); c.setSelectionRange(c.value.length, c.value.length); }
+}
 
 /* gastos do extrato que o Tino não soube o que são */
 function faixaOrganizar() {
@@ -112,7 +115,7 @@ export async function abrirImportacao(arquivo) {
 }
 /* o que já entrou e ficou sem resposta: a mesma revisão, só com as perguntas */
 export function abrirOrganizar() {
-  const L = G.porOrganizar(S.D), cats = comPessoas(S.D.orcamento.map(c => ({ ...c }))); if (!L.length) return;
+  const L = G.porOrganizar(S.D), cats = comPessoas(S.D.orcamento.map(c => ({ ...c }))); if (!L.length) return toast('Tudo em ordem: nenhum gasto esperando categoria.');
   IMP = { novos: L.map(l => ({ ...l, certo: false, cat: / \([^)]+\)$/.test(l.desc) && /^Pix para /.test(l.desc) ? 'meu' : G.catDe(l.cat, cats).id })), guardado: [], recebidos: [], fora: {}, repetidos: 0, mapa: {}, de: L[0].data, ate: L.at(-1).data, existentes: new Set(L.map(l => l.id)) };
   abrirDialogo('Organizar os gastos', 'Só os que o Tino não reconheceu.', `<form data-form="importar" novalidate>${revisaoHtml(IMP, cats, true)}${pe('Salvar')}`, true);
 }
