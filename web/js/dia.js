@@ -112,7 +112,50 @@ export function retrospectiva(D, periodo, hoje = hojeISO()) {
     racha: D.racha.filter(r => r.pago && r.pago >= ini && r.pago <= fim).length,
     marcas: Array.from({ length: Math.min(dias, 366) }, (_, i) => comGasto.has(diaMais(desde, i)) ? 1 : 0),
     nCats: grupos.length, amigos: amigosDoPeriodo(D, ini, fim),
+    invest: investDoPeriodo(D, ini, fim), curiosas: curiosidades(L, porCat),
   };
+}
+/* o que a pessoa investiu no período: o que ela mesma registrou (nunca uma sugestão do Tino) */
+function investDoPeriodo(D, ini, fim) {
+  const M = (D.movimentos || []).filter(m => !m.inicial && m.data >= ini && m.data <= fim), ativo = id => (D.ativos || []).find(a => a.id === id);
+  const C = M.filter(m => m.tipo === 'compra'), V = M.filter(m => m.tipo === 'venda');
+  const total = cent(soma(C.map(m => m.valor)) - soma(V.map(m => m.valor))), rendeu = cent(soma(M.filter(m => m.tipo === 'provento').map(m => m.valor)));
+  const porA = {}, porC = {};
+  C.forEach(m => { const a = ativo(m.ativo); if (!a) return; const c = (D.classes || []).find(x => x.id === a.classe);
+    porA[a.id] = { nome: a.nome, classe: c?.nome || '', v: cent((porA[a.id]?.v || 0) + m.valor) };
+    if (c) porC[c.id] = { nome: c.nome, cor: c.cor, v: cent((porC[c.id]?.v || 0) + m.valor) }; });
+  const meses = [...new Set(C.map(m => mesDe(m.data)))].sort();
+  let seq = 0, melhor = 0, ant = null; meses.forEach(m => { seq = ant && addMes(ant, 1) === m ? seq + 1 : 1; melhor = Math.max(melhor, seq); ant = m; });
+  const antes = (D.movimentos || []).some(m => m.tipo === 'compra' && m.data < ini && !m.inicial) || (D.movimentos || []).some(m => m.inicial && m.data < ini);
+  const acumulado = cent(soma((D.movimentos || []).filter(m => m.data <= fim).map(m => m.tipo === 'compra' ? m.valor : m.tipo === 'venda' ? -m.valor : 0)));
+  return { total, aportes: C.length, meses: meses.length, seguidos: melhor, rendeu, primeiro: !antes && C.length > 0, acumulado,
+    ativos: Object.values(porA).sort((a, b) => b.v - a.v).slice(0, 5), classes: Object.values(porC).sort((a, b) => b.v - a.v) };
+}
+/* fatos divertidos dos gastos: o dia da semana preferido, o gasto que mais se repete e o delivery em pizzas */
+const DIAS_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+function curiosidades(L, porCat) {
+  const sem = Array(7).fill(0); L.forEach(l => { const [a, m, d] = l.data.split('-').map(Number); sem[new Date(a, m - 1, d).getDay()] += l.valor; });
+  const iD = sem.indexOf(Math.max(...sem)), rep = {}; L.filter(l => l.desc).forEach(l => { const k = l.desc.trim(); rep[k] = (rep[k] || 0) + 1; });
+  const [rd, rn] = Object.entries(rep).sort((a, b) => b[1] - a[1])[0] || [];
+  return { dia: DIAS_SEMANA[iD], diaV: cent(sem[iD]), repetido: rn >= 3 ? { nome: rd, vezes: rn } : null, pizzas: porCat.delivery ? Math.floor(porCat.delivery.v / 45) : 0 };
+}
+/* as conquistas do período: cada uma é algo que a pessoa fez de verdade, contado pelos próprios dados */
+export function conquistas(r, extra = {}) {
+  if (!r) return [];
+  const I = r.invest || {}, am = r.amigos || {}, L = [];
+  const marco = [100000, 50000, 25000, 10000, 5000, 1000].find(v => I.acumulado >= v && I.acumulado - Math.max(0, I.total) < v);
+  if (I.primeiro) L.push({ id: 'primeiro', ic: 'bandeira', t: 'Primeiro investimento', x: 'O passo mais difícil já foi.' });
+  if (marco) L.push({ id: 'marco', ic: 'cofre', t: `Passou de R$ ${marco.toLocaleString('pt-BR')} investidos`, x: 'E continua subindo.' });
+  if (I.seguidos >= 3) L.push({ id: 'seguidos', ic: 'fogo', t: `${I.seguidos} meses seguidos investindo`, x: 'Constância é o segredo.' });
+  if (I.rendeu > 0) L.push({ id: 'rendeu', ic: 'moeda', t: 'Dinheiro trabalhando por você', x: 'Recebeu rendimentos e dividendos.' });
+  if (extra.reserva) L.push({ id: 'reserva', ic: 'escudo', t: 'Reserva completa', x: 'Imprevisto não te derruba.' });
+  if (extra.metas) L.push({ id: 'metas', ic: 'ok', t: `${extra.metas} ${extra.metas === 1 ? 'meta cumprida' : 'metas cumpridas'}`, x: 'Do jeito que você combinou.' });
+  r.desejos.forEach(d => L.push({ id: 'desejo', ic: 'presente', t: `Realizou: ${d}`, x: 'Juntou antes de comprar.' }));
+  if (r.semGastar >= 30) L.push({ id: 'zen', ic: 'sol', t: `${r.semGastar} dias sem gastar`, x: 'Mais de um mês inteiro, somando tudo.' });
+  if (r.n >= 100) L.push({ id: 'anotador', ic: 'lista', t: `${r.n} gastos anotados`, x: 'Sabe para onde vai cada real.' });
+  if ((am.contas || 0) + (am.roles || 0) >= 3) L.push({ id: 'parceiro', ic: 'pessoas', t: 'Parceiro de rolê', x: `${am.contas + am.roles} contas divididas sem confusão.` });
+  if (extra.semDivida) L.push({ id: 'divida', ic: 'ok', t: 'Quitou uma dívida', x: 'Um peso a menos.' });
+  return L.slice(0, 9);
 }
 /* o que aconteceu com os amigos no período: contas divididas, rolês e com quantas pessoas */
 function amigosDoPeriodo(D, ini, fim) {

@@ -914,3 +914,76 @@ body.no-comeco .fab { display: none; }
   .wr .story.on > *, .wr .story.on .wr-forma, .wr .story.on .wr-barras-h i, .wr .story.on .wr-tickets li, .wr .story.on .wr-meses i, .wr .story.on .wr-gente span { animation: none !important; }
   .wr-progresso .agora i { animation: none; width: 100%; }
 }
+
+/* retrospectiva: quiz, curiosidades, investimentos e conquistas */
+.wr-ouro { background: linear-gradient(160deg, #7C3AED 0%, #5B21B6 50%, #2E1065 100%); }
+.wr .story .wr-op, .wr .story .wr-quiz { pointer-events: auto; }
+.wr-pergunta { font-size: clamp(30px, 9vw, 42px); }
+.wr-quiz { display: grid; gap: 10px; margin-top: 6px; }
+.wr-op { min-height: 52px; padding: 12px 18px; border-radius: 16px; border: 2px solid rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .1); color: #fff; font: 600 17px/1.2 var(--font-sans); text-align: left; cursor: pointer; transition: background .2s, transform .15s; }
+.wr-op:hover:not(:disabled) { background: rgba(255, 255, 255, .2); } .wr-op:active:not(:disabled) { transform: scale(.98); }
+.wr-op:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.wr-op:disabled { cursor: default; opacity: .75; }
+.wr-op.certa { opacity: 1; background: #5EF2C2; border-color: #5EF2C2; color: #053B36; }
+.wr-op.certa::after { content: '  ✓'; } .wr-op.errada { opacity: 1; border-style: dashed; text-decoration: line-through; }
+.wr-quiz-res { margin: 0; min-height: 1.4em; font-size: 18px; font-weight: 600; }
+.wr-fatos { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 12px; }
+.wr-fatos li { display: grid; grid-template-columns: 48px 1fr; gap: 14px; align-items: center; padding: 14px; border-radius: 20px; background: rgba(255, 255, 255, .12); }
+.wr-fatos li > span { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: #fff; color: #9D174D; }
+.wr-fatos p { margin: 0; font-size: 17px; line-height: 1.3; } .wr-fatos small { display: block; margin-top: 2px; font-size: 14px; opacity: .88; }
+.wr-pilha { display: flex; height: 22px; border-radius: 99px; overflow: hidden; gap: 3px; margin-top: 8px; background: rgba(255, 255, 255, .15); }
+.wr-pilha i { flex: 0 0 var(--p); min-width: 6px; }
+.wr-verde { --k1: #fff; --k2: #7CC6FF; --k3: #5EF2C2; --k4: #FFC66B; --k5: #FF8FB1; --k6: #7FE3F0; --k7: #FFB08E; --k8: #CFC6E6; }
+.wr-leg { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 15px; }
+.wr-leg li { display: flex; align-items: center; gap: 7px; } .wr-leg i { width: 12px; height: 12px; border-radius: 4px; }
+.wr-ativos { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
+.wr-ativos li { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: end; }
+.wr-ativos strong { display: block; font-size: 16px; font-weight: 600; } .wr-ativos small { font-size: 13px; opacity: .85; }
+.wr-ativos b { font-weight: 600; font-size: 15px; }
+.wr-ativos i { grid-column: 1 / -1; height: 8px; width: var(--w); border-radius: 99px; background: #5EF2C2; transform-origin: left; }
+.wr .story.on .wr-ativos i { animation: wr-cresce .8s var(--ease-out) both; animation-delay: calc(.35s + var(--d)); }
+.wr-medalhas { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 9px; }
+.wr-medalhas li { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; }
+.wr-medalha { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, #FFD88A, #F5A524); color: #5C2A08; box-shadow: 0 0 0 3px rgba(255, 216, 138, .35); }
+.wr-medalhas strong { display: block; font-size: 16px; line-height: 1.25; } .wr-medalhas small { font-size: 13.5px; opacity: .88; }
+.wr .story.on .wr-medalhas li, .wr .story.on .wr-fatos li { animation: wr-sobe .5s var(--ease-out) both; animation-delay: calc(.3s + var(--d)); }
+.wr-confete { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: .75; }
+.wr-confete i { position: absolute; top: -20px; left: var(--x); width: 9px; height: 15px; border-radius: 2px; background: var(--c); transform: rotate(var(--r)); opacity: 0; }
+.wr .story.on .wr-confete i { animation: wr-cai var(--t) linear var(--d) infinite; }
+@keyframes wr-cai { 0% { opacity: 1; transform: translateY(0) rotate(var(--r)); } 100% { opacity: .9; transform: translateY(820px) rotate(calc(var(--r) + 540deg)); } }
+@media (prefers-reduced-motion: reduce) {
+  .wr .story.on .wr-confete i { animation: none; opacity: .8; top: calc(10px + var(--x) * .1); }
+  .wr .story.on .wr-medalhas li, .wr .story.on .wr-fatos li, .wr .story.on .wr-ativos i { animation: none; }
+}
+
+/* =========================================================
+   Fundo com vida: luzes na cor da aba, um anel grande (o pote do Tino) e pontinhos que somem ao descer.
+   Fica atrás de tudo e não mexe no contraste dos cartões, que continuam sólidos.
+   ========================================================= */
+:root { --luz1: rgba(139, 75, 245, .32); --luz2: rgba(47, 211, 161, .24); --luz3: rgba(255, 143, 177, .20); --anel: rgba(124, 58, 237, .10); --pontos: rgba(76, 29, 149, .20); }
+[data-tema="escuro"] { --luz1: rgba(139, 75, 245, .34); --luz2: rgba(47, 211, 161, .14); --luz3: rgba(244, 114, 182, .12); --anel: rgba(165, 124, 255, .10); --pontos: rgba(255, 255, 255, .10); }
+body[data-area="gastos"] { --luz1: rgba(244, 63, 94, .26); --luz3: rgba(251, 191, 36, .20); }
+body[data-area="racha"] { --luz1: rgba(59, 130, 246, .28); --luz3: rgba(139, 75, 245, .20); }
+body[data-area="guardar"] { --luz1: rgba(16, 185, 129, .30); --luz2: rgba(59, 130, 246, .18); }
+[data-tema="escuro"] body[data-area="gastos"] { --luz1: rgba(244, 63, 94, .26); }
+[data-tema="escuro"] body[data-area="racha"] { --luz1: rgba(59, 130, 246, .28); }
+[data-tema="escuro"] body[data-area="guardar"] { --luz1: rgba(16, 185, 129, .26); }
+html { background: var(--bg); }
+body, body.no-comeco { background: transparent; background-image: none; }
+body::before, body::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
+body::before { inset: 0;
+  background:
+    radial-gradient(circle at calc(100% - 40px) 40px, transparent 150px, var(--anel) 151px, var(--anel) 186px, transparent 187px),
+    radial-gradient(circle at -30px calc(100% - 120px), transparent 90px, var(--anel) 91px, var(--anel) 112px, transparent 113px),
+    radial-gradient(560px 440px at 100% -60px, var(--luz1), transparent 70%),
+    radial-gradient(520px 460px at -12% 42%, var(--luz2), transparent 70%),
+    radial-gradient(640px 520px at 96% 112%, var(--luz3), transparent 70%);
+  transition: background .6s ease; }
+body::after { top: 0; left: 0; right: 0; height: 460px;
+  background-image: radial-gradient(circle at 1.5px 1.5px, var(--pontos) 1.3px, transparent 1.8px); background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 92%); mask-image: linear-gradient(to bottom, #000, transparent 92%); }
+@media (prefers-reduced-motion: reduce) { body::before { transition: none; } }
+@media print { body::before, body::after { display: none; } }
+.wr .stories { margin: 0; padding: 0; width: 100%; max-width: 100%; min-width: 0; justify-self: center; }
+.wr > * { min-width: 0; }
+.wr .st-pontos { display: none; } .wr .st-nav { display: flex; justify-content: center; gap: 16px; }

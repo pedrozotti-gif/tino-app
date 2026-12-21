@@ -34,7 +34,7 @@ const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmi
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
-const simbolo = id => `<svg class="simbolo" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}G" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A57CFF"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#5B1FC9"/></linearGradient></defs><rect width="64" height="64" rx="17" fill="url(#${id}G)"/><path d="M25.5 13.5V36.5C25.5 44 29.6 48.2 36 47.6C41 47.1 44.4 43.8 46.6 39.2" fill="none" stroke="#fff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 24.5H35" fill="none" stroke="#fff" stroke-width="6.4" stroke-linecap="round"/><circle cx="50.4" cy="30.6" r="4.4" fill="#5EF2C2"/></svg>`;
+const simbolo = () => '<img class="simbolo" src="marca/app/simbolo-128.png" alt="" width="36" height="36">';
 const palavra = '<svg class="palavra" viewBox="-6 -50 132 56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 -38V-11C9 -4 12.5 0 19 0H22"/><path d="M1.5 -27H20"/><path d="M34 -27V0"/><path d="M50 0V-27M50 -15.5C50 -23.5 55 -28 62 -28C69 -28 74 -23.5 74 -15.5V0"/><circle cx="101" cy="-13.5" r="13.5"/></g><circle cx="34" cy="-39.5" r="4.8" fill="var(--accent-text)"/></svg>';
 const logo = id => `<span class="marca" role="img" aria-label="${CONFIG.nome}">${simbolo(id)}${palavra}</span>`;
 
@@ -186,7 +186,7 @@ const ACOES = {
   'colar': () => AU.abrirColar(), 'colar-area': () => AU.colarArea(), 'auto-ok': b => AU.autoOk(b.dataset.id), 'auto-tudo': () => AU.autoTudo(), 'auto-mudou': b => AU.autoMudou(b.dataset.id), 'auto-nao': b => AU.autoNao(b.dataset.id),
   'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
   'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
-  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
+  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
   'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
 };
 let apertou = null; // só fecha se o clique começou E terminou fora da caixa (selecionar texto não fecha)
