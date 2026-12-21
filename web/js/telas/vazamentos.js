@@ -23,7 +23,7 @@ export function vVazamentos() {
     <div class="vz-acoes"><button type="button" class="btn" data-acao="vz-apagar" data-k="${esc(r.chave)}">${ic('lixo', 18)}Anotei duas vezes: apagar</button><button type="button" class="btn btn-fantasma" data-acao="vz-uso" data-k="${esc(r.chave)}">Comprei mesmo</button></div></li>`;
   const sec = (id, tit, sub, html) => `<section class="card" aria-labelledby="${id}"><h2 id="${id}" class="vz-tit">${tit}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}${html}</section>`;
   const nada = !V.assinaturas.length && !V.repetidas.length;
-  return `${topo('O Tino se paga', 'Dinheiro que escapa sem você perceber', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
+  return `${topo('Assinaturas e cobranças', 'Assinaturas, preços que subiram e cobranças repetidas', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
     ${heroi}
     ${V.aumentos.length ? sec('hVz1', V.aumentos.length === 1 ? '1 assinatura ficou mais cara' : `${V.aumentos.length} assinaturas ficaram mais caras`, 'Preço que sobe devagar quase ninguém nota.', `<ul class="vz-lista">${V.aumentos.map(assin).join('')}</ul>`) : ''}
     ${V.repetidas.length ? sec('hVz2', 'Parece cobrado duas vezes', '', `<ul class="vz-lista">${V.repetidas.map(rep).join('')}</ul>`) : ''}

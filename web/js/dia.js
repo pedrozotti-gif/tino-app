@@ -1,7 +1,7 @@
 /* O dia a dia: quanto ainda dá para gastar hoje, a semana, a retrospectiva e as metas do ano.
    Só contas, sem tela (testadas em testes/dia.test.mjs). As telas ficam em telas/hoje.js, telas/retro.js e telas/metasano.js. */
 import { hojeISO, mesDe, addMes, diasEntre, soma, aporteDoMes, resumoMes, isoDe } from './calculos.js';
-import { mesAoVivo, FIXAS, catDe } from './gastos.js';
+import { mesAoVivo, FIXAS, catDe, guardadoNoMes } from './gastos.js';
 import { rendaDoMes } from './vida.js';
 
 const cent = v => Math.round(v * 100) / 100;
@@ -239,4 +239,19 @@ export function possoComprar(D, preco, hoje = hojeISO()) {
     sobraMes: cent(Math.max(0, depois)), porDiaAntes: P.amanha, porDiaDepois: P.restam > 1 ? cent(Math.max(0, depois) / (P.restam - 1)) : null,
     diasDeFolga: P.limDia > 0 ? Math.round(preco / P.limDia * 10) / 10 : null, ultimoDia: P.restam <= 1,
   };
+}
+
+/* ---------- o mês em 4 números (Entrou, Gastou, Guardou, Pode gastar) e a conta do "pode gastar", linha por linha ----------
+   É a mesma conta na Hoje e em Meus gastos: um número de "pode gastar" só, no app inteiro. */
+export function mesEmNumeros(D, hoje = hojeISO()) {
+  const P = poteDoDia(D, hoje), mes = P.mes, L = D.lancamentos.filter(l => mesDe(l.data) === mes);
+  const ent = (D.entradas || []).filter(e => mesDe(e.data) === mes), renda = rendaDoMes(D);
+  const entrou = ent.length ? { v: cent(soma(ent.map(e => e.valor))), plano: false } : renda > 0 ? { v: renda, plano: true } : null;
+  const gastou = cent(soma(L.map(l => l.valor))), fixas = cent(soma(L.filter(l => FIXAS.has(l.cat)).map(l => l.valor)));
+  /* o que a pessoa registrou na Carteira ou o que o extrato mostrou indo para investimento: o maior, para não contar duas vezes */
+  const guardou = cent(Math.max(aporteDoMes(D, mes), guardadoNoMes(D, mes).total, 0)), meta = D.plano?.aporteMensal || 0;
+  const conta = !P.modo ? [] : [
+    ...(P.modo === 'pote' ? [['Entra no mês', renda], ['Menos o que o plano guarda', -meta], ['Menos as contas fixas', -(fixasDoMes(D) || 0)], ['Para o dia a dia', P.pote, 'soma']] : [['Seus limites do dia a dia (sem as contas fixas)', P.pote, 'soma']]), ['Menos o que já gastou no dia a dia', -cent(Math.max(0, P.pote - P.pode))], ['Pode gastar até o fim do mês', P.pode, 'soma'],
+  ];
+  return { P, mes, entrou, gastou, fixas, guardou, meta, pode: P.modo ? P.pode : null, porDia: P.modo ? P.limiteHoje : null, hoje: P.modo ? Math.max(0, P.limiteHoje - P.gastoHoje) : null, conta };
 }

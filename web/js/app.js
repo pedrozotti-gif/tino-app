@@ -3,7 +3,7 @@ import { $, $$, ic, toast, parseValor, semAcento, fmtHora } from './util.js';
 import { S, carregar, salvar, modelo, exemplo, restaurar, copia, codigoOk } from './estado.js';
 import { carregarMercado } from './mercado.js';
 import { focoRosca } from './graficos.js';
-import { app, VIEWS, MENU, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto } from './nucleo.js';
+import { app, VIEWS, MENU, ATALHOS_LADO, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto } from './nucleo.js';
 import * as F from './formularios.js';
 import * as K from './comeco.js';
 import { vHoje } from './telas/hoje.js';
@@ -45,10 +45,11 @@ function renderNav() {
   const curto = innerWidth <= 760, fechado = document.body.classList.contains('menu-fechado') && !curto;
   const aqui = VIEWS.find(v => v.id === atual)?.dentro || atual;
   document.body.dataset.area = aqui;
-  const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
+  const lado = !curto && ATALHOS_LADO.some(v => v.id === atual);
+  const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui && !lado ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
   if (curto) {
     $('#nav').innerHTML = MENU.map(b).join('');
-  } else $('#nav').innerHTML = MENU.map(v => (v.grupo ? `<span class="nav-grupo" aria-hidden="true">${v.grupo}</span>` : '') + b(v)).join('');
+  } else $('#nav').innerHTML = MENU.map(b).join('') + `<span class="nav-grupo" aria-hidden="true">Atalhos</span>` + ATALHOS_LADO.map(v => `<button type="button" class="nav-atalho" data-ir="${v.id}" ${v.id === atual ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.lado, 20)}<span>${v.nome}</span></button>`).join('');
   const m = $('#btnMenu'), t = fechado ? 'Abrir o menu' : 'Recolher o menu';
   m.innerHTML = ic('recolher', 22) + `<span>${t}</span>`; m.setAttribute('aria-label', t); m.setAttribute('aria-expanded', String(!fechado));
   $('#ladoRodape').innerHTML = `<span class="status ${S.MERC ? '' : 'alerta'}"><i></i>${S.carregandoMercado ? 'Atualizando o mercado…' : S.MERC?.atualizadoEm ? `Mercado: ${fmtHora(S.MERC.atualizadoEm)}` : 'Mercado sem dados'}</span><span class="status"><i></i>Salvo neste navegador</span>`;
@@ -232,6 +233,7 @@ document.addEventListener('input', ev => {
   if (t.id === 'pc-preco') A.mexeuPosso();
   if (t.id === 'pc-horas') A.mudouHoras(t);
   if (t.id === 'cl-txt') AU.mexeuColar();
+  if (t.id === 'mais-busca') B.buscarMais(t.value);
   if (t.dataset?.novo) P.mexeuNovo(t);
   if (t.id === 'an-txt') E.mexeuAnotar(t);
   if (t.dataset?.se !== undefined) E.mexeuSe();

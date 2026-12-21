@@ -47,7 +47,7 @@ export function vGuardar() {
   const ativos = D.desafios.filter(d => !d.fim);
   const cDsf = `<button type="button" class="card vazou" data-ir="desafios"><span class="passo-ic t-roxo">${ic('bandeira', 22)}</span><span class="vz-txt"><strong>Desafios de guardar</strong><small>${ativos.length ? `${plural(ativos.length, 'desafio', 'desafios')} em andamento` : '52 semanas, troco do dia, mês sem delivery...'}</small></span>${ic('seta', 18)}</button>`;
   const cConq = `<section class="card c-conquistas" aria-labelledby="h-conquistas">${CARTOES.conquistas.html(C)}</section>`;
-  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha entrar">${heroi}${cEvo}${cDiv}${mes}${cDes}${cDsf}${cAno}${cConq}${lista}</div>${avisoLegal()}`;
+  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha tela-2col entrar">${heroi}${cEvo}${cDiv}${mes}${cDes}${cDsf}${cAno}${cConq}${lista}</div>${avisoLegal()}`;
 }
 export function depoisGuardar(animar) { depoisPainel(animar); }
 const NOMES_COR = { roxo: 'Roxo', coral: 'Coral', menta: 'Verde', azul: 'Azul', ambar: 'Amarelo', rosa: 'Rosa' };
@@ -92,16 +92,31 @@ function porNoDesejo(f) {
 export const comprei = id => mudou('Parabéns pela compra!', () => { const d = S.D.desejos.find(x => x.id === id); if (d) d.comprado = hojeISO(); });
 export const apagarDesejo = id => mudou('Desejo apagado.', () => { S.D.desejos = S.D.desejos.filter(d => d.id !== id); });
 
-/* ---------- Mais ---------- */
+/* ---------- Mais ----------
+   Agrupado pelo que a pessoa quer fazer, com nomes que dizem o que cada tela faz, e uma busca no alto. */
 export function vMais() {
   const D = S.D, h = hojeISO(), anoR = h.slice(5, 7) === '12' ? h.slice(0, 4) : String(+h.slice(0, 4) - 1), escuro = document.documentElement.dataset.tema === 'escuro';
-  let gi = 0; const g = (t, itens) => `<section aria-labelledby="hm-${++gi}"><h2 class="mais-grupo" id="hm-${gi}">${t}</h2><ul class="atalhos">${itens.join('')}</ul></section>`;
+  const k = p => `data-k="${p}"`;
+  let gi = 0; const g = (t, itens) => `<section class="mais-sec" aria-labelledby="hm-${++gi}"><h2 class="mais-grupo" id="hm-${gi}">${t}</h2><ul class="atalhos">${itens.join('')}</ul></section>`;
   return `${topo('Mais', 'Tudo o que não está nas outras abas')}<div class="tela-pilha entrar">
-    ${g('Seu ano', [atalho('data-ir="futuro"', 'enviar', 'Você do futuro', 'Uma carta de quem você vai ser daqui a 10 anos'), atalho(`data-ir="retro" data-arg="${anoR}"`, 'fogo', `Retrospectiva ${anoR}`, 'Para onde foi o dinheiro, em poucas telas'), atalho('data-ir="metasano"', 'bandeira', 'Metas do ano', D.metasAno ? `${plural(D.metasAno.metas.length, 'meta', 'metas')} para ${D.metasAno.ano}` : 'Escolha as suas')])}
-    ${g('Seu mês', [atalho('data-ir="salario"', 'moeda', 'Salário de si mesmo', D.salario ? `${fmt0(D.salario.valor)} por mês, mesmo com renda que varia` : 'Renda que varia? Um salário fixo todo mês'), atalho('data-ir="vazamentos"', 'gota', 'O Tino se paga', 'Assinaturas, preços que subiram e cobranças repetidas'), atalho('data-ir="auto"', 'raio', 'Automático', 'Contas que entram sozinhas, avisos do banco e agenda'), atalho('data-acao="organizar"', 'lista', 'Revisa meu mês', 'Pix sem nome e o que o Tino não reconheceu'), atalho('data-ir="fechar"', 'fechar', 'Fechar o mês', 'Um minuto para ver como foi'), atalho('data-ir="historico"', 'historico', 'Histórico', 'Mês a mês, desde o começo')])}
-    ${g('Aprender', [atalho('data-ir="aprenda"', 'aprenda', 'Aprenda', 'Reserva, juros, Tesouro: sem complicação'), atalho('data-ir="radar"', 'radar', 'Radar Brasil', 'Juros, inflação e dólar hoje'), atalho('data-ir="comparar"', 'comparar', 'Comparar onde guardar', 'Quanto rende em cada lugar')])}
-    ${g('O app', [atalho('data-acao="tema"', escuro ? 'sol' : 'lua', escuro ? 'Tema claro' : 'Tema escuro', 'Muda as cores do app'), atalho('data-acao="tutorial-de-novo"', 'ajuda', 'Rever as explicações', 'Cada tela se explica de novo'), atalho('data-ir="ajustes"', 'ajustes', 'Ajustes', 'Seus dados, cópia de segurança e privacidade')])}
+    <div class="campo mais-busca"><label for="mais-busca" class="sr-only">Procurar uma tela</label><input type="search" id="mais-busca" placeholder="Procurar: contas, assinatura, Telegram..." autocomplete="off" enterkeyhint="search"></div>
+    <p class="muted mais-nada" id="maisNada" role="status" hidden>Nada com esse nome. Tente outra palavra, como "contas" ou "guardar".</p>
+    ${g('Contas do mês', [atalho(`data-ir="contas" ${k('boleto vencer pagar luz aluguel')}`, 'calendario', 'Contas a pagar', 'O que vence e o que já pagou'), atalho(`data-ir="vazamentos" ${k('netflix spotify assinatura cobrança repetida aumento escapando')}`, 'gota', 'Assinaturas e cobranças', 'Assinaturas, preços que subiram e cobranças repetidas'), atalho(`data-acao="organizar" ${k('extrato pix revisar organizar')}`, 'lista', 'Organizar o extrato', 'Pix sem nome e o que o Tino não reconheceu'), atalho(`data-ir="fechar" ${k('fechar resumo mês')}`, 'fechar', 'Fechar o mês', 'Um minuto para ver como foi'), atalho(`data-ir="historico" ${k('passado meses antigos')}`, 'historico', 'Histórico', 'Mês a mês, desde o começo')])}
+    ${g('Renda e futuro', [atalho(`data-ir="salario" ${k('freela salário renda varia comissão caixa')}`, 'moeda', 'Renda que varia', D.salario ? `Seu salário: ${fmt0(D.salario.valor)} por mês` : 'Um salário fixo para você, mesmo ganhando diferente'), atalho(`data-ir="futuro" ${k('projeção futuro carta 10 anos')}`, 'enviar', 'Daqui a 10 anos', 'Quanto você pode ter, e uma carta do seu eu do futuro'), atalho(`data-ir="metasano" ${k('metas objetivos ano')}`, 'bandeira', 'Metas do ano', D.metasAno ? `${plural(D.metasAno.metas.length, 'meta', 'metas')} para ${D.metasAno.ano}` : 'Escolha as suas'), atalho(`data-ir="retro" data-arg="${anoR}" ${k('retrospectiva ano resumo wrapped')}`, 'fogo', `Retrospectiva ${anoR}`, 'Para onde foi o dinheiro, em poucas telas')])}
+    ${g('Automático', [atalho(`data-ir="auto" ${k('telegram bot automático agenda aviso banco débito')}`, 'raio', 'Automático e Telegram', 'Contas que lançam sozinhas, avisos do banco, agenda e bot')])}
+    ${g('Aprender', [atalho(`data-ir="aprenda" ${k('aprender reserva juros tesouro cdb')}`, 'aprenda', 'Aprenda', 'Reserva, juros, Tesouro: sem complicação'), atalho(`data-ir="radar" ${k('selic ipca inflação dólar juros')}`, 'radar', 'Juros, inflação e dólar', 'Os números do Brasil hoje'), atalho(`data-ir="comparar" ${k('rende cdb poupança tesouro comparar')}`, 'comparar', 'Comparar onde guardar', 'Quanto rende em cada lugar')])}
+    ${g('O app', [atalho(`data-acao="tema" ${k('escuro claro cor tema')}`, escuro ? 'sol' : 'lua', escuro ? 'Tema claro' : 'Tema escuro', 'Muda as cores do app'), atalho(`data-acao="tutorial-de-novo" ${k('ajuda tutorial explicação')}`, 'ajuda', 'Rever as explicações', 'Cada tela se explica de novo'), atalho(`data-ir="ajustes" ${k('backup cópia dados privacidade apagar')}`, 'ajustes', 'Ajustes', 'Seus dados, cópia de segurança e privacidade')])}
   </div>${avisoLegal()}`;
+}
+const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function buscarMais(q) {
+  const t = semAcento(q.trim()); let algum = false;
+  document.querySelectorAll('.mais-sec').forEach(sec => {
+    let tem = false;
+    sec.querySelectorAll('.atalhos > li').forEach(li => { const b = li.querySelector('button'), ok = !t || semAcento(b.textContent + ' ' + (b.dataset.k || '')).includes(t); li.hidden = !ok; tem ||= ok; });
+    sec.hidden = !tem; algum ||= tem;
+  });
+  const n = document.getElementById('maisNada'); if (n) n.hidden = algum;
 }
 
 export const ENVIOS = { desejo: salvarDesejo, 'desejo-por': porNoDesejo };

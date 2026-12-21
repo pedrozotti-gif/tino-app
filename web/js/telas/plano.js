@@ -235,6 +235,6 @@ export function esteMes(p) {
     ${linha('reserva', p.cara ? 'Guardar no colchão' : 'Guardar na reserva', p.cara ? `até ${fmt0(REGRAS.colchao)}, para imprevistos` : `você tem ${fmt0(p.tem.reserva)} de ${fmt0(p.alvo)}`)}
     ${o ? linha('objetivo', esc(o.nome), `você tem ${fmt0(p.tem.objetivo)} de ${fmt0(o.valor)}`) : ''}
     ${linha('longo', 'Longo prazo', 'você escolhe onde, na sua divisão', '<button type="button" class="btn" data-acao="plano-longo">Escolher</button>')}</ul>
-    <div class="mes-pe">${mesNoVermelho(p) ? '<p class="muted pequeno">Comece pela conta mais pesada. O Raio-X mostra qual é.</p>' : p.mes.pronto && !p.cara ? `<p class="tudo-ok pos">${ic('ok', 18)}Mês feito. Até o próximo!</p>` : `<p class="muted pequeno">${dia ? `Você recebe no dia ${dia}. Guarde antes de gastar.` : 'Guarde assim que receber, antes de gastar.'}</p>`}
+    <div class="mes-pe">${mesNoVermelho(p) ? '<p class="muted pequeno">Comece pela conta mais pesada. Em Meus gastos › Por categoria você vê qual é.</p>' : p.mes.pronto && !p.cara ? `<p class="tudo-ok pos">${ic('ok', 18)}Mês feito. Até o próximo!</p>` : `<p class="muted pequeno">${dia ? `Você recebe no dia ${dia}. Guarde antes de gastar.` : 'Guarde assim que receber, antes de gastar.'}</p>`}
     <div><button type="button" class="link" data-acao="mov" data-classe="${g.reserva}" data-tipo="compra">Guardei outro valor</button>${p.tem.reserva > 0 ? `<button type="button" class="link" data-acao="mov" data-classe="${g.reserva}" data-tipo="venda">Usei a reserva</button>` : ''}</div></div>`;
 }

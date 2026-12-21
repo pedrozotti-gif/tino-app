@@ -41,7 +41,7 @@ const PASSOS = {
     { s: '.c-anotar', ic: 'mais', t: 'Anote em segundos', x: 'Escreva "30 mercado" e pronto. O Tino reconhece a categoria e aprende quando você corrige.' },
     { s: '#fab', ic: 'mais', t: 'O botão +', x: 'Gastou, dividiu uma conta, emprestou ou quer saber se pode comprar algo? Comece por aqui, de qualquer tela.' },
     { s: '.topo .arq', ic: 'subir', t: 'Ou traga tudo de uma vez', x: 'No app do banco, baixe o extrato em OFX ou CSV e abra aqui. O arquivo não sai do seu aparelho.' },
-    { s: '#conteudo .abas', ic: 'tendencia', t: 'Depois, veja o Raio-X', x: 'Para onde vai o dinheiro, quanto custa por ano e o que muda se você gastar menos.' },
+    { s: '#conteudo .abas', ic: 'tendencia', t: 'Depois, veja por categoria', x: 'Para onde vai o dinheiro, quanto custa por ano e o que muda se você gastar menos.' },
   ],
   raiox: [
     { s: '[aria-labelledby="h-rx"], .vazio', ic: 'recibo', t: 'O seu mês em três partes', x: 'O essencial, o que dá para ajustar e o que fica com você.' },

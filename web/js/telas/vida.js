@@ -14,7 +14,7 @@ const dm = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
 /* ======================= salário de si mesmo ======================= */
 export function vSalario() {
   const D = S.D, h = hojeISO(), s = salario(D, h);
-  const cab = topo('Salário de si mesmo', 'Para quem ganha diferente todo mês', voltar('mais'));
+  const cab = topo('Renda que varia', 'Um salário fixo para você, mesmo ganhando diferente todo mês', voltar('mais'));
   if (!s) {
     const sug = sugerirSalario(D, h);
     return `${cab}<div class="tela-pilha entrar">
@@ -79,7 +79,7 @@ export function registrarEntrada(v, desc, data) {
 /* ======================= você do futuro ======================= */
 export function vFuturo() {
   const D = S.D, h = hojeISO(), F = futuro(D, h, tenho(minhaCarteira()).total), L = carta(F, D.perfil.nome);
-  const cab = topo('Você do futuro', 'Uma carta de quem você vai ser', voltar('mais'));
+  const cab = topo('Daqui a 10 anos', 'Quanto você pode ter, e uma carta de quem você vai ser', voltar('mais'));
   if (!F) return `${cab}<div class="tela-pilha entrar"><section class="card sal-intro"><div class="vz-topo">${mascote('calmo', 34)}<h2>O seu eu do futuro ainda não escreveu</h2></div><p>Ele precisa saber quanto você guarda por mês. Monte o seu plano e a carta aparece aqui.</p><button type="button" class="btn btn-primario" data-ir="plano">${ic('bandeira', 18)}Montar meu plano</button></section></div>${avisoLegal()}`;
   const m = F.marcos;
   return `${cab}<div class="tela-pilha entrar">

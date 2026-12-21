@@ -14,7 +14,7 @@ import { contasDoMes } from '../contas.js';
 import { porOrganizar } from '../gastos.js';
 import { mostraPrimeiros } from './primeiros.js';
 import { textoLembrete } from './extrato.js';
-import { poteDoDia, retrospectiva, fixasDoMes } from '../dia.js';
+import { poteDoDia, retrospectiva, fixasDoMes, mesEmNumeros } from '../dia.js';
 import { abertos, partilhaDoMes, diaDaPartilha } from '../amigos.js';
 import { cartaoConferir } from './automatico.js';
 
@@ -34,11 +34,6 @@ export function bolinhas(sem, lim = null) {
   const linha = lim ? `<span class="sb-lim" style="--y:${Math.min(100, Math.round(lim / topo * 100))}" aria-hidden="true"></span>` : '';
   return { no, conta, html: `<div class="sb-caixa">${linha}<ol class="bolinhas" aria-label="Últimos 7 dias: ${no} de ${conta} no limite">${sem.map(x => `<li class="b-${x.estado}${x.hoje ? ' b-hoje' : ''}" title="${x.d.split('-').reverse().slice(0, 2).join('/')}: ${rot[x.estado]}"><span class="sb-col" aria-hidden="true"><i style="height:${h(x.v)}%"></i></span><span class="sb-letra" aria-hidden="true">${x.hoje ? 'hoje' : x.letra}</span><span class="sr-only">${SEMANA[new Date(x.d + 'T12:00').getDay()]}${x.hoje ? ' (hoje)' : ''}: ${fmt0(x.v)}, ${rot[x.estado]}</span></li>`).join('')}</ol></div>` };
 }
-/* o anel do mês: quanto ainda sobra do dinheiro do dia a dia */
-function anel(P) {
-  const f = P.pote > 0 ? Math.min(1, Math.max(0, P.pode / P.pote)) : 0, pc = Math.round(f * 100);
-  return `<div class="hh-anel a-${P.ritmo}" role="img" aria-label="Sobra ${pc}% do dinheiro do dia a dia de ${nomeMes(P.mes)}"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33" class="anel-fundo"/><circle cx="40" cy="40" r="33" class="anel-cheio" pathLength="100" stroke-dasharray="${pc} 100"/></svg><span><strong>${pc}%</strong><small>do mês</small></span></div>`;
-}
 
 /* ---------- o cartão grande ---------- */
 const CARA = { zero: 'feliz', ok: 'feliz', perto: 'atento', passou: 'preocupado', acabou: 'preocupado' };
@@ -53,12 +48,12 @@ function heroi(P) {
   const [tit, , cor] = ESTADOS[P.estado], resta = Math.max(0, P.limiteHoje - P.gastoHoje);
   const [rot, valor, frase] = P.estado === 'acabou' ? (P.pode < -.5 ? ['Passou do combinado do mês', fmt0(-P.pode), `Segure o que der até o fim de ${nomeMes(P.mes)}.`] : ['Sobrou para o mês', fmt0(0), `O dinheiro do dia a dia de ${nomeMes(P.mes)} acabou.`])
     : P.estado === 'passou' ? ['Passou hoje', fmt0(P.gastoHoje - P.limiteHoje), P.amanha == null ? 'Amanhã começa um mês novo.' : P.amanha < .5 ? `O combinado de ${nomeMes(P.mes)} acabou.` : `Amanhã dá ${fmt0(P.amanha)} por dia.`]
-    : ['Ainda dá hoje', fmt0(resta), P.gastoHoje > .009 ? `Você já gastou ${fmt0(P.gastoHoje)} hoje.` : 'Nada gasto hoje ainda.'];
+    : ['Ainda dá hoje', fmt0(resta), `De ${fmt0(P.limiteHoje)} por dia. ${P.gastoHoje > .009 ? `Você já gastou ${fmt0(P.gastoHoje)} hoje.` : 'Nada gasto hoje ainda.'}`];
   const sub = [RITMO[P.ritmo], P.restam > 1 ? `${plural(P.restam - 1, 'dia', 'dias')} até o fim do mês` : 'último dia do mês'].filter(Boolean).join(' · ');
   const B = bolinhas(P.semana, P.limDia);
   return `<section class="card hoje-heroi h-${cor}" aria-labelledby="hHeroi">
-    <div class="hh-topo"><span class="hh-status">${mascote(CARA[P.estado], 34)}<h2 id="hHeroi">${tit}</h2></span><button type="button" class="hh-como" data-acao="como-dia">${ic('info', 16)}Como?</button></div>
-    <div class="hh-meio"><div class="hh-num"><p class="hh-rot">${rot}</p><p class="hh-valor"><span class="m">${valor}</span></p><p class="hh-frase">${frase}</p></div>${anel(P)}</div>
+    <div class="hh-topo"><span class="hh-status">${mascote(CARA[P.estado], 34)}<h2 id="hHeroi">${tit}</h2></span></div>
+    <div class="hh-meio"><div class="hh-num"><p class="hh-rot">${rot}</p><p class="hh-valor"><span class="m">${valor}</span></p><p class="hh-frase">${frase}</p></div></div>
     <p class="heroi-sub">${sub}</p>
     <div class="semana"><div class="semana-cab"><h3>Últimos 7 dias</h3><span>${B.conta ? `${B.no} de ${B.conta} no limite` : 'começa hoje'}</span></div>${B.html}</div>
     <div class="hh-acoes">${anotar}<button type="button" class="btn btn-vidro btn-largo" data-acao="posso">${ic('interroga', 20)}Posso comprar isso?</button></div></section>`;
@@ -79,7 +74,7 @@ function proximo(C) {
   const D = S.D; if (!D.guia) return null;
   const p = planoVivo(C), h = hojeISO(), mA = mesDe(h), n = nomeMes(mA), dia = D.plano.diaAporte;
   if (p.cara) return { ic: 'alerta', t: 'A dívida cara vem primeiro', x: 'Antes de guardar, pague a de juros mais altos. Em Guardar está quanto separar este mês.', b: ['Ver o mês', 'data-ir="guardar"'] };
-  if (mesNoVermelho(p)) return { ic: 'aviso', t: 'Primeiro, equilibrar o mês', x: 'Os gastos passam o que você ganha. O Raio-X mostra a conta mais pesada.', b: ['Abrir o Raio-X', 'data-ir="raiox"'] };
+  if (mesNoVermelho(p)) return { ic: 'aviso', t: 'Primeiro, equilibrar o mês', x: 'Os gastos passam o que você ganha. Veja qual categoria pesa mais.', b: ['Ver por categoria', 'data-ir="raiox"'] };
   const f = p.mes.falta, falta = f.reserva + f.objetivo + f.longo;
   if (falta > .01) {
     const partes = ['reserva', 'objetivo', 'longo'].filter(k => f[k] > .01), um = partes.length === 1 && partes[0] !== 'longo', obj = D.metas.find(x => x.id === D.guia.meta), nome = { reserva: 'na reserva', objetivo: obj ? `para ${esc(obj.nome)}` : '' }[partes[0]] || '';
@@ -131,18 +126,34 @@ export function vHoje() {
   const D = S.D, C = minhaCarteira(), h = hojeISO(), P = poteDoDia(D, h), n = D.perfil.nome, d = new Date(h + 'T12:00');
   const quando = `${cap(SEMANA[d.getDay()])}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
   const pp = proximo(C), L = lembretes(C);
+  /* um aviso por vez, o mais importante primeiro. A previsão só vira aviso quando o tempo fecha */
+  const aviso = cartaoLacuna(h) || cartaoConferir() || cartaoPrevisao(h, true) || cartaoVazou(h) || cartaoSalario(h);
   return `${topo(saudacao() + (n ? `, ${esc(n)}` : ''), quando)}
-  <div class="hoje entrar">
-    ${cartaoLacuna(h)}
+  <div class="hoje hoje-2col entrar"><div class="hoje-col">
     ${heroi(P)}
-    ${cartaoConferir()}
-    ${cartaoPrevisao(h)}
-    ${cartaoVazou(h)}
-    ${cartaoSalario(h)}
+    ${aviso}
+  </div><div class="hoje-col">
+    ${cartaoMes(D, h)}
     ${pp ? `<section class="card passo-hoje c-proximo t-${COR_IC[pp.ic] || 'roxo'} ${pp.cls || ''}" aria-labelledby="hPasso"><span class="passo-ic">${ic(pp.ic, 22)}</span><div class="passo-txt"><h2 class="rotulo" id="hPasso">Próximo passo</h2><p class="passo-tit">${pp.t}</p><p class="muted">${pp.x}</p></div>${pp.b ? `<button type="button" class="btn" ${pp.b[1]}>${pp.b[0]}</button>` : ''}</section>` : ''}
     <section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">Lembretes</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 3).map(linhaLembrete).join('')}</ul>${L.length > 3 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 3, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(3).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Nada pendente. Bom dia para você!</p>`}</section>
     <button type="button" class="link link-hoje" data-ir="guardar">${ic('moeda', 18)}Ver o que você já guardou ${ic('seta', 16)}</button>
-  </div>${avisoLegal()}`;
+  </div></div>${avisoLegal()}`;
+}
+
+/* ---------- o mês em 4 números e, embaixo, de onde vem o "pode gastar" ---------- */
+export function cartaoMes(D, h, comConta = true) {
+  const M = mesEmNumeros(D, h), n = cap(nomeMes(M.mes)), dfim = M.P.dias;
+  const item = (t, v, x, cls = '') => `<div class="m4-i ${cls}"><dt>${t}</dt><dd class="m">${v}</dd><small>${x}</small></div>`;
+  const linha = ([t, v, c]) => `<li class="${c === 'soma' ? 'cc-soma' : ''}"><span>${t}</span><strong class="m">${v == null ? '' : v < 0 ? '− ' + fmt0(-v) : fmt0(v)}</strong></li>`;
+  return `<section class="card mes4" aria-labelledby="hMes4"><div class="card-cab"><h2 id="hMes4">${n} até agora</h2><button type="button" class="link" data-ir="gastos">Ver os gastos</button></div>
+    <dl class="m4">
+      ${item('Entrou', M.entrou ? fmt0(M.entrou.v) : '—', M.entrou ? (M.entrou.plano ? 'pelo seu plano' : 'o que você anotou') : `<button type="button" class="link" data-acao="entrada-nova">Anotar</button>`, 'm4-ent')}
+      ${item('Gastou', fmt0(M.gastou), M.fixas > .5 ? `${fmt0(M.fixas)} em contas fixas` : 'tudo o que anotou', 'm4-gas')}
+      ${item('Guardou', fmt0(M.guardou), M.meta ? `de ${fmt0(M.meta)} do plano` : 'neste mês', 'm4-gua')}
+      ${item('Pode gastar', M.pode == null ? '—' : fmt0(Math.max(0, M.pode)), M.pode == null ? 'monte o plano' : M.pode < -.5 ? `passou ${fmt0(-M.pode)}` : `${fmt0(M.porDia)} por dia até dia ${dfim}`, 'm4-pode')}
+    </dl>
+    ${comConta && M.conta.length ? `<div class="m4-conta"><h3>De onde vem o "pode gastar"</h3><ol class="como-conta">${M.conta.map(linha).join('')}</ol><p class="muted pequeno">${M.P.modo === 'pote' ? 'Mudou o que ganha ou as contas fixas? <button type="button" class="link" data-ir="plano">Ajuste no plano</button>' : 'Os limites mudam em <button type="button" class="link" data-acao="abrir-orcamento">Meus gastos</button>.'}</p></div>` : ''}
+  </section>`;
 }
 
 /* ---------- recomeçar sem culpa: dias sem anotar ---------- */
@@ -169,9 +180,10 @@ export function lacNada() {
 
 /* ---------- a previsão do tempo do dinheiro ---------- */
 const TEMPO = { sol: ['sol', 'Sol', 't-ambar'], nuvem: ['nuvem', 'Nublado', 't-azul'], chuva: ['chuva', 'Chuva', 't-coral'], novo: ['sol', 'Mês novo', 't-menta'] };
-function cartaoPrevisao(h) {
+function cartaoPrevisao(h, soFechado = false) {
   const R = previsao(S.D, h); if (!R) return '';
   const chuva = R.dias.find(d => d.tempo === 'chuva'), nuvem = R.dias.some(d => d.tempo === 'nuvem');
+  if (soFechado && !chuva && !nuvem && !R.acabaEm) return '';
   const [tit, txt] = chuva ? [`Chuva a partir de ${dmCurto(chuva.d)}`, `No ritmo de agora (${M0(R.ritmo)} por dia), o dinheiro do mês acaba antes do fim. Gastando até ${M0(R.limDia)} por dia, o sol volta.`]
     : R.acabaEm ? ['Nuvens no fim do mês', `No ritmo de agora, o dinheiro do mês acaba dia ${+R.acabaEm.slice(8)}. Gastando até ${M0(R.limDia)} por dia, chega até o fim.`]
     : nuvem ? ['Nublado, mas sem chuva', `Você está gastando ${M0(R.ritmo)} por dia, um pouco acima do combinado. Ainda chega ao fim do mês.`]
@@ -187,7 +199,7 @@ function cartaoPrevisao(h) {
 function cartaoVazou(h) {
   const V = vazamentos(S.D, h); if (!V.total) return '';
   const partes = [V.aumentos.length ? plural(V.aumentos.length, 'assinatura subiu de preço', 'assinaturas subiram de preço') : '', V.repetidas.length ? plural(V.repetidas.length, 'cobrança parece repetida', 'cobranças parecem repetidas') : ''].filter(Boolean);
-  return `<button type="button" class="card vazou" data-ir="vazamentos"><span class="passo-ic t-coral">${ic('gota', 22)}</span><span class="vz-txt"><strong>O Tino achou dinheiro escapando</strong><small>${partes.join(' e ')}. Vale conferir.</small></span>${ic('seta', 18)}</button>`;
+  return `<button type="button" class="card vazou" data-ir="vazamentos"><span class="passo-ic t-coral">${ic('gota', 22)}</span><span class="vz-txt"><strong>Assinaturas e cobranças para conferir</strong><small>${partes.join(' e ')}. Vale conferir.</small></span>${ic('seta', 18)}</button>`;
 }
 
 /* ---------- renda que varia: convite ao salário de si mesmo ---------- */
@@ -198,5 +210,5 @@ function cartaoSalario(h) {
 }
 export function salarioDepois() {
   const [a, m, d] = hojeISO().split('-').map(Number), x = new Date(Date.UTC(a, m - 1, d + 60)).toISOString().slice(0, 10);
-  mudou('Combinado. Fica em Mais, quando quiser.', () => { S.D.sugestoes.salario = x; });
+  mudou('Combinado. Fica em Mais › Renda que varia, quando quiser.', () => { S.D.sugestoes.salario = x; });
 }

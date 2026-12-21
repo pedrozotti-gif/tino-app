@@ -38,7 +38,7 @@ export const APRENDA = {
         ['Conte com os gastos do ano', 'IPVA, IPTU, material escolar e presentes parecem surpresa, mas têm data. Divida por 12 e separe todo mês.'],
       ],
       cuidado: 'Uma meta grande demais no começo costuma acabar em desistência. Melhor pouco todo mês do que muito uma vez só.',
-      tino: { tela: 'gastos', rotulo: 'Abrir meus gastos', texto: 'Em Meus gastos você anota, importa o extrato e vê o Raio-X. O plano usa esses números.' },
+      tino: { tela: 'gastos', rotulo: 'Abrir meus gastos', texto: 'Em Meus gastos você anota, importa o extrato e vê os gastos por categoria. O plano usa esses números.' },
     },
     {
       id: 'reserva', secao: 'base', titulo: 'Reserva de emergência',
@@ -78,7 +78,7 @@ export const APRENDA = {
         ['A meta do Banco Central', 'Inflação de 3% ao ano, com tolerância de 1,5 ponto para cima ou para baixo.'],
       ],
       cuidado: 'Dinheiro parado na conta, sem render, perde valor todo mês, mesmo que o número não mude.',
-      tino: { tela: 'radar', rotulo: 'Ver a inflação de hoje', texto: 'O Radar Brasil mostra a inflação dos últimos 12 meses e o juro real de hoje.' },
+      tino: { tela: 'radar', rotulo: 'Ver a inflação de hoje', texto: 'A tela Juros, inflação e dólar mostra a inflação dos últimos 12 meses e o juro real de hoje.' },
     },
     {
       id: 'dividas', secao: 'base', titulo: 'Dívida cara vem antes',
@@ -105,7 +105,7 @@ export const APRENDA = {
         ['Imposto', 'Segue a tabela regressiva (22,5% a 15% sobre o rendimento) e é descontado sozinho no resgate.'],
       ],
       cuidado: 'Vender nos primeiros 30 dias também cobra IOF sobre o rendimento.',
-      tino: { tela: 'radar', rotulo: 'Ver as taxas de hoje', texto: 'O Radar Brasil mostra a taxa de cada título do Tesouro.' },
+      tino: { tela: 'radar', rotulo: 'Ver as taxas de hoje', texto: 'A tela Juros, inflação e dólar mostra a taxa de cada título do Tesouro.' },
     },
     {
       id: 'cdb', secao: 'seguro', titulo: 'CDB, LCI, LCA e o FGC',
@@ -170,7 +170,7 @@ export const APRENDA = {
         ['Juros caindo', 'Quando o mercado espera queda dos juros, títulos com taxa travada costumam subir de preço. Se a previsão não se confirmar, acontece o contrário.'],
       ],
       cuidado: 'O Focus é previsão, não promessa. Ele muda toda semana.',
-      tino: { tela: 'radar', rotulo: 'Ver o Focus de hoje', texto: 'O Radar Brasil mostra a Selic de hoje e o que o Focus espera para os próximos anos.' },
+      tino: { tela: 'radar', rotulo: 'Ver o Focus de hoje', texto: 'A tela Juros, inflação e dólar mostra a Selic de hoje e o que o Focus espera para os próximos anos.' },
     },
     {
       id: 'ir', secao: 'pratica', titulo: 'Imposto de renda nos investimentos',

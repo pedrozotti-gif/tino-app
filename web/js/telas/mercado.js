@@ -9,7 +9,7 @@ import { ordemDePagar, jurosDe, eCara } from '../dividas.js';
 import { reservaHoje } from './sugestoes.js';
 import { CONFIG } from '../config.js';
 
-const ABAS = id => abas([['radar', 'Números do Brasil'], ['comparar', 'Comparador']], id, 'Radar Brasil');
+const ABAS = id => abas([['radar', 'Juros, inflação e dólar'], ['comparar', 'Comparar onde guardar']], id, 'Números do Brasil');
 
 const dia = q => { if (!q?.anterior) return ''; const v = (q.preco / q.anterior - 1) * 100; return `<span class="${v >= 0 ? 'delta-up' : 'delta-down'}">${v >= 0 ? '+' : ''}${fmtP(v)}</span> no dia`; };
 const lin = (nome, val, sub, txt, sp = '') => `<li class="ind-l"><span class="nome">${nome}</span><span class="spk">${sp}</span><strong class="val">${val}</strong><small class="txt">${txt}</small><small class="sub">${sub}</small></li>`;
@@ -31,10 +31,10 @@ function paraVoce(c) {
 }
 export function vRadar() {
   const c = ctx(), X = S.MERC, sub = 'Os números da economia que mexem com o seu dinheiro';
-  if (!c) return topo('Radar Brasil', sub) + ABAS('radar') + `<section class="card">${semMercado()}</section>`;
+  if (!c) return topo('Juros, inflação e dólar', sub) + ABAS('radar') + `<section class="card">${semMercado()}</section>`;
   const f = X.focus || {}, anos = [0, 1, 2, 3].map(n => c.a + n), tes = titulosOrdenados(), tipos = [...new Set(tes.map(t => t.tipo))];
   const grupo = (t, l) => `<div class="ind-grupo"><h3>${t}</h3><ul>${l.filter(Boolean).join('')}</ul></div>`;
-  return `${topo('Radar Brasil', `Dados públicos, atualizados em ${fmtHora(X.atualizadoEm)}`, `<button type="button" class="btn" data-acao="atualizar-mercado">${ic('atualizar', 18)}Atualizar</button>`)}${ABAS('radar')}<div class="entrar">
+  return `${topo('Juros, inflação e dólar', `Dados públicos, atualizados em ${fmtHora(X.atualizadoEm)}`, `<button type="button" class="btn" data-acao="atualizar-mercado">${ic('atualizar', 18)}Atualizar</button>`)}${ABAS('radar')}<div class="entrar">
     <section class="card cartao-roxo radar-heroi" aria-labelledby="hLei"><h2 id="hLei">O que os números dizem</h2><ul class="leit-top">${leitura(c).slice(0, 3).map(([t, x]) => `<li><strong>${esc(t)}</strong><p>${esc(x)}</p></li>`).join('')}</ul></section>
     ${paraVoce(c)}
     <section class="card" aria-labelledby="hNum"><div class="card-cab"><h2 id="hNum">Os números de hoje</h2></div><div class="ind-grupos">
@@ -62,7 +62,7 @@ function resultado() {
   return `<div class="comp">${L.map(l => `<div class="comp-l"><div class="nome"><strong>${esc(l.nome)}</strong><small>${fmtP(l.anual, 1)} ao ano · ${l.isento ? 'sem imposto' : `imposto de ${fmtP(l.ir, 1)}`}. ${esc(l.nota)}</small></div><div class="res"><span class="m">+${fmt(l.liquido)}</span><small>já sem imposto</small></div><div class="tr"><span style="width:${l.liquido / mx * 100}%;background:var(--accent)"></span></div></div>`).join('')}</div><p class="muted pequeno nota">Estimativa com as taxas de hoje paradas no período. Não inclui taxa de custódia nem IOF (resgate antes de 30 dias). Render mais não quer dizer ser melhor para você: prazo, risco e liquidez também contam.</p>`;
 }
 export function vComparar() {
-  return `${topo('Radar Brasil', 'Quanto cada tipo de renda fixa renderia, já sem o imposto')}${ABAS('comparar')}<div class="grid entrar"><section class="card s4" aria-labelledby="hCp"><div class="card-cab"><h2 id="hCp">O que comparar</h2></div><div class="campos c1">
+  return `${topo('Comparar onde guardar', 'Quanto cada tipo de renda fixa renderia, já sem o imposto')}${ABAS('comparar')}<div class="grid entrar"><section class="card s4" aria-labelledby="hCp"><div class="card-cab"><h2 id="hCp">O que comparar</h2></div><div class="campos c1">
     ${campo({ id: 'c-valor', rotulo: 'Valor', tipo: 'dinheiro', valor: valorInput(CP.valor), attrs: 'data-comp' })}
     ${seletor({ id: 'c-meses', rotulo: 'Por quanto tempo', valor: CP.meses, opcoes: [[3, '3 meses'], [6, '6 meses'], [12, '1 ano'], [24, '2 anos'], [36, '3 anos'], [60, '5 anos']], attrs: 'data-comp' })}
     ${campo({ id: 'c-cdb', rotulo: 'CDB ou caixinha', tipo: 'numero', valor: valorInput(CP.cdb), suf: '% do CDI', dica: 'a taxa que o seu banco oferece', attrs: 'data-comp' })}

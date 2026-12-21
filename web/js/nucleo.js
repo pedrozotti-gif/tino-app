@@ -12,35 +12,37 @@ export const VIEWS = [
   /* as 5 abas do menu (embaixo no celular, ao lado no computador). O botão + fica por cima, em todas */
   { id: 'painel', nome: 'Hoje', icone: 'sol', principal: true },
   { id: 'gastos', nome: 'Meus gastos', curto: 'Gastos', icone: 'recibo', principal: true },
-  { id: 'racha', nome: 'Amigos', icone: 'pessoas', principal: true },
+  { id: 'racha', nome: 'Dividir com amigos', curto: 'Dividir', icone: 'pessoas', principal: true },
   { id: 'guardar', nome: 'Guardar', icone: 'moeda', principal: true },
   { id: 'mais', nome: 'Mais', icone: 'pontos', principal: true },
   /* telas que moram dentro de uma aba: não aparecem no menu, abrem pela própria aba */
-  { id: 'contas', nome: 'Contas a vencer', dentro: 'gastos' },
-  { id: 'raiox', nome: 'Raio-X dos gastos', dentro: 'gastos' },
+  { id: 'contas', nome: 'Contas a pagar', dentro: 'gastos', lado: 'calendario' },
+  { id: 'raiox', nome: 'Gastos por categoria', dentro: 'gastos', lado: 'tendencia' },
   { id: 'role', nome: 'Rolê', dentro: 'racha' },
   { id: 'auto', nome: 'Automático', dentro: 'mais' },
-  { id: 'vazamentos', nome: 'O Tino se paga', dentro: 'mais' },
-  { id: 'salario', nome: 'Salário de si mesmo', dentro: 'mais' },
-  { id: 'futuro', nome: 'Você do futuro', dentro: 'mais' },
+  { id: 'vazamentos', nome: 'Assinaturas e cobranças', dentro: 'mais', lado: 'gota' },
+  { id: 'salario', nome: 'Renda que varia', dentro: 'mais' },
+  { id: 'futuro', nome: 'Daqui a 10 anos', dentro: 'mais' },
   { id: 'desafios', nome: 'Desafios de guardar', dentro: 'guardar' },
-  { id: 'plano', nome: 'Meu plano', dentro: 'guardar' },
+  { id: 'plano', nome: 'Meu plano', dentro: 'guardar', lado: 'bandeira' },
   { id: 'dividas', nome: 'Dívidas', dentro: 'guardar' },
   { id: 'aporte', nome: 'Guardar dinheiro', dentro: 'guardar' },
   { id: 'carteira', nome: 'Onde está o dinheiro', dentro: 'guardar' },
   { id: 'metas', nome: 'Objetivos', dentro: 'guardar' },
   { id: 'metasano', nome: 'Metas do ano', dentro: 'guardar' },
-  { id: 'fechar', nome: 'Fechar o mês', dentro: 'mais' },
+  { id: 'fechar', nome: 'Fechar o mês', dentro: 'mais', lado: 'fechar' },
   { id: 'concluido', nome: 'Mês fechado', dentro: 'mais' },
-  { id: 'historico', nome: 'Histórico', dentro: 'mais' },
+  { id: 'historico', nome: 'Histórico', dentro: 'mais', lado: 'historico' },
   { id: 'movimentos', nome: 'Movimentações', dentro: 'mais' },
   { id: 'retro', nome: 'Retrospectiva', dentro: 'mais' },
-  { id: 'radar', nome: 'Radar Brasil', dentro: 'mais' },
+  { id: 'radar', nome: 'Juros, inflação e dólar', dentro: 'mais' },
   { id: 'comparar', nome: 'Comparador', dentro: 'mais' },
   { id: 'aprenda', nome: 'Aprenda', dentro: 'mais' },
   { id: 'ajustes', nome: 'Ajustes', dentro: 'mais' },
 ];
 export const MENU = VIEWS.filter(v => !v.dentro);
+/* no computador, o menu do lado também leva direto às telas mais usadas, com o nome do que fazem */
+export const ATALHOS_LADO = VIEWS.filter(v => v.lado);
 /* abas no alto de uma tela. lista: [[id, nome], ...] */
 export const abas = (lista, atual, rotulo) => `<nav class="abas" aria-label="${rotulo}">${lista.map(([id, n]) => `<button type="button" data-ir="${id}" ${id === atual ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
 
