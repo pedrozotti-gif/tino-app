@@ -88,7 +88,8 @@ export function resumoSemana(D, hoje = hojeISO()) {
 
 /* ---------- retrospectiva de um mês ou de um ano ---------- */
 const lugar = d => semAcento(d || '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 3).join(' ');
-const bonito = s => s.replace(/\b\p{L}/gu, c => c.toUpperCase());
+const MIUDAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'com']);
+const bonito = s => s.split(' ').map((w, i) => i && MIUDAS.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 export function retrospectiva(D, periodo, hoje = hojeISO()) {
   const ano = periodo.length === 4, ini = ano ? `${periodo}-01-01` : `${periodo}-01`, ultimo = ano ? `${periodo}-12-31` : `${periodo}-${new Date(+periodo.slice(0, 4), +periodo.slice(5), 0).getDate()}`;
   const fim = ultimo < hoje ? ultimo : hoje, L = D.lancamentos.filter(l => l.data >= ini && l.data <= fim);
@@ -105,11 +106,32 @@ export function retrospectiva(D, periodo, hoje = hojeISO()) {
   const cheios = meses.filter(m => m > mesDe(desde) && m < mesDe(hoje));
   const guardado = cent(soma(meses.map(m => aporteDoMes(D, m))));
   return {
-    periodo, ano, ini: desde, fim, dias, total, porDia: total / dias, grupos: grupos.slice(0, 3), maior: { nome: maior.desc || catDe(maior.cat, D.orcamento).nome, valor: maior.valor, data: maior.data },
+    periodo, ano, ini: desde, fim, dias, total, n: L.length, porDia: total / dias, grupos: grupos.slice(0, 3), maior: { nome: maior.desc || catDe(maior.cat, D.orcamento).nome, valor: maior.valor, data: maior.data },
     lugar: nv >= 3 ? { nome: bonito(lg), vezes: nv } : null, semGastar: dias - comGasto.size, porMes, economico: cheios.length > 1 ? cheios.reduce((a, b) => porMes[b] < porMes[a] ? b : a) : null,
     guardado, desejos: D.desejos.filter(d => d.comprado && d.comprado >= ini && d.comprado <= fim).map(d => d.nome),
     racha: D.racha.filter(r => r.pago && r.pago >= ini && r.pago <= fim).length,
+    marcas: Array.from({ length: Math.min(dias, 366) }, (_, i) => comGasto.has(diaMais(desde, i)) ? 1 : 0),
+    nCats: grupos.length, amigos: amigosDoPeriodo(D, ini, fim),
   };
+}
+/* o que aconteceu com os amigos no período: contas divididas, rolês e com quantas pessoas */
+function amigosDoPeriodo(D, ini, fim) {
+  const R = (D.racha || []).filter(r => r.data >= ini && r.data <= fim), O = (D.roles || []).filter(r => r.data >= ini && r.data <= fim);
+  const gente = new Set([...R.map(r => r.pessoa), ...O.flatMap(r => r.pessoas)].map(n => semAcento(n).trim()));
+  return { contas: R.length, roles: O.length, pessoas: gente.size };
+}
+/* o estilo do ano: o traço que mais aparece. Sempre um elogio: a retrospectiva é para dar vontade de continuar */
+export function estiloDoAno(r) {
+  if (!r) return null;
+  const am = r.amigos || { contas: 0, roles: 0, pessoas: 0 };
+  const L = [
+    r.guardado > 0 && r.guardado >= r.total * .2 && { id: 'guardiao', nome: 'O Guardião', ic: 'cofre', frase: 'Antes de gastar, você separou. Quem guarda assim chega mais longe.' },
+    am.contas + am.roles >= 5 && { id: 'rolezeiro', nome: 'O Parceiro', ic: 'pessoas', frase: `Dividiu ${am.contas + am.roles} contas e rolês com ${am.pessoas} ${am.pessoas === 1 ? 'pessoa' : 'pessoas'} sem perder um centavo.` },
+    r.semGastar >= r.dias / 4 && { id: 'zen', nome: 'O Zen', ic: 'sol', frase: `${r.semGastar} dias sem gastar nada. Calma que vale dinheiro.` },
+    r.desejos.length > 0 && { id: 'realizador', nome: 'O Realizador', ic: 'presente', frase: `Juntou e realizou: ${r.desejos.slice(0, 2).join(' e ')}.` },
+    r.lugar && r.lugar.vezes >= 8 && { id: 'fiel', nome: 'O Fiel', ic: 'coracao', frase: `${r.lugar.vezes} vezes em ${r.lugar.nome}. Isso é amor.` },
+  ].filter(Boolean);
+  return L[0] || { id: 'explorador', nome: 'O Explorador', ic: 'aviao', frase: `Seu dinheiro passou por ${r.nCats} cantos diferentes. Agora você sabe para onde ele vai.` };
 }
 
 /* ---------- metas do ano ----------

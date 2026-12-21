@@ -19,6 +19,7 @@ export const VIEWS = [
   { id: 'contas', nome: 'Contas a vencer', dentro: 'gastos' },
   { id: 'raiox', nome: 'Raio-X dos gastos', dentro: 'gastos' },
   { id: 'role', nome: 'Rolê', dentro: 'racha' },
+  { id: 'auto', nome: 'Automático', dentro: 'mais' },
   { id: 'plano', nome: 'Meu plano', dentro: 'guardar' },
   { id: 'dividas', nome: 'Dívidas', dentro: 'guardar' },
   { id: 'aporte', nome: 'Guardar dinheiro', dentro: 'guardar' },
@@ -54,7 +55,7 @@ const BOCAS = { feliz: 'M22 38Q32 48 42 38', calmo: 'M24 39Q32 44.5 40 39', aten
 export function mascote(expr = 'feliz', s = 56) {
   const id = 'tg' + ++nMasc, boca = expr === 'uau' ? '<ellipse cx="32" cy="41.5" rx="4" ry="5" fill="#1E1433"/>' : `<path d="${BOCAS[expr] || BOCAS.feliz}" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>`;
   const sobr = expr === 'atento' || expr === 'preocupado' ? `<path d="${expr === 'preocupado' ? 'M18 21.5L27 19M46 21.5L37 19' : 'M18 19.5L27 21M46 19.5L37 21'}" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>` : '';
-  return `<svg class="mascote m-${expr}" width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A57CFF"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#5B1FC9"/></linearGradient></defs>
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="mascote m-${expr}" width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="${id}" x1="8" y1="4" x2="58" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A57CFF"/><stop offset=".55" stop-color="#7C3AED"/><stop offset="1" stop-color="#5B1FC9"/></linearGradient></defs>
     <rect x="3" y="4" width="58" height="57" rx="19" fill="url(#${id})"/><ellipse cx="24" cy="29" rx="4.4" ry="5.6" fill="#fff"/><ellipse cx="40" cy="29" rx="4.4" ry="5.6" fill="#fff"/><circle cx="25" cy="30.5" r="2.3" fill="#1E1433"/><circle cx="41" cy="30.5" r="2.3" fill="#1E1433"/>${sobr}${boca}<circle cx="51" cy="38" r="4.2" fill="#5EF2C2"/></svg>`;
 }
 export const vazio = (icone, titulo, texto, acao = '') => `<div class="vazio vazio-guia"><span class="vazio-ic">${mascote('calmo', 64)}<span class="vazio-selo">${ic(icone, 16)}</span></span><strong>${titulo}</strong><p>${texto}</p>${acao}</div>`;

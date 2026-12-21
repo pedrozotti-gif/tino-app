@@ -70,6 +70,7 @@ export function abrirConta(id = null) {
     ${campo({ id: 'ct-valor', rotulo: 'Valor', tipo: 'dinheiro', valor: valorInput(c?.valor), ph: '0', dica: 'se muda todo mês, coloque uma média' })}
     ${campo({ id: 'ct-dia', rotulo: 'Vence no dia', tipo: 'numero', valor: c?.dia ?? '', ph: '10', attrs: 'maxlength="2"' })}
     ${seletor({ id: 'ct-cat', rotulo: 'Categoria', opcoes: S.D.orcamento.map(x => [x.id, x.nome]), valor: c ? catDe(c.cat, S.D.orcamento).id : 'contas', classe: 'inteiro' })}</div>
+    <label class="caixa-check"><input type="checkbox" id="ct-auto" ${!c || c.auto ? 'checked' : ''}><span>Entrar sozinha nos gastos no dia <small class="muted">(o Tino pergunta se caiu certo)</small></span></label>
     ${pe('Salvar', c ? `<button type="button" class="btn btn-perigo" data-acao="conta-apagar" data-id="${c.id}">${ic('lixo', 18)}Apagar</button>` : '')}`);
 }
 /* conta cadastrada depois do vencimento já conta como paga neste mês, para não nascer atrasada */
@@ -82,8 +83,9 @@ function salvarConta(f) {
   if (!diaOk(dia)) e['ct-dia'] = 'Um dia de 1 a 31.';
   if (mostrarErros(f, e)) return;
   if (!c && D.contas.length >= MAX_CONTAS) return toast(`O limite é de ${MAX_CONTAS} contas.`, 'erro');
-  const x = { nome, valor: v, dia, cat: $('#ct-cat').value };
-  mudou(c ? 'Conta salva.' : `${nome}: o Tino avisa antes do dia ${dia}.`, () => { if (c) Object.assign(c, x); else D.contas.push({ id: novoId(), ...x, chave: '', pagas: jaPassou(dia) }); });
+  const x = { nome, valor: v, dia, cat: $('#ct-cat').value }, auto = $('#ct-auto').checked;
+  const liga = y => { if (auto && !y.auto) { y.auto = true; y.desde = hojeISO(); } else if (!auto) { delete y.auto; delete y.desde; } return y; };
+  mudou(c ? 'Conta salva.' : auto ? `${nome}: entra sozinha nos gastos no dia ${dia}.` : `${nome}: o Tino avisa antes do dia ${dia}.`, () => { if (c) liga(Object.assign(c, x)); else D.contas.push(liga({ id: novoId(), ...x, chave: '', pagas: jaPassou(dia) })); });
 }
 export const apagarConta = id => mudou('Conta apagada.', () => { S.D.contas = S.D.contas.filter(c => c.id !== id); });
 

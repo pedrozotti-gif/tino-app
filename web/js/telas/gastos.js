@@ -35,7 +35,7 @@ const barras = v => {
 const itemLanc = l => { const c = G.catDe(l.cat, S.D.orcamento); return `<li><button type="button" class="mov" data-acao="lanc-editar" data-id="${l.id}" aria-label="Editar: ${esc(l.desc || c.nome)}, ${fmt(l.valor)}"><span class="mov-ic lanc-ic"><i class="bola" style="background:var(--${c.cor})"></i></span><span class="mov-nome"><strong>${esc(l.desc || c.nome)}</strong><small>${esc(c.nome)}</small></span><span class="mov-val"><strong class="m">${fmt(l.valor)}</strong><small>${fmtData(l.data).slice(0, 5)}</small></span></button></li>`; };
 
 const formAnotar = () => `<form data-form="anotar" class="anotar" novalidate>${campo({ id: 'an-txt', rotulo: 'O que você gastou?', ph: 'Ex.: 30 mercado', dica: 'escreva do seu jeito: "ontem uber 18,90"', attrs: 'maxlength="100" enterkeyhint="done"' })}
-    ${seletor({ id: 'an-cat', rotulo: 'Categoria', opcoes: [['', 'O Tino reconhece'], ...optsCat()] })}<p class="an-previa" id="anPrevia" role="status"></p><button type="submit" class="btn btn-primario">${ic('mais', 18)}Anotar</button></form>`;
+    ${seletor({ id: 'an-cat', rotulo: 'Categoria', opcoes: [['', 'O Tino reconhece'], ...optsCat()] })}<p class="an-previa" id="anPrevia" role="status"></p><button type="submit" class="btn btn-primario">${ic('mais', 18)}Anotar</button><button type="button" class="link an-colar" data-acao="colar">${ic('copiar', 16)}Tem o aviso do banco? Cole aqui</button></form>`;
 let catMexida = false;   // a pessoa escolheu a categoria, em vez de aceitar a reconhecida
 const lerAn = () => G.lerAnotacao($('#an-txt').value, hojeISO(), S.D.orcamento, S.D.regrasGasto);
 export function mexeuAnotar(t) {

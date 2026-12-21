@@ -27,7 +27,7 @@ export function proximoRecebimento(D, hoje) {
 /* o saldo que a pessoa informou, menos o que anotou nos dias seguintes. velho = já não dá para confiar nele */
 export function saldoAgora(D, hoje) {
   const x = D.caixa; if (!x) return null;
-  const depois = soma(D.lancamentos.filter(l => l.origem === 'mao' && l.data > x.em && l.data <= hoje).map(l => l.valor)), dia = D.plano.diaAporte;
+  const depois = soma(D.lancamentos.filter(l => l.origem !== 'extrato' && l.data > x.em && l.data <= hoje).map(l => l.valor)), dia = D.plano.diaAporte;
   const recebeu = !!dia && [mesDe(x.em), mesDe(hoje)].some(m => { const d = venceEm(m, dia); return d > x.em && d <= hoje; });
   return { valor: cent(x.valor - depois), em: x.em, velho: recebeu || diasEntre(x.em, hoje) > 7 };
 }

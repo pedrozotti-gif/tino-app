@@ -36,10 +36,11 @@ export const modelo = () => ({
   metas: [],        // { id, nome, valor, prazo, conta: 'tudo' | 'classe:ID' | 'ativo:ID' }
   meses: [],        // { mes, renda, extra, divida, meta, gastos: { categoria: R$ }, pendente?, nota? }: o que a pessoa informou ao fechar o mês
   orcamento: CONFIG.gastos.map(c => ({ id: c.id, nome: c.nome, cor: c.cor, grupo: c.grupo, limite: null })),   // grupo: 'essencial' | 'ajustavel'; limite (R$) ou null
-  lancamentos: [],  // gastos um a um: { id, data, valor, cat, desc, origem: 'mao' | 'extrato' }
+  lancamentos: [],  // gastos um a um: { id, data, valor, cat, desc, origem: 'mao' | 'extrato' | 'auto' (conta que entrou sozinha) | 'aviso' (aviso do banco colado) }
   guardados: [],    // o que o extrato mostrou indo para investimento ou outra conta da pessoa: { id, data, valor (+ guardou, − tirou), desc, nada? (não é gasto nem guardado) }
   regrasGasto: {},  // o que a pessoa corrigiu: { 'nome de quem recebeu': categoria, 'meu' (conta da própria pessoa) ou 'pessoas' }
-  contas: [],       // o que vence todo mês: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { mes: id do gasto, 'antes' ou 'sim' } }
+  contas: [],       // o que vence todo mês: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { mes: id do gasto, 'antes' ou 'sim' }, auto (entra sozinha no dia), desde (ligada em), espera (não lançar antes de) }
+  conferir: [],     // gastos que o Tino lançou sozinho e a pessoa ainda não conferiu: { id (do gasto), conta, mes, em }
   caixa: null,      // quanto tem na conta: { valor, em }
   dividas: [],      // { id, nome, tipo, saldo, juros (% ao mês) ou null, parcela, quitada: data ou null }
   sugestoes: {},    // as que a pessoa escondeu: { id: até que dia }
@@ -133,7 +134,7 @@ export function normalizar(x) {
   }
   const vl = new Set();
   D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && num(l.valor) > 0 && +l.valor <= 1e8)
-    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: l.origem === 'extrato' ? 'extrato' : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso'].includes(l.origem) ? l.origem : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   D.regrasGasto = Object.fromEntries(Object.entries(x.regrasGasto && typeof x.regrasGasto === 'object' ? x.regrasGasto : {}).filter(([k, v]) => chaveOk(k) && idOk(v)).slice(-500));
   D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   /* extrato importado antes da versão 0.4: tira CPF e conta do texto e tenta reconhecer de novo o que ficou em "Outros" */
@@ -147,7 +148,10 @@ export function normalizar(x) {
   D.contas = lista(x.contas).filter(c => idOk(c.id) && !vct.has(c.id) && vct.add(c.id) && txt(c.nome) && num(c.valor) > 0).slice(0, 60).map(c => ({
     id: c.id, nome: txt(c.nome), valor: din(c.valor), dia: Math.round(faixa(num(c.dia), 1, 31) ?? 1), cat: idOk(c.cat) ? c.cat : 'contas', chave: txt(c.chave, 80),
     pagas: Object.fromEntries(Object.entries(c.pagas && typeof c.pagas === 'object' ? c.pagas : {}).filter(([m, v]) => mesOk(m) && idOk(v)).sort(([a], [b]) => a.localeCompare(b)).slice(-24)),
+    ...(c.auto ? { auto: true, desde: dataOk(c.desde) ? c.desde : null } : {}), ...(dataOk(c.espera) ? { espera: c.espera } : {}),
   }));
+  const idsL = new Set(D.lancamentos.map(l => l.id)), idsC = new Set(D.contas.map(c => c.id));
+  D.conferir = lista(x.conferir).filter(k => idsL.has(k?.id) && idsC.has(k.conta) && mesOk(k.mes) && dataOk(k.em)).slice(-20).map(k => ({ id: k.id, conta: k.conta, mes: k.mes, em: k.em }));
   D.caixa = num(x.caixa?.valor) != null && dataOk(x.caixa.em) ? { valor: faixa(num(x.caixa.valor), -1e9, 1e9), em: x.caixa.em } : null;
   const vdv = new Set();
   D.dividas = lista(x.dividas).filter(d => idOk(d.id) && !vdv.has(d.id) && vdv.add(d.id) && num(d.saldo) > 0).slice(0, 30).map(d => ({
@@ -266,7 +270,11 @@ export function exemplo() {
   D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
   D.lancamentos.filter(l => l.cat === 'outros').forEach(l => { D.regrasGasto[chaveDe(l.desc)] = 'outros'; });   // no exemplo não há nada para organizar
   const pago = dia => dia < +hojeISO().slice(8) ? { [mes]: 'antes' } : {};
-  D.contas = [['Aluguel', 950, 5, 'moradia'], ['Luz', 96.4, 9, 'contas'], ['Internet', 99.9, 12, 'contas'], ['Academia', 79.9, 20, 'saude'], ['Celular', 45, 25, 'contas']].map(([nome, valor, dia, cat], i) => ({ id: 'ex-c' + i, nome, valor, dia, cat, chave: '', pagas: pago(dia) }));
+  D.contas = [['Aluguel', 950, 5, 'moradia'], ['Luz', 96.4, 9, 'contas'], ['Internet', 99.9, 12, 'contas'], ['Academia', 79.9, 20, 'saude'], ['Celular', 45, 15, 'contas']].map(([nome, valor, dia, cat], i) => ({ id: 'ex-c' + i, nome, valor, dia, cat, chave: '', pagas: pago(dia) }));
+  /* contas automáticas: a última que já venceu aparece em "O Tino lançou sozinho" */
+  D.contas.forEach(c => { if (c.cat !== 'moradia') { c.auto = true; c.desde = em(-1, '01'); } });
+  const ult = D.contas.find(c => c.nome === 'Celular' && c.dia < +hojeISO().slice(8));
+  if (ult) { D.lancamentos.push({ id: 'ex-auto', data: em(0, String(ult.dia).padStart(2, '0')), valor: ult.valor, cat: ult.cat, desc: ult.nome, origem: 'auto' }); ult.pagas = { ...ult.pagas, [mes]: 'ex-auto' }; D.conferir = [{ id: 'ex-auto', conta: ult.id, mes, em: hojeISO() }]; D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)); }
   D.caixa = { valor: 1480, em: hojeISO() };
   D.metas = [
     { id: 'ex-g2', nome: 'Viagem', valor: 5000, prazo: addMes(mes, 8), conta: 'classe:ex-via' },

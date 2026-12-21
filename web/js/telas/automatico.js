@@ -1,0 +1,135 @@
+/* O que o Tino faz sozinho: contas que entram no dia, avisos do banco colados, o app no celular e os lembretes na agenda.
+   As regras ficam em automatico.js (puras e testadas); aqui ficam a tela, os diálogos e o "rodar" que lança as contas. */
+import { $, $$, ic, esc, fmt, fmt0, fmtData, plural, novoId, toast } from '../util.js';
+import { S, salvar } from '../estado.js';
+import { hojeISO, diasEntre } from '../calculos.js';
+import { catDe } from '../gastos.js';
+import { contasDevidas, lerAvisos, avisosNovos, quemPagou, agenda, itensAgenda } from '../automatico.js';
+import { app, topo, abrirDialogo, mudou, avisoLegal, mascote } from '../nucleo.js';
+
+const MAX_LANC = 3000;
+const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d + n), p = v => String(v).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`; };
+const dm = d => fmtData(d).slice(0, 5);
+
+/* ---------- contas que entram sozinhas ---------- */
+/* roda ao abrir o app e ao voltar para ele: lança o que venceu e põe em "conferir". Conferência com mais de 5 dias some sozinha */
+export function rodarAuto() {
+  const D = S.D, h = hojeISO(); if (!D.pronto) return 0;
+  const antes = D.conferir.length; D.conferir = D.conferir.filter(k => diasEntre(k.em, h) <= 5);
+  const L = contasDevidas(D, h);
+  L.forEach(({ c, mes, data, valor }) => {
+    const g = { id: novoId(), data, valor, cat: catDe(c.cat, D.orcamento).id, desc: c.nome, origem: 'auto' };
+    D.lancamentos.push(g); c.pagas[mes] = g.id; delete c.espera;
+    D.conferir.push({ id: g.id, conta: c.id, mes, em: h });
+  });
+  if (L.length) D.lancamentos = D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+  if (L.length || antes !== D.conferir.length) salvar();
+  return L.length;
+}
+export function cartaoConferir() {
+  const D = S.D, L = D.conferir.map(k => ({ k, g: D.lancamentos.find(l => l.id === k.id) })).filter(x => x.g);
+  if (!L.length) return '';
+  return `<section class="card conferir" aria-labelledby="hConf"><div class="conf-cab">${mascote('feliz', 40)}<div><h2 id="hConf">O Tino lançou sozinho</h2><p class="muted">Confira se caiu certinho.</p></div></div>
+    <ul class="conf-lista">${L.map(({ g }) => `<li><div class="conf-txt"><strong>${esc(g.desc)}</strong><small>venceu ${dm(g.data)}</small></div><span class="m conf-v">${fmt(g.valor)}</span>
+      <div class="conf-ac"><button type="button" class="btn btn-p" data-acao="auto-ok" data-id="${g.id}">${ic('ok', 16)}Certo</button><button type="button" class="btn btn-p" data-acao="auto-mudou" data-id="${g.id}">${ic('editar', 16)}Mudou o valor</button><button type="button" class="btn btn-p btn-fantasma" data-acao="auto-nao" data-id="${g.id}">Não caiu</button></div></li>`).join('')}</ul>
+    ${L.length > 1 ? `<button type="button" class="link" data-acao="auto-tudo">${ic('ok', 16)}Está tudo certo</button>` : ''}</section>`;
+}
+const tirar = id => { S.D.conferir = S.D.conferir.filter(k => k.id !== id); };
+export const autoOk = id => mudou(null, () => tirar(id));
+export const autoTudo = () => mudou('Conferido. Até o mês que vem!', () => { S.D.conferir = []; });
+export function autoMudou(id) { tirar(id); salvar(); app.editarLanc(id); }
+export function autoNao(id) {
+  const D = S.D, k = D.conferir.find(x => x.id === id); if (!k) return;
+  const c = D.contas.find(x => x.id === k.conta);
+  mudou(`Tudo bem: o Tino tenta de novo em 2 dias${c ? ` (${c.nome})` : ''}.`, () => {
+    D.lancamentos = D.lancamentos.filter(l => l.id !== id); tirar(id);
+    if (c) { delete c.pagas[k.mes]; c.espera = somaDias(hojeISO(), 2); }
+  });
+}
+export function trocarAuto(id) {
+  const c = S.D.contas.find(x => x.id === id); if (!c) return;
+  mudou(c.auto ? `${c.nome}: o Tino só lembra, você marca quando pagar.` : `${c.nome}: entra sozinha no dia ${c.dia}.`, () => {
+    if (c.auto) { delete c.auto; delete c.desde; } else { c.auto = true; c.desde = hojeISO(); }
+  });
+}
+
+/* ---------- colar aviso do banco ---------- */
+let ULT = { itens: [], ignorados: 0, secretos: 0 };
+const EXEMPLO = 'Ex.: Compra de R$ 45,90 aprovada em PADARIA para o cartão final 1234';
+export function abrirColar(txt = '') {
+  const pode = !!navigator.clipboard?.readText;
+  abrirDialogo('Colar aviso do banco', 'Copie a notificação ou o SMS da compra e cole aqui. Pode colar vários de uma vez.', `<form data-form="colar" novalidate>
+    <div class="campo"><label for="cl-txt">Avisos</label><textarea id="cl-txt" rows="5" maxlength="8000" placeholder="${EXEMPLO}" autocomplete="off"></textarea></div>
+    ${pode ? `<button type="button" class="btn btn-p" data-acao="colar-area">${ic('copiar', 16)}Colar o que copiei</button>` : ''}
+    <div id="clLista" class="cl-lista" aria-live="polite"></div>
+    <div class="dlg-rodape"><button type="submit" class="btn btn-primario">${ic('ok', 18)}Anotar</button></div></form>`);
+  const c = $('#cl-txt'); if (txt && c) { c.value = txt; mexeuColar(); }
+}
+export async function colarArea() {
+  try { const t = await navigator.clipboard.readText(), c = $('#cl-txt'); if (!c) return; c.value = (c.value ? c.value + '\n\n' : '') + t; mexeuColar(); }
+  catch { toast('O navegador não deixou ler o que você copiou. Segure no campo e escolha Colar.', 'erro'); }
+}
+export function mexeuColar() {
+  const D = S.D, el = $('#clLista'); if (!el) return;
+  const r = lerAvisos($('#cl-txt').value, hojeISO(), D.orcamento, D.regrasGasto);
+  ULT = { ...r, itens: avisosNovos(r.itens, D.lancamentos).map(x => ({ ...x, paga: quemPagou(D.racha, x) })) };
+  const linha = (x, i) => x.tipo === 'gasto'
+    ? `<li class="${x.repetido ? 'cl-rep' : ''}"><label class="caixa-check"><input type="checkbox" name="cl" value="${i}" ${x.repetido ? '' : 'checked'}><span><strong>${esc(x.desc)}</strong><small>${esc(catDe(x.cat, D.orcamento).nome)} · ${dm(x.data)}${x.repetido ? ' · já estava no Tino' : ''}</small></span><span class="m">${fmt(x.valor)}</span></label></li>`
+    : x.paga ? `<li class="cl-entrou"><label class="caixa-check"><input type="checkbox" name="clp" value="${i}" checked><span><strong>${esc(x.paga.pessoa)} pagou ${fmt(x.paga.valor)}</strong><small>Pix que entrou: marcar como pago em Amigos</small></span></label></li>`
+    : `<li class="cl-entrou"><span>${ic('info', 16)}Entrou ${fmt(x.valor)}${x.pessoa ? ` de ${esc(x.pessoa)}` : ''}. Dinheiro que entra não é gasto.</span></li>`;
+  const notas = [ULT.secretos ? `${ic('cadeado', 16)}${plural(ULT.secretos, 'aviso com código ou senha foi descartado', 'avisos com código ou senha foram descartados')} e não ficou guardado.` : '',
+    ULT.ignorados ? `${ic('info', 16)}${plural(ULT.ignorados, 'aviso não é compra', 'avisos não são compra')} (recusada, estorno ou fatura).` : ''].filter(Boolean);
+  el.innerHTML = ULT.itens.length || notas.length ? `${ULT.itens.length ? `<ul>${ULT.itens.map(linha).join('')}</ul>` : '<p class="muted">Não achei nenhum valor com R$ no texto.</p>'}${notas.map(n => `<p class="cl-nota">${n}</p>`).join('')}` : '';
+}
+function salvarColar(f) {
+  const D = S.D, G = $$('input[name=cl]:checked', f).map(i => ULT.itens[+i.value]).filter(Boolean), P = $$('input[name=clp]:checked', f).map(i => ULT.itens[+i.value]?.paga).filter(Boolean);
+  if (!G.length && !P.length) return toast(ULT.itens.length ? 'Marque o que quer anotar.' : 'Cole um aviso com o valor em R$.', 'erro');
+  const h = hojeISO();
+  mudou([G.length ? plural(G.length, 'gasto anotado', 'gastos anotados') : '', P.length ? plural(P.length, 'pagamento marcado', 'pagamentos marcados') : ''].filter(Boolean).join(' e ') + '.', () => {
+    G.forEach(x => D.lancamentos.push({ id: novoId(), data: x.data, valor: x.valor, cat: x.cat, desc: x.desc, origem: 'aviso' }));
+    D.lancamentos = D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+    P.forEach(p => D.racha.forEach(r => { if (p.ids.includes(r.id)) r.pago = h; }));
+  });
+}
+
+/* ---------- agenda ---------- */
+export function baixarAgenda() {
+  const D = S.D, h = hojeISO(), n = itensAgenda(D, h).length;
+  if (!n) return toast('Ainda não há contas, cobranças nem dia de guardar para pôr na agenda.', 'erro');
+  const blob = new Blob([agenda(D, h)], { type: 'text/calendar;charset=utf-8' }), nome = 'tino-lembretes.ics', arq = new File([blob], nome, { type: 'text/calendar' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [arq] })) { navigator.share({ files: [arq], title: 'Lembretes do Tino' }).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`${plural(n, 'lembrete pronto', 'lembretes prontos')}. Abra o arquivo para pôr na agenda.`);
+}
+
+/* ---------- a tela ---------- */
+const base = () => location.href.split('#')[0];
+export const linkAtalho = () => `${base()}#colar?t=`;
+export function copiarAtalho() {
+  const t = `${linkAtalho()}Compra R$ `;
+  navigator.clipboard?.writeText(t).then(() => toast('Link copiado. Cole no app Atalhos.'), () => toast(t));
+}
+export function vAuto() {
+  const D = S.D, h = hojeISO(), nA = itensAgenda(D, h).length, ios = /iphone|ipad|ipod/i.test(navigator.userAgent), inst = matchMedia('(display-mode: standalone)').matches;
+  const conta = c => `<li><div><strong>${esc(c.nome)}</strong><small>${fmt0(c.valor)} · todo dia ${c.dia}</small></div><button type="button" class="chip${c.auto ? ' on' : ''}" aria-pressed="${!!c.auto}" data-acao="conta-auto" data-id="${c.id}"><span class="sr-only">${esc(c.nome)}: </span>${c.auto ? `${ic('ok', 16)}Sozinha` : 'Só lembrar'}</button></li>`;
+  const passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
+  return `${topo('Automático', 'O que o Tino faz sozinho por você', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
+    <section class="card au" aria-labelledby="hAu1"><div class="au-cab"><span class="acao-ic t-coral">${ic('calendario', 22)}</span><div><h2 id="hAu1">Contas que entram sozinhas</h2><p class="muted">No dia do vencimento, o Tino lança o gasto e pergunta na tela Hoje se caiu certo.</p></div></div>
+      ${D.contas.length ? `<ul class="au-contas">${D.contas.map(conta).join('')}</ul>` : `<p class="muted">Você ainda não cadastrou contas fixas.</p><button type="button" class="btn" data-ir="contas">${ic('mais', 18)}Cadastrar contas</button>`}</section>
+    <section class="card au" aria-labelledby="hAu2"><div class="au-cab"><span class="acao-ic t-azul">${ic('conversa', 22)}</span><div><h2 id="hAu2">Avisos do banco</h2><p class="muted">Chegou a notificação da compra? Copie e cole no Tino: ele tira o valor, o lugar e a data. Pix recebido de quem te devia vira pagamento.</p></div></div>
+      <button type="button" class="btn btn-primario" data-acao="colar">${ic('copiar', 18)}Colar aviso do banco</button></section>
+    <section class="card au" aria-labelledby="hAu3"><div class="au-cab"><span class="acao-ic t-roxo">${ic('celular', 22)}</span><div><h2 id="hAu3">O Tino no celular</h2><p class="muted">${inst ? 'O Tino já está instalado. Segure o ícone para abrir direto em Anotar gasto.' : 'Com o Tino na tela de início, ele abre como um app e funciona até sem internet.'}</p></div></div>
+      ${inst ? '' : app.instalar ? `<button type="button" class="btn btn-primario" data-acao="instalar">${ic('baixar', 18)}Instalar o Tino</button>` : `<ol class="au-passos">${ios ? passo(1, 'Abra o Tino no <b>Safari</b>.') + passo(2, 'Toque em <b>Compartilhar</b> (o quadrado com a seta).') + passo(3, 'Escolha <b>Adicionar à Tela de Início</b>.') : passo(1, 'Abra o Tino no <b>Chrome</b>.') + passo(2, 'Toque nos <b>três pontinhos</b>, no alto.') + passo(3, 'Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.')}</ol>`}
+      <details class="au-det"><summary>${ic('raio', 16)}Anotar sozinho ao pagar com o iPhone</summary>
+        <p class="muted">O app Atalhos do iPhone avisa o Tino toda vez que você paga por aproximação (Apple Pay).</p>
+        <ol class="au-passos">${passo(1, 'No app <b>Atalhos</b>, abra <b>Automação</b> e toque em <b>+</b>.')}${passo(2, 'Escolha <b>Transação</b>, marque os seus cartões e <b>Executar imediatamente</b>.')}${passo(3, 'Adicione a ação <b>Abrir URLs</b> e cole o link abaixo.')}${passo(4, 'Depois de <b>R$</b>, toque e escolha a variável <b>Valor</b>; no fim, escreva " em " e escolha <b>Comerciante</b>.')}</ol>
+        <button type="button" class="btn" data-acao="copiar-atalho">${ic('copiar', 18)}Copiar o link</button>
+        <p class="muted au-obs">${ic('info', 16)}O link abre o Tino no Safari. Se você instalou o Tino na tela de início, use os dois pelo mesmo lugar para os gastos ficarem juntos.</p></details></section>
+    <section class="card au" aria-labelledby="hAu4"><div class="au-cab"><span class="acao-ic t-menta">${ic('sino', 22)}</span><div><h2 id="hAu4">Lembretes na agenda</h2><p class="muted">A agenda do celular avisa na véspera, mesmo com o Tino fechado: contas, dia de guardar e cobranças dos amigos.</p></div></div>
+      <button type="button" class="btn btn-primario" data-acao="agenda-baixar" ${nA ? '' : 'aria-disabled="true"'}>${ic('baixar', 18)}${nA ? `Pôr ${plural(nA, 'lembrete', 'lembretes')} na agenda` : 'Nada para pôr na agenda ainda'}</button>
+      <p class="muted au-obs">${ios ? 'No iPhone, abra o arquivo e toque em <b>Adicionar tudo</b>.' : 'No celular, abra o arquivo com o app de agenda. No Google Agenda pelo computador: Configurações, Importar.'} Mudou alguma conta? Baixe de novo.</p></section>
+  </div>${avisoLegal()}`;
+}
+
+export const ENVIOS = { colar: salvarColar };

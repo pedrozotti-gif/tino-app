@@ -11,6 +11,7 @@ import * as H from './telas/hoje.js';
 import * as B from './telas/bolsos.js';
 import * as R from './telas/retro.js';
 import * as A from './telas/amigos.js';
+import * as AU from './telas/automatico.js';
 import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
 import { vRadar, vComparar, refazerComparador } from './telas/mercado.js';
 import { vAprenda } from './telas/aprenda.js';
@@ -29,7 +30,7 @@ import { APRENDA } from './aprenda.js';
 import { hojeISO } from './calculos.js';
 import { CONFIG } from './config.js';
 
-const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
@@ -67,6 +68,7 @@ function desenhar(animar) {
 app.irPara = (v, a = null) => { if (!(v in TELAS)) return; fecharDialogo(); P.largarPlano(); V.largarDividas(); atual = v; arg = a; if (location.hash !== endereco()) history.pushState(null, '', endereco()); desenhar(true); };
 /* redesenha sem perder o foco do teclado (volta para o mesmo botão, se ele ainda existir) */
 app.anotar = txt => E.abrirAnotar(txt);
+app.editarLanc = id => E.abrirLanc(id);
 app.novoDesejo = preco => B.abrirDesejo(null, preco);
 app.redesenhar = () => {
   const el = document.activeElement, k = el && $('#conteudo').contains(el) ? el.id ? '#' + CSS.escape(el.id) : el.dataset.acao ? `[data-acao="${el.dataset.acao}"]${el.dataset.id ? `[data-id="${CSS.escape(el.dataset.id)}"]` : ''}` : null : null;
@@ -88,6 +90,13 @@ function mostrarMercado() {
   /* não mexe na tela enquanto a pessoa digita nela */
   const digitando = atual === 'fechar' || atual === 'raiox' || (atual === 'plano' && !S.D.guia) || $('#dialogo').open || document.activeElement?.matches?.('#conteudo input, #conteudo select, #conteudo textarea');
   if (S.D.pronto && !digitando) app.redesenhar(); else if (S.D.pronto) renderNav();
+}
+/* atalhos de fora (ícone do app, app Atalhos do iPhone): #anotar, #colar?t=texto, #posso, #novo. Abrem o diálogo sobre a tela Hoje */
+const ATALHOS = { anotar: t => E.abrirAnotar(t), colar: t => AU.abrirColar(t), posso: () => A.abrirPosso(), novo: () => A.abrirNovo() };
+function atalhoDoEndereco() {
+  const m = location.hash.match(/^#(anotar|colar|posso|novo)(?:\?t=(.*))?$/); if (!m || !S.D.pronto) return null;
+  let t = ''; try { t = decodeURIComponent((m[2] || '').replace(/\+/g, ' ')).slice(0, 2000); } catch { t = ''; }
+  history.replaceState(null, '', '#painel'); return () => ATALHOS[m[1]](t);
 }
 function lerEndereco() { const [v, a] = location.hash.slice(1).split('/'); atual = v in TELAS ? v : 'painel'; arg = a || null; }
 
@@ -174,8 +183,10 @@ const ACOES = {
   'role-conta': b => A.abrirConta(b.dataset.id), 'role-conta-apagar': b => A.apagarConta(b.dataset.id, b.dataset.conta), 'role-fechar': b => A.abrirFecharRole(b.dataset.id),
   'role-apagar': b => A.apagarRole(b.dataset.id), 'role-concluir': b => A.concluirRole(b.dataset.id), 'vaquinha-pagou': b => A.vaquinhaPagou(b.dataset.id, b.dataset.pessoa),
   'partilha-nova': () => A.abrirPartilha(), 'partilha-editar': b => A.abrirPartilha(b.dataset.id), 'partilha-apagar': b => A.apagarPartilha(b.dataset.id), 'partilha-pagou': b => A.partilhaPagou(b.dataset.id, b.dataset.pessoa),
+  'colar': () => AU.abrirColar(), 'colar-area': () => AU.colarArea(), 'auto-ok': b => AU.autoOk(b.dataset.id), 'auto-tudo': () => AU.autoTudo(), 'auto-mudou': b => AU.autoMudou(b.dataset.id), 'auto-nao': b => AU.autoNao(b.dataset.id),
+  'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
   'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
-  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
+  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
   'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
 };
 let apertou = null; // só fecha se o clique começou E terminou fora da caixa (selecionar texto não fecha)
@@ -206,7 +217,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
@@ -217,6 +228,7 @@ document.addEventListener('input', ev => {
   if (t.dataset?.gv || t.id === 'q-renda' || t.id === 'q-fixas') P.mexeuFluxo(t);
   if (t.id === 'rc-total' || t.id === 'rc-pessoas') A.mexeuRacha();
   if (t.id === 'pc-preco') A.mexeuPosso();
+  if (t.id === 'cl-txt') AU.mexeuColar();
   if (t.dataset?.novo) P.mexeuNovo(t);
   if (t.id === 'an-txt') E.mexeuAnotar(t);
   if (t.dataset?.se !== undefined) E.mexeuSe();
@@ -260,7 +272,8 @@ document.addEventListener('focusin', rosca(true)); document.addEventListener('fo
 /* ---------- janela ---------- */
 addEventListener('popstate', ev => {
   if (!S.D.pronto) { fecharDialogo(); K.irComeco(ev.state?.q); return desenhar(true); }
-  fecharDialogo(); P.largarPlano(); lerEndereco(); desenhar(true);
+  const at = atalhoDoEndereco();
+  fecharDialogo(); P.largarPlano(); lerEndereco(); desenhar(true); if (at) at();
 });
 let tr, larg = innerWidth;
 addEventListener('resize', () => { clearTimeout(tr); tr = setTimeout(() => { if (innerWidth === larg || !S.D.pronto) return; larg = innerWidth; renderNav(); }, 150); });
@@ -271,6 +284,12 @@ addEventListener('storage', ev => { if (ev.key === CONFIG.chaveDados) { carregar
 if (lerPref('privado')) document.body.classList.add('privado');
 if (lerPref('menu') === 'fechado') document.body.classList.add('menu-fechado');
 $('#marca').innerHTML = simbolo('l') + palavra;
-T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); lerEndereco(); desenhar(true);
+T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
+/* voltou para o app num outro dia: lança as contas que venceram */
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AU.rodarAuto() && atual === 'painel' && !document.querySelector('dialog[open]')) app.redesenhar(); });
+/* instalar como app: Chrome e Edge avisam que dá; o botão fica na tela Automático */
+function instalar() { const p = app.instalar; if (!p) return; app.instalar = null; p.prompt(); p.userChoice.finally(() => app.redesenhar()); }
+addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); app.instalar = ev; if (atual === 'auto') app.redesenhar(); });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (S.erroDados) toast('Não consegui ler o que estava salvo. Se tiver uma cópia, abra em Ajustes.', 'erro');
 app.atualizarMercado();

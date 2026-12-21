@@ -288,7 +288,7 @@ export function possoDesejo() { const v = parseValor($('#pc-preco')?.value || ''
 
 /* ---------- o botão + : tudo o que dá para registrar ---------- */
 export function abrirNovo() {
-  const op = [['anotar', 'recibo', 'Gastei', 't-coral'], ['posso', 'interroga', 'Posso comprar isso?', 't-roxo'], ['guardei-ir', 'moeda', 'Guardei dinheiro', 't-menta'],
+  const op = [['anotar', 'recibo', 'Gastei', 't-coral'], ['posso', 'interroga', 'Posso comprar isso?', 't-roxo'], ['guardei-ir', 'moeda', 'Guardei dinheiro', 't-menta'], ['colar', 'copiar', 'Colar aviso do banco', 't-coral'],
     ...ACOES.map(([a, i, t]) => [a, i, t, 't-azul'])];
   abrirDialogo('O que aconteceu?', '', `<ul class="novo-grade">${op.map(([a, i, t, c]) => `<li><button type="button" class="novo-op ${c}" data-acao="${a}"><span class="acao-ic">${ic(i, 22)}</span>${t}</button></li>`).join('')}</ul>`);
 }
