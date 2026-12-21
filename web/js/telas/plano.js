@@ -15,6 +15,7 @@ import * as G from './gastosplano.js';
 import { guiaBancos, ACEITA } from './extrato.js';
 import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, seloLocal } from './importacao.js';
 import { poteHtml, pintarPote, esvaziarPote } from './pote.js';
+import { NIVEIS } from '../ondeguardar.js';
 
 const mesAno = m => `${nomeMes(m)} de ${m.slice(0, 4)}`;
 export const meses = n => n < 24 ? plural(n, 'mês', 'meses') : `${Math.floor(n / 12)} anos${n % 12 ? ` e ${plural(n % 12, 'mês', 'meses')}` : ''}`;
@@ -59,7 +60,7 @@ export function ondeGuardar(comLer = true) {
 let R = null, i = 0, feitas = new Set();   // i = pergunta do fluxo
 /* quem traz o extrato passa por uma tela a mais, e as seguintes já vêm preenchidas */
 /* o começo é curto: quem traz o extrato já tem os gastos; quem responde à mão diz só o total das contas fixas. O resto (gastos por categoria, guardado, objetivo) fica para depois */
-const fluxo = () => ['nome', 'inicio', ...(R?.caminho === 'extrato' ? ['extrato', 'renda', 'tipo', 'gastos'] : ['renda', 'tipo', 'fixas']), 'divida'], fim = () => fluxo().length;
+const fluxo = () => ['nome', 'inicio', ...(R?.caminho === 'extrato' ? ['extrato', 'renda', 'tipo', 'gastos'] : ['renda', 'tipo', 'fixas']), 'divida', 'risco'], fim = () => fluxo().length;
 function vivas() {
   const cats = S.D.orcamento.map(c => ({ ...c }));
   if (S.D.guia) return { ...respostasVivas(), gastos: S.D.guia.gastos && { ...S.D.guia.gastos }, novos: { ...S.D.guia.novos }, cats, alvoReserva: null, dia: S.D.plano.diaAporte, nome: S.D.perfil.nome };
@@ -97,6 +98,9 @@ const PERGUNTAS = {
   fixas: { t: () => 'Quanto você paga todo mês, sem falta?', s: () => 'Celular, assinaturas, ajuda em casa, aluguel ou república, parcelas: o que sai todo mês, somado. Um valor aproximado já serve.', campos: () => grande(campo({ id: 'q-fixas', rotulo: 'Por mês', tipo: 'dinheiro', valor: valorInput(R.fixas ?? null), ph: '0', attrs: 'maxlength="14"' })), atalhos: () => [['0', 'Não pago nada fixo']],
     ler: (v, e) => { const x = v != null ? 0 : num('q-fixas', e, { zero: true, vazio: 'Coloque um valor aproximado ou toque em "Não pago nada fixo".' }); if (e['q-fixas']) return; if (R.renda > 0 && x >= R.renda) { e['q-fixas'] = 'Isso passa o que entra por mês. Confere o valor?'; return; } R.fixas = x; } },
   divida: { t: () => 'Você tem alguma dívida?', s: () => 'Só para montar o plano na ordem certa. A maioria das parcelas não atrapalha.', ops: [['nao', 'Não tenho', '', 'ok'], ['emdia', 'Só parcelas em dia', 'celular parcelado, compra no cartão', 'recibo'], ['cara', 'Tenho dívida cara ou atrasada', 'rotativo do cartão, cheque especial, conta atrasada', 'alerta']], atual: () => R.divida, ler: v => { R.divida = v; } },
+  risco: { t: () => 'Quando pensa em guardar pra longe, o que combina com você?', s: () => 'Pra reserva o Tino sempre mostra o mais seguro. Isto vale pro dinheiro que pode esperar anos. Dá pra mudar quando quiser.',
+    ops: [['seguro', 'Não quero ver o dinheiro cair', 'rende menos, mas dorme tranquilo', 'escudo'], ['medio', 'Aceito oscilar um pouco pra render mais', 'sobe e desce no caminho, levando até o prazo', 'tendencia'], ['arriscado', 'Topo sobe e desce pra tentar ganhar mais', 'pode ganhar mais, e pode perder', 'fogo']],
+    atalhos: () => [['', 'Ainda não sei']], atual: () => R.risco || '', ler: v => { R.risco = v || null; } },
   guardado: { t: () => 'Já tem algum dinheiro guardado?', s: () => 'Só o que dá para usar numa emergência. Ações, fundos e títulos você adiciona depois, na Carteira.', campos: () => grande(campo({ id: 'q-guardado', rotulo: 'Guardado hoje', tipo: 'dinheiro', valor: valorInput(R.temReserva || null), ph: '0', attrs: 'maxlength="14"' })), atalhos: () => [['0', 'Ainda não']],
     ler: (v, e) => { const x = v != null ? 0 : num('q-guardado', e, { zero: true, vazio: 'Coloque um valor ou toque em "Ainda não".' }); if (!e['q-guardado']) R.temReserva = x; } },
   objetivo: { t: () => 'Quer juntar para alguma coisa?', s: () => 'Uma viagem, um curso, um carro. O plano divide o dinheiro entre isso e a sua reserva.', campos: () => { const o = R.objetivo; return `${campo({ id: 'q-obj', rotulo: 'O que é', valor: o?.nome, ph: 'Ex.: Viagem', attrs: 'maxlength="40"' })}<div class="campos c2">${campo({ id: 'q-custa', rotulo: 'Quanto custa', tipo: 'dinheiro', valor: valorInput(o?.valor), ph: '0' })}${campo({ id: 'q-prazo', rotulo: 'Para quando', tipo: 'month', valor: o?.prazo || '', dica: 'opcional', attrs: `min="${addMes(mesDe(hojeISO()), 1)}"` })}</div>`; }, atalhos: () => [['', R.objetivo ? 'Tirar o objetivo' : 'Por enquanto não']],
@@ -169,7 +173,7 @@ function listaRespostas(p) {
     ['renda', 'Ganha por mês', fmt0(R.renda)], ['tipo', 'A renda', R.tipo === 'varia' ? 'Varia de mês a mês' : 'Igual todo mês'],
     ['gastos', 'Gasta por mês', p.itens ? `${fmt0(p.gastos)}, em ${plural(p.itens.length, 'gasto', 'gastos')}` : `${fmt0(p.gastos)} (${p.estimada ? 'estimativa' : 'sem detalhar'})`], ...(p.itens ? [] : [['fixas', 'Contas fixas', R.fixas != null ? `${fmt0(R.fixas)} por mês` : 'Não informado']]), ['divida', 'Dívidas', { nao: 'Não tem', emdia: 'Parcelas em dia', cara: 'Cara ou atrasada' }[R.divida]],
     ['guardado', 'Guardado na reserva', fmt0(R.temReserva), fixo], ['objetivo', 'Objetivo', o ? `${esc(o.nome)}, ${fmt0(o.valor)}${o.prazo ? ` até ${mesAno(o.prazo)}` : ''}` : 'Nenhum'],
-    ['valor', 'Valor por mês', R.valor ? `${fmt0(R.valor)}, escolhido por você` : `Pelo ritmo ${NOMES[p.ritmo]?.toLowerCase() || ''}`], ['meses', 'Tamanho da reserva', `${p.meses} meses de gastos`], ['dia', 'Dia em que recebe', R.dia ? `Dia ${R.dia}` : 'Não definido'],
+    ['valor', 'Valor por mês', R.valor ? `${fmt0(R.valor)}, escolhido por você` : `Pelo ritmo ${NOMES[p.ritmo]?.toLowerCase() || ''}`], ['meses', 'Tamanho da reserva', `${p.meses} meses de gastos`], ['risco', 'Como prefere guardar pra longe', R.risco ? NIVEIS[R.risco].nome : 'Ainda não sabe'], ['dia', 'Dia em que recebe', R.dia ? `Dia ${R.dia}` : 'Não definido'],
   ];
   return `<ul class="respostas">${L.map(([id, r, v, fx]) => `<li><div><small>${r}</small><strong>${v}</strong></div>${fx ? `<button type="button" class="link" data-acao="mov" data-classe="${S.D.guia?.reserva || classeReserva().id}" data-tipo="saldo">Atualizar</button>` : `<button type="button" class="link" data-acao="q-mudar" data-q="${id}" aria-label="Mudar: ${r}">Mudar</button>`}</li>`).join('')}</ul>`;
 }

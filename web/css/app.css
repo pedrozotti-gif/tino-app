@@ -1148,3 +1148,24 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
 .of-tag { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: var(--radius-full); background: var(--accent-soft); color: var(--accent-text); font-size: 13.5px; font-weight: 600; }
 .of-tab thead th { white-space: normal; }
 @media (max-width: 560px) { .of-tab { font-size: 13px; } .of-tab th, .of-tab td { padding: 8px 4px; } }
+/* Onde guardar mais curto: tipos fechados, abrem com um toque */
+.tipos { gap: 0; margin-top: 8px; }
+@media (min-width: 1100px) { .tipos { grid-template-columns: 1fr; } }
+.tipo { border-top: 1px solid var(--line); } .tipo:first-child { border-top: 0; }
+.tipo summary, .of-det summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 0; cursor: pointer; list-style: none; }
+.tipo summary::-webkit-details-marker, .of-det summary::-webkit-details-marker { display: none; }
+.tipo summary > svg, .of-det summary > svg { flex-shrink: 0; color: var(--text-muted); transition: transform var(--dur-fast); }
+.tipo details[open] summary > svg, .of-det[open] summary > svg { transform: rotate(180deg); }
+.tipo-cab { display: flex; flex-direction: column; gap: 2px; } .tipo-cab strong { font-size: 16px; } .tipo-cab small { color: var(--text-muted); font-size: 13.5px; }
+.tipo-corpo { padding: 0 0 16px; } .tipo-corpo > p { margin: 0; }
+.of-det summary h2 { margin: 0; } .of-det summary small { display: block; margin-top: 2px; font-size: 13.5px; }
+.of-det[open] summary { margin-bottom: 8px; }
+.f-onde { margin: 16px 0; } .f-onde h3 { margin: 0; font-size: 17px; }
+.fo-pref { margin: 4px 0 8px; } .fo-pref .link { min-height: 44px; }
+.fo-parte { padding: 12px 0; border-top: 1px solid var(--line); }
+.fo-cab { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; } .fo-cab .m { font-weight: 700; color: var(--accent-text); }
+.fo-tipos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.fo-tipos li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; } .fo-nome { font-weight: 600; font-size: 14.5px; } .fo-tipos small { color: var(--text-muted); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .tipo summary > svg, .of-det summary > svg { transition: none; } }
+.tipo summary { text-align: left; } .tipo .tipo-cab { align-items: flex-start; justify-content: flex-start; flex-wrap: nowrap; }
+.fo-pe { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 4px; } .fo-pe .aviso-edu { margin: 0; } .fo-pe .link { min-height: 44px; }

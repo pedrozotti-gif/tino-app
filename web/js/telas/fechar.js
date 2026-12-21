@@ -7,6 +7,7 @@ import { precoDe } from '../mercado.js';
 import { topo, vazio, abas, minhaCarteira, mudou } from '../nucleo.js';
 import { dividirEntreAtivos, classeReserva } from '../guia.js';
 import { somaPorCategoria } from '../gastos.js';
+import { opcoesMesHtml } from './onde.js';
 
 const PASSOS = ['Ganhos', 'Guardado', 'Gastos', 'Revisão'], mesOk = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || '');
 const atual = () => mesDe(hojeISO()), ultimoDia = m => { const [a, b] = m.split('-').map(Number); return `${m}-${String(new Date(a, b, 0).getDate()).padStart(2, '0')}`; };
@@ -56,6 +57,7 @@ function guardado() {
   return `<h2>Quanto você guardou?</h2><p class="muted">Coloque só o que ainda não registrou. Cada valor entra na sua carteira.</p>
     ${ja ? `<p class="status-meta ok">${ic('ok', 18)}<span>Em ${n} você já registrou <strong class="m">${fmt(ja)}</strong>. <button type="button" class="link" data-ir="movimentos">Ver</button></span></p>` : ''}
     ${ids.length ? `<div class="card destaque f-sug"><div><strong>Faltam <span class="m">${fmt(falta)}</span> para a meta do mês</strong><small>${ids.map(id => `${esc(D.ativos.find(a => a.id === id).nome)} <span class="m">${fmt0(sug[id])}</span>`).join(', ')}, ${D.guia ? 'pelo seu plano' : 'pela sua divisão'}</small></div><button type="button" class="btn" data-acao="f-sugestao">Preencher assim</button></div>` : ''}
+    ${opcoesMesHtml()}
     <div>${D.ativos.map(a => { const c = classeDe(a.classe), q = usaQtd(a), p = precoDe(a); return `<div class="linha-inv"><div class="nome"><strong>${esc(a.nome)}</strong><span class="tag"><i style="background:${corDe(c)}"></i>${esc(c.nome)}</span></div>
       ${campo({ id: 'f-v-' + a.id, rotulo: 'Guardei', tipo: 'dinheiro', valor: valorInput(R.novos[a.id]), ph: '0', attrs: `data-fv="${a.id}"` })}
       ${q ? campo({ id: 'f-q-' + a.id, rotulo: 'Quantidade comprada', tipo: 'numero', valor: qtdInput(R.qtds[a.id]), ph: '0', dica: p ? `preço de hoje: ${fmt(p)}` : 'cotas ou títulos', attrs: `data-fq="${a.id}"` })

@@ -74,3 +74,25 @@ export function conferirOferta(o, valor, c) {
   const estranha = (o.indexador === 'cdi' && o.taxa > 140) || (o.indexador === 'pre' && anual > c.cdi + 8) || (o.indexador === 'ipca' && o.taxa > 10);
   return { anual, isento, linhas, check: { garantia, tirar, imposto }, estranha };
 }
+
+/* ---------- a pergunta do começo e as opções do Fechar o mês ---------- */
+export const RISCOS = ['seguro', 'medio', 'arriscado'];
+const ORDEM = { seguro: 0, medio: 1, arriscado: 2 };
+const NOMES_PARTE = { reserva: 'Reserva pra emergência', objetivo: 'Seu objetivo', longo: 'Longo prazo' };
+/* d: quanto do mês vai para cada parte do plano. risco: o que a pessoa respondeu (null = ainda não respondeu, mostra o seguro).
+   A reserva fica sempre no seguro, com liquidez diária; o objetivo segue o prazo, sem passar do nível escolhido; o longo prazo usa o nível escolhido. */
+export function opcoesDoMes({ divisao = {}, risco = null, objetivoMeses = null, nomeObjetivo = null, cara = false } = {}) {
+  if (cara) return [];
+  const teto = risco || 'seguro', ate = n => ORDEM[n] <= ORDEM[teto] ? n : teto, L = [];
+  const parte = (id, nivel, filtro, nome) => {
+    const v = divisao[id] || 0; if (!(v > 0.5)) return;
+    const tipos = tiposDo(nivel).filter(t => t.id !== 'poupanca' && (!filtro || t.liquidez === filtro)).slice(0, 3);
+    const igual = L.find(x => x.nivel === nivel && x.tipos.map(t => t.id).join() === tipos.map(t => t.id).join());   // mesmas opções: um bloco só
+    if (igual) { igual.nome += ` e ${(nome || NOMES_PARTE[id]).replace(/^Seu /, 'seu ')}`; igual.valor += v; igual.id += `+${id}`; return; }
+    L.push({ id, nome: nome || NOMES_PARTE[id], valor: v, nivel, tipos });
+  };
+  parte('reserva', 'seguro', 'diaria');
+  parte('objetivo', ate(precisaDe('objetivo', objetivoMeses ?? 24).nivel), null, nomeObjetivo);
+  parte('longo', teto, null);
+  return L;
+}

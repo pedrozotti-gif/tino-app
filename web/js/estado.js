@@ -112,7 +112,7 @@ export function normalizar(x) {
   if (num(g?.renda) > 0) {
     const pos = (v, max = 1e9) => num(v) > 0 ? Math.min(max, num(v)) : null, um = (v, l) => l.includes(v) ? v : null;
     D.guia = {
-      renda: pos(g.renda), tipo: um(g.tipo, TIPOS_RENDA) || 'fixa', sobra: faixa(num(g.sobra), 0, 1e9), divida: um(g.divida, DIVIDAS) || 'nao',
+      renda: pos(g.renda), tipo: um(g.tipo, TIPOS_RENDA) || 'fixa', sobra: faixa(num(g.sobra), 0, 1e9), divida: um(g.divida, DIVIDAS) || 'nao', risco: um(g.risco, ['seguro', 'medio', 'arriscado']),
       meses: pos(g.meses, 60), ritmo: um(g.ritmo, RITMOS), valor: pos(g.valor),
       reserva: cls.has(g.reserva) ? g.reserva : null, objetivo: cls.has(g.objetivo) ? g.objetivo : null, meta: D.metas.some(m => m.id === g.meta) ? g.meta : null,
       gastos: g.gastos && Object.keys(reais(g.gastos)).length ? reais(g.gastos) : null, falta: um(g.falta, ['sobra', 'sumiu']), novos: reais(g.novos),
@@ -293,7 +293,7 @@ export function exemplo() {
     { id: 'ex-g2', nome: 'Viagem com a galera', valor: 1500, prazo: addMes(mes, 7), conta: 'classe:ex-via' },
     { id: 'ex-g1', nome: 'Primeiros R$ 5 mil', valor: 5000, prazo: null, conta: 'tudo' },
   ];
-  D.guia = { renda: 1400, tipo: 'fixa', sobra: null, divida: 'nao', meses: null, ritmo: 'medio', valor: null, reserva: 'ex-res', objetivo: 'ex-via', meta: 'ex-g2',
+  D.guia = { renda: 1400, tipo: 'fixa', sobra: null, divida: 'nao', risco: 'medio', meses: null, ritmo: 'medio', valor: null, reserva: 'ex-res', objetivo: 'ex-via', meta: 'ex-g2',
     gastos: { moradia: 150, contas: 45, comida: 170, transporte: 130, saude: 40, lazer: 190, delivery: 130, compras: 90, assinaturas: 32, outros: 30 }, falta: 'sobra', novos: {}, fixas: null };
   D.desejos = [{ id: 'ex-d1', nome: 'Tênis novo', alvo: 400, guardado: 260, criado: em(-2, '10'), comprado: null, ic: 'sacola', cor: 'coral' }, { id: 'ex-d2', nome: 'Fone sem fio', alvo: 250, guardado: 60, criado: em(-1, '02'), comprado: null, ic: 'musica', cor: 'azul' }];
   D.desafios = [{ id: 'ex-ds1', tipo: '52', inicio: em(0, '01'), mult: 1, feitos: [1, 2], desejo: 'ex-d1', guardado: 0 }];

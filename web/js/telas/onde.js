@@ -6,7 +6,7 @@ import { hojeISO, diasEntre } from '../calculos.js';
 import { app, topo, termo, avisoLegal, semMercado } from '../nucleo.js';
 import { ctx } from '../mercado.js';
 import { planoVivo } from '../guia.js';
-import { NIVEIS, tiposDo, precisaDe, lerOferta, conferirOferta } from '../ondeguardar.js';
+import { NIVEIS, tiposDo, lerOferta, conferirOferta, opcoesDoMes } from '../ondeguardar.js';
 import { reservaHoje } from './sugestoes.js';
 import { mostraPrimeiros } from './primeiros.js';
 import { story } from '../story.js';
@@ -32,20 +32,23 @@ function lembreteReserva() {
 
 function cartaoTipo(t) {
   const passo = t.nivel === 'seguro' && t.id !== 'poupanca' && mostraPrimeiros();
-  return `<li class="card tipo" id="tipo-${t.id}"><div class="tipo-cab"><h3>${t.termo ? termo(t.termo, t.nome) : t.nome}</h3><span class="selo ${t.liquidez === 'diaria' ? 'verde' : 'roxo'}">${TIRAR[t.liquidez]}</span></div>
-    <p>${esc(t.oque)}</p>
+  return `<li class="tipo" id="tipo-${t.id}"><details><summary><span class="tipo-cab"><strong>${t.nome}</strong><small>${TIRAR[t.liquidez]} · ${GARANTIA(t)}</small></span>${ic('baixo', 18)}</summary>
+    <div class="tipo-corpo"><p>${esc(t.oque)}</p>
     <dl class="tipo-dl"><div><dt>Risco</dt><dd>${esc(t.risco)}</dd></div><div><dt>Pra tirar</dt><dd>${esc(t.tirar)}</dd></div><div><dt>Garantia</dt><dd>${esc(t.fgc)}</dd></div><div><dt>Imposto</dt><dd>${esc(t.ir)}</dd></div><div><dt>Pra começar</dt><dd>${esc(t.minimo)}</dd></div></dl>
-    <div class="tipo-ac">${t.comparar ? `<button type="button" class="btn" data-acao="onde-comparar">${ic('comparar', 18)}Quanto renderia?</button>` : ''}${t.artigo ? `<button type="button" class="btn btn-fantasma" data-acao="ler" data-id="${t.artigo}">${ic('aprenda', 18)}Entender melhor</button>` : ''}${passo ? `<button type="button" class="btn btn-fantasma" data-ir="aporte">${ic('bandeira', 18)}Como aplicar pela 1ª vez</button>` : ''}</div></li>`;
+    <div class="tipo-ac">${t.comparar ? `<button type="button" class="btn" data-acao="onde-comparar">${ic('comparar', 18)}Quanto renderia?</button>` : ''}${t.artigo ? `<button type="button" class="btn btn-fantasma" data-acao="ler" data-id="${t.artigo}">${ic('aprenda', 18)}Entender melhor</button>` : ''}${passo ? `<button type="button" class="btn btn-fantasma" data-ir="aporte">${ic('bandeira', 18)}Como aplicar pela 1ª vez</button>` : ''}</div></div></details></li>`;
 }
 
-/* ---------- o que cada objetivo do plano precisa ter ---------- */
-function objetivos() {
-  if (!S.D.guia) return '';
-  const p = planoVivo(), o = p.p?.objetivo, h = hojeISO();
-  const meses = o?.prazo ? Math.max(0, Math.round(diasEntre(h, o.prazo.length === 7 ? `${o.prazo}-01` : o.prazo) / 30.42)) : null;
-  const L = [['Reserva pra emergência', precisaDe('reserva')], o && [esc(o.nome), precisaDe('objetivo', meses ?? 24)], ['Longo prazo (anos)', precisaDe('longo')]].filter(Boolean);
-  return `<section class="card" aria-labelledby="hObj"><div class="card-cab"><div><h2 id="hObj">Seus objetivos</h2><p class="muted pequeno">O que o dinheiro de cada um precisa ter. É a mesma regra pra todo mundo.</p></div></div>
-    <ul class="onde-obj">${L.map(([nome, r]) => `<li><div><strong>${nome}</strong><p>${r.precisa}.</p></div><button type="button" class="btn btn-p" data-acao="onde-nivel" data-id="${r.nivel}" ${r.filtro ? `data-filtro="${r.filtro}"` : ''}>Ver o nível ${NIVEIS[r.nivel].curto.toLowerCase()}</button></li>`).join('')}</ul></section>`;
+/* ---------- Fechar o mês: onde colocar o dinheiro deste mês, pelo nível que a pessoa escolheu no começo ---------- */
+const mesesAte = prazo => prazo ? Math.max(0, Math.round(diasEntre(hojeISO(), prazo.length === 7 ? `${prazo}-01` : prazo) / 30.42)) : null;
+const GARANTIA = t => /^Sim/.test(t.fgc) ? 'tem FGC' : /Tesouro/.test(t.fgc) ? 'garantido pelo Tesouro' : /^Quase/.test(t.fgc) ? 'quase sempre tem FGC' : 'sem garantia';
+export function opcoesMesHtml() {
+  const g = S.D.guia; if (!g) return '';
+  const p = planoVivo(), o = p.p?.objetivo, L = opcoesDoMes({ divisao: p.mes.plano, risco: g.risco, objetivoMeses: mesesAte(o?.prazo), nomeObjetivo: o && esc(o.nome), cara: p.cara });
+  if (!L.length) return '';
+  return `<section class="card f-onde" aria-labelledby="hFo"><h3 id="hFo">Onde colocar este mês</h3>
+    <p class="muted pequeno fo-pref">${g.risco ? `Pra longe, você prefere: <strong>${NIVEIS[g.risco].nome.toLowerCase()}</strong>.` : 'Você ainda não disse como prefere guardar pra longe.'} <button type="button" class="link" data-acao="q-mudar" data-q="risco">${g.risco ? 'Mudar' : 'Responder'}</button></p>
+    ${L.map(x => `<div class="fo-parte"><div class="fo-cab"><strong>${x.nome}</strong><span class="m">${fmt0(x.valor)}</span></div><ul class="fo-tipos">${x.tipos.map(t => `<li><span class="fo-nome">${t.nome}</span><small>${TIRAR[t.liquidez].toLowerCase()} · ${GARANTIA(t)}</small></li>`).join('')}</ul></div>`).join('')}
+    <div class="fo-pe"><p class="aviso-edu">${ic('info', 16)}Explicação, não recomendação. A escolha é sua.</p><button type="button" class="link" data-ir="onde" data-arg="${g.risco || 'seguro'}">Entender cada um ${ic('seta', 16)}</button></div></section>`;
 }
 
 /* ---------- Confere essa oferta ---------- */
@@ -86,13 +89,12 @@ export function vOnde(arg) {
       ${filtro ? `<p class="of-entendi"><span class="chip on">${ic('ok', 16)}Só os que dá pra tirar no mesmo dia</span><button type="button" class="link" data-acao="onde-nivel" data-id="${nivel}">Ver todos</button></p>` : ''}
       ${nivel === 'arriscado' ? lembreteReserva() : ''}
       <p class="aviso-edu">${ic('info', 16)}Isto é explicação, não recomendação. A escolha é sua.</p></section>
-    <section aria-labelledby="hTipos"><h2 class="sr-only" id="hTipos">O que existe no nível ${N.nome.toLowerCase()}</h2><ul class="tipos">${lista.map(cartaoTipo).join('')}</ul>
+    <section class="card" aria-labelledby="hTipos"><h2 id="hTipos">O que existe no nível ${N.nome.toLowerCase()}</h2><p class="muted pequeno">Toque num tipo pra ver os detalhes.</p><ul class="tipos">${lista.map(cartaoTipo).join('')}</ul>
       ${c?.selic ? `<p class="muted pequeno">Hoje a Selic está em ${fmtP(c.selic)} ao ano${c.cdi ? ` e o CDI em ${fmtP(c.cdi)}` : ''}.</p>` : ''}</section>
-    ${objetivos()}
-    <section class="card" aria-labelledby="hOf"><div class="card-cab"><div><h2 id="hOf">Confere essa oferta</h2><p class="muted pequeno">Viu uma oferta no app do banco? Escreva aqui e veja quanto rende e o que ela tem.</p></div></div>
+    <section class="card" aria-labelledby="hOf"><details class="of-det" ${OF.txt ? 'open' : ''}><summary><span><h2 id="hOf">Confere essa oferta</h2><small class="muted">Viu uma oferta no banco? Veja quanto rende e o que ela tem.</small></span>${ic('baixo', 18)}</summary>
       <div class="campos c-of">${campo({ id: 'of-txt', rotulo: 'A oferta', valor: OF.txt, dica: 'como aparece no banco', attrs: 'maxlength="120"' })}${campo({ id: 'of-valor', rotulo: 'Quanto colocaria', tipo: 'dinheiro', valor: valorInput(OF.valor) })}</div>
       <p class="of-ex"><span class="muted pequeno">Exemplos:</span> ${EXEMPLOS.map(t => `<button type="button" class="chip" data-acao="oferta-ex" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</p>
-      <div id="ofRes" aria-live="polite">${resultadoOferta()}</div></section>
+      <div id="ofRes" aria-live="polite">${resultadoOferta()}</div></details></section>
   </div>${avisoLegal()}`;
 }
 export function escolherNivel(b) {

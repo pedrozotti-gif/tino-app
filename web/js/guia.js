@@ -52,7 +52,7 @@ export function gravarGuia(r, primeiroAcesso) {
   if (r.guardados?.length) D.guardados = [...D.guardados, ...r.guardados].sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   Object.assign(D.regrasGasto, r.regras);
   if (r.lancamentos?.length) D.lancamentos = [...D.lancamentos, ...r.lancamentos].sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
-  const g = { renda: r.renda, tipo: r.tipo, sobra: r.sobra, divida: r.divida, meses: r.meses, ritmo: r.ritmo, valor: r.valor, reserva: null, objetivo: null, meta: null, gastos: r.gastos || null, falta: r.falta || null, novos: r.novos || {}, fixas: r.fixas ?? antigo.fixas ?? null };
+  const g = { renda: r.renda, tipo: r.tipo, sobra: r.sobra, divida: r.divida, risco: r.risco || null, meses: r.meses, ritmo: r.ritmo, valor: r.valor, reserva: null, objetivo: null, meta: null, gastos: r.gastos || null, falta: r.falta || null, novos: r.novos || {}, fixas: r.fixas ?? antigo.fixas ?? null };
   limitesDoPlano(p);
   g.reserva = lugar('Reserva', antigo.reserva, { primeiroAte: p.alvo });
   if (r.objetivo) {
