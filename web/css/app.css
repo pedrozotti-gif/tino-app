@@ -1087,8 +1087,6 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
 .m4-conta .como-conta li.cc-soma { font-weight: 700; border-bottom-style: solid; }
 .m4-conta p { margin: 0; } .m4-conta .link { padding: 0; min-height: 44px; display: inline-flex; align-items: center; }
 
-.nav-atalho { font-size: 14px; }
-.nav-atalho svg { opacity: .85; }
 
 .mais-busca { margin: 0; }
 .mais-busca input { width: 100%; min-height: 48px; font-size: 16px; }

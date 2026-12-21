@@ -16,24 +16,24 @@ export const VIEWS = [
   { id: 'guardar', nome: 'Guardar', icone: 'moeda', principal: true },
   { id: 'mais', nome: 'Mais', icone: 'pontos', principal: true },
   /* telas que moram dentro de uma aba: não aparecem no menu, abrem pela própria aba */
-  { id: 'contas', nome: 'Contas a pagar', dentro: 'gastos', lado: 'calendario' },
-  { id: 'raiox', nome: 'Gastos por categoria', dentro: 'gastos', lado: 'tendencia' },
+  { id: 'contas', nome: 'Contas a pagar', dentro: 'gastos' },
+  { id: 'raiox', nome: 'Gastos por categoria', dentro: 'gastos' },
   { id: 'role', nome: 'Rolê', dentro: 'racha' },
   { id: 'auto', nome: 'Automático', dentro: 'mais' },
-  { id: 'vazamentos', nome: 'Assinaturas e cobranças', dentro: 'mais', lado: 'gota' },
+  { id: 'vazamentos', nome: 'Assinaturas e cobranças', dentro: 'mais' },
   { id: 'salario', nome: 'Renda que varia', dentro: 'mais' },
   { id: 'futuro', nome: 'Daqui a 10 anos', dentro: 'mais' },
   { id: 'desafios', nome: 'Desafios de guardar', dentro: 'guardar' },
-  { id: 'plano', nome: 'Meu plano', dentro: 'guardar', lado: 'bandeira' },
+  { id: 'plano', nome: 'Meu plano', dentro: 'guardar' },
   { id: 'dividas', nome: 'Dívidas', dentro: 'guardar' },
-  { id: 'onde', nome: 'Onde guardar', dentro: 'guardar', lado: 'escudo' },
+  { id: 'onde', nome: 'Onde guardar', dentro: 'guardar' },
   { id: 'aporte', nome: 'Guardar dinheiro', dentro: 'guardar' },
   { id: 'carteira', nome: 'Onde está o dinheiro', dentro: 'guardar' },
   { id: 'metas', nome: 'Objetivos', dentro: 'guardar' },
   { id: 'metasano', nome: 'Metas do ano', dentro: 'guardar' },
-  { id: 'fechar', nome: 'Fechar o mês', dentro: 'mais', lado: 'fechar' },
+  { id: 'fechar', nome: 'Fechar o mês', dentro: 'mais' },
   { id: 'concluido', nome: 'Mês fechado', dentro: 'mais' },
-  { id: 'historico', nome: 'Histórico', dentro: 'mais', lado: 'historico' },
+  { id: 'historico', nome: 'Histórico', dentro: 'mais' },
   { id: 'movimentos', nome: 'Movimentações', dentro: 'mais' },
   { id: 'retro', nome: 'Retrospectiva', dentro: 'mais' },
   { id: 'radar', nome: 'Juros, inflação e dólar', dentro: 'mais' },
@@ -43,7 +43,6 @@ export const VIEWS = [
 ];
 export const MENU = VIEWS.filter(v => !v.dentro);
 /* no computador, o menu do lado também leva direto às telas mais usadas, com o nome do que fazem */
-export const ATALHOS_LADO = VIEWS.filter(v => v.lado);
 /* abas no alto de uma tela. lista: [[id, nome], ...] */
 export const abas = (lista, atual, rotulo) => `<nav class="abas" aria-label="${rotulo}">${lista.map(([id, n]) => `<button type="button" data-ir="${id}" ${id === atual ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
 

@@ -1327,6 +1327,3 @@ select:disabled { opacity: .55; cursor: not-allowed; }
 .partes small { font-size: 12px; }
 @media (max-width: 760px) { .partes li { grid-template-columns: minmax(0, 1fr) auto; } .partes li .btn { grid-column: 1 / -1; justify-self: start; } }
 
-.nav-grupo { display: block; margin: 14px 12px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); transition: opacity var(--dur-fast); }
-.nav > .nav-grupo:first-child { margin-top: 4px; }
-body.menu-fechado .nav-grupo { opacity: 0; height: 0; margin: 6px 0; overflow: hidden; }

@@ -1,9 +1,9 @@
 /* Liga tudo: navegação (com endereço e botão voltar), eventos e carga inicial */
-import { $, $$, ic, toast, parseValor, semAcento, fmtHora } from './util.js';
+import { $, $$, ic, toast, parseValor, semAcento } from './util.js';
 import { S, carregar, salvar, modelo, exemplo, restaurar, copia, codigoOk } from './estado.js';
 import { carregarMercado } from './mercado.js';
 import { focoRosca } from './graficos.js';
-import { app, VIEWS, MENU, ATALHOS_LADO, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto, avisoLegal } from './nucleo.js';
+import { app, VIEWS, MENU, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto, avisoLegal } from './nucleo.js';
 import * as F from './formularios.js';
 import * as K from './comeco.js';
 import { vHoje } from './telas/hoje.js';
@@ -49,14 +49,12 @@ function renderNav() {
   const curto = innerWidth <= 760, fechado = document.body.classList.contains('menu-fechado') && !curto;
   const aqui = VIEWS.find(v => v.id === atual)?.dentro || atual;
   document.body.dataset.area = aqui;
-  const lado = !curto && ATALHOS_LADO.some(v => v.id === atual);
-  const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui && !lado ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
-  if (curto) {
-    $('#nav').innerHTML = MENU.map(b).join('');
-  } else $('#nav').innerHTML = MENU.map(b).join('') + `<span class="nav-grupo" aria-hidden="true">Atalhos</span>` + ATALHOS_LADO.map(v => `<button type="button" class="nav-atalho" data-ir="${v.id}" ${v.id === atual ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.lado, 20)}<span>${v.nome}</span></button>`).join('');
+  const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
+  $('#nav').innerHTML = MENU.map(b).join('');   /* só as 5 áreas: o resto mora dentro delas e em Mais */
   const m = $('#btnMenu'), t = fechado ? 'Abrir o menu' : 'Recolher o menu';
   m.innerHTML = ic('recolher', 22) + `<span>${t}</span>`; m.setAttribute('aria-label', t); m.setAttribute('aria-expanded', String(!fechado));
-  $('#ladoRodape').innerHTML = `<span class="status ${S.MERC ? '' : 'alerta'}"><i></i>${S.carregandoMercado ? 'Atualizando o mercado…' : S.MERC?.atualizadoEm ? `Mercado: ${fmtHora(S.MERC.atualizadoEm)}` : 'Mercado sem dados'}</span><span class="status"><i></i>Salvo neste navegador</span>`;
+  /* o rodapé só fala quando há algo a avisar sobre o mercado */
+  $('#ladoRodape').innerHTML = `${S.carregandoMercado ? '<span class="status"><i></i>Atualizando o mercado…</span>' : S.MERC ? '' : '<span class="status alerta"><i></i>Mercado sem dados</span>'}<span class="status"><i></i>Salvo neste navegador</span>`;
 }
 /* Investir tem outra cara, e outro tutorial, para quem ainda está no passo a passo */
 const chaveTut = () => atual === 'aporte' && mostraPrimeiros() ? 'comecar' : atual;
