@@ -58,7 +58,8 @@ export function ondeGuardar(comLer = true) {
 /* ---------- respostas em edição ---------- */
 let R = null, i = 0, feitas = new Set();   // i = pergunta do fluxo
 /* quem traz o extrato passa por uma tela a mais, e as seguintes já vêm preenchidas */
-const fluxo = () => ['nome', 'inicio', ...(R?.caminho === 'extrato' ? ['extrato'] : []), 'renda', 'tipo', 'gastos', 'guardado', 'divida', 'objetivo'], fim = () => fluxo().length;
+/* o começo é curto: quem traz o extrato já tem os gastos; quem responde à mão diz só o total das contas fixas. O resto (gastos por categoria, guardado, objetivo) fica para depois */
+const fluxo = () => ['nome', 'inicio', ...(R?.caminho === 'extrato' ? ['extrato', 'renda', 'tipo', 'gastos'] : ['renda', 'tipo', 'fixas']), 'divida'], fim = () => fluxo().length;
 function vivas() {
   const cats = S.D.orcamento.map(c => ({ ...c }));
   if (S.D.guia) return { ...respostasVivas(), gastos: S.D.guia.gastos && { ...S.D.guia.gastos }, novos: { ...S.D.guia.novos }, cats, alvoReserva: null, dia: S.D.plano.diaAporte, nome: S.D.perfil.nome };
@@ -93,6 +94,8 @@ const PERGUNTAS = {
   tipo: { t: () => 'Esse valor é igual todo mês?', s: () => 'Quem tem renda que varia precisa de uma reserva maior.', ops: [['fixa', 'É igual todo mês', 'salário, aposentadoria, mesada', 'fechar'], ['varia', 'Varia de mês a mês', 'autônomo, comissão, freela', 'tendencia']], atual: () => R.tipo, ler: v => { R.tipo = v; } },
   gastos: { t: () => R.tudo ? 'Para onde vai o seu dinheiro?' : G.PAGS[R.pg].t, s: () => R.tudo ? 'Coloque quanto gasta por mês em cada coisa. Um valor aproximado já serve.' : R.rev && R.pg === G.ULTIMA ? 'É a média por mês do seu extrato. Mude o que quiser.' : G.PAGS[R.pg].s, campos: () => G.camposGastos(R), atalhos: () => R.tudo || !R.pg || (R.pg === G.ULTIMA && !Object.keys(R.gastos || {}).length) ? [['estimar', 'Não sei agora, estime por mim']] : [], largo: true,
     ler: (v, e) => { if (v != null) { G.semResposta(R); return; } G.responderGastos(R, e); } },
+  fixas: { t: () => 'Quanto vai para as contas fixas?', s: () => 'Aluguel, luz, internet, celular e parcelas: o que sai todo mês, somado. Um valor aproximado já serve.', campos: () => grande(campo({ id: 'q-fixas', rotulo: 'Por mês', tipo: 'dinheiro', valor: valorInput(R.fixas ?? null), ph: '0', attrs: 'maxlength="14"' })), atalhos: () => [['0', 'Não tenho contas fixas']],
+    ler: (v, e) => { const x = v != null ? 0 : num('q-fixas', e, { zero: true, vazio: 'Coloque um valor aproximado ou toque em "Não tenho contas fixas".' }); if (e['q-fixas']) return; if (R.renda > 0 && x >= R.renda) { e['q-fixas'] = 'As contas fixas passam o que você ganha. Confira o valor.'; return; } R.fixas = x; } },
   divida: { t: () => 'Você tem alguma dívida?', s: () => 'Só para montar o plano na ordem certa. A maioria das parcelas não atrapalha.', ops: [['nao', 'Não tenho', '', 'ok'], ['emdia', 'Só parcelas em dia', 'financiamento, compra parcelada', 'recibo'], ['cara', 'Tenho dívida cara ou atrasada', 'rotativo do cartão, cheque especial, conta vencida', 'alerta']], atual: () => R.divida, ler: v => { R.divida = v; } },
   guardado: { t: () => 'Já tem algum dinheiro guardado?', s: () => 'Só o que dá para usar numa emergência. Ações, fundos e títulos você adiciona depois, na Carteira.', campos: () => grande(campo({ id: 'q-guardado', rotulo: 'Guardado hoje', tipo: 'dinheiro', valor: valorInput(R.temReserva || null), ph: '0', attrs: 'maxlength="14"' })), atalhos: () => [['0', 'Ainda não']],
     ler: (v, e) => { const x = v != null ? 0 : num('q-guardado', e, { zero: true, vazio: 'Coloque um valor ou toque em "Ainda não".' }); if (!e['q-guardado']) R.temReserva = x; } },
@@ -148,7 +151,7 @@ export function fluxoHtml(h = 'h1') {
     <${h} id="cTit" tabindex="-1">${id === 'renda' && R.nome ? `${esc(R.nome)}, quanto você ganha por mês?` : q.t()}</${h}><p class="q-sub">${q.s()}</p>${perguntaForm(id, i === n - 1 ? 'Entrar no Tino' : 'Continuar')}</section>${poteHtml(noPote(), feitas)}</div>`;
 }
 /* a pessoa está digitando: o pote acompanha */
-export function mexeuFluxo(t) { if (!R) return; if (t.id === 'q-renda') { const v = parseValor(t.value); R.renda = v > 0 && v < 1e8 ? v : null; } if ($('.palco')) pintarPote(noPote(), feitas); }
+export function mexeuFluxo(t) { if (!R) return; if (t.id === 'q-renda') { const v = parseValor(t.value); R.renda = v > 0 && v < 1e8 ? v : null; } if (t.id === 'q-fixas') { const v = parseValor(t.value); R.fixas = v >= 0 && v < 1e8 ? v : null; } if ($('.palco')) pintarPote(noPote(), feitas); }
 export const mexeuNaRevisao = () => { if (!R?.rev) return; mexeuRevisao(R.rev); if ($('.palco')) pintarPote(noPote(), feitas); };
 
 /* ---------- o plano, mostrado em "Meu plano" ---------- */
@@ -164,7 +167,7 @@ function heroi(p) {
 function listaRespostas(p) {
   const o = R.objetivo, fixo = guardadoFixo(), L = [
     ['renda', 'Ganha por mês', fmt0(R.renda)], ['tipo', 'A renda', R.tipo === 'varia' ? 'Varia de mês a mês' : 'Igual todo mês'],
-    ['gastos', 'Gasta por mês', p.itens ? `${fmt0(p.gastos)}, em ${plural(p.itens.length, 'gasto', 'gastos')}` : `${fmt0(p.gastos)} (${p.estimada ? 'estimativa' : 'sem detalhar'})`], ['divida', 'Dívidas', { nao: 'Não tem', emdia: 'Parcelas em dia', cara: 'Cara ou atrasada' }[R.divida]],
+    ['gastos', 'Gasta por mês', p.itens ? `${fmt0(p.gastos)}, em ${plural(p.itens.length, 'gasto', 'gastos')}` : `${fmt0(p.gastos)} (${p.estimada ? 'estimativa' : 'sem detalhar'})`], ...(p.itens ? [] : [['fixas', 'Contas fixas', R.fixas != null ? `${fmt0(R.fixas)} por mês` : 'Não informado']]), ['divida', 'Dívidas', { nao: 'Não tem', emdia: 'Parcelas em dia', cara: 'Cara ou atrasada' }[R.divida]],
     ['guardado', 'Guardado na reserva', fmt0(R.temReserva), fixo], ['objetivo', 'Objetivo', o ? `${esc(o.nome)}, ${fmt0(o.valor)}${o.prazo ? ` até ${mesAno(o.prazo)}` : ''}` : 'Nenhum'],
     ['valor', 'Valor por mês', R.valor ? `${fmt0(R.valor)}, escolhido por você` : `Pelo ritmo ${NOMES[p.ritmo]?.toLowerCase() || ''}`], ['meses', 'Tamanho da reserva', `${p.meses} meses de gastos`], ['dia', 'Dia em que recebe', R.dia ? `Dia ${R.dia}` : 'Não definido'],
   ];

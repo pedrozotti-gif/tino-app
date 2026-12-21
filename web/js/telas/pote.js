@@ -7,7 +7,7 @@ import { porquinho, repartirMoedas } from '../cofrinho.js';
 let antes = [];   // as moedas da tela anterior, para a mudança aparecer
 
 function partes(R) {
-  const g = R.gastos || {}, de = k => soma(R.cats.filter(c => c.grupo === k).map(c => g[c.id] || 0)), E = de('essencial'), A = de('ajustavel'), renda = R.renda || 0, base = Math.max(renda, E + A), resto = Math.max(0, renda - E - A);
+  const g = R.gastos || {}, de = k => soma(R.cats.filter(c => c.grupo === k).map(c => g[c.id] || 0)), E = R.gastos ? de('essencial') : R.fixas || 0, A = de('ajustavel'), renda = R.renda || 0, base = Math.max(renda, E + A), resto = Math.max(0, renda - E - A);
   return { E, A, renda, resto, base, passa: Math.max(0, E + A - renda), sumiu: R.falta === 'sumiu' };
 }
 /* e = essencial, j = dá para ajustar, r = o que resta */

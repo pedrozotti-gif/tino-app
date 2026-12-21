@@ -407,3 +407,158 @@ body.no-comeco { background: radial-gradient(900px 620px at 8% -8%, rgba(139, 92
   .sugs li { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .sug-ac { grid-column: 1 / -1; justify-content: space-between; margin-top: 6px; } .sug-ac .btn { flex: 1; }
   .fila-dv li { grid-template-columns: 34px minmax(0, 1fr); } .dv-ac { grid-column: 2; display: flex; gap: 14px; align-items: center; justify-content: flex-start; }
 }
+
+/* =========================================================
+   Redesign (dez/2026): Hoje, Guardar, Mais, Desejos, Racha, Retrospectiva, Metas do ano.
+   Uma coluna no celular; no computador as telas novas ficam numa coluna de leitura centralizada.
+   ========================================================= */
+.hoje, .tela-pilha { display: grid; gap: var(--space-4); max-width: 720px; margin-inline: auto; width: 100%; }
+.btn-largo { width: 100%; justify-content: center; min-height: 48px; font-size: 16px; }
+.heroi-acoes { display: grid; gap: var(--space-2); margin-top: var(--space-4); }
+
+/* o cartão do dia */
+.hoje-heroi { display: grid; gap: var(--space-4); }
+.heroi-status { display: flex; gap: var(--space-3); align-items: flex-start; }
+.heroi-status h2 { font-family: var(--font-display); font-size: 22px; line-height: 1.2; margin: 0; }
+.heroi-linha { font-size: 17px; margin: 4px 0 0; color: var(--text); }
+.heroi-linha strong { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -.01em; }
+.heroi-sub { margin: 4px 0 0; color: var(--text-muted); font-size: 14px; }
+.heroi-bolso { padding: var(--space-4); }
+.status-bola { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+.s-verde { background: var(--positive-soft); color: var(--positive); }
+.s-ambar { background: var(--warning-soft); color: var(--warning); }
+.s-coral { background: var(--negative-soft); color: var(--negative); }
+.s-roxo { background: var(--accent-soft); color: var(--accent-text); }
+
+/* as 7 bolinhas da semana */
+.semana-cab { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-2); }
+.semana-cab h3 { font-size: 14px; margin: 0; color: var(--text-2); font-weight: 600; }
+.semana-cab .muted { font-size: 13px; }
+.bolinhas { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.bolinhas li { aspect-ratio: 1; max-width: 44px; width: 100%; justify-self: center; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 2px solid transparent; }
+.bolinhas .b-zero { background: var(--surface-2); color: var(--text-muted); border-color: var(--line-strong); }
+.bolinhas .b-ok { background: var(--positive); color: #fff; }
+.bolinhas .b-passou { background: var(--negative); color: #fff; }
+.bolinhas .b-antes { background: transparent; color: var(--text-muted); border: 2px dashed var(--line); opacity: .7; }
+.bolinhas .b-hoje { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* próximo passo */
+.passo-hoje { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); align-items: start; }
+.passo-hoje > .btn { grid-column: 1 / -1; justify-content: center; min-height: 44px; }
+.passo-ic, .atalho-ic, .lemb-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.passo-txt .rotulo { margin: 0 0 2px; }
+.passo-tit { font-size: 17px; font-weight: 600; margin: 0 0 2px; }
+.passo-txt .muted { margin: 0; font-size: 14px; }
+
+/* lembretes e atalhos: linhas inteiras clicáveis */
+.lembretes h2, .mais-grupo { font-size: 14px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin: var(--space-2) 0 var(--space-2); font-weight: 600; }
+.lemb-lista, .atalhos { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.lemb, .atalho { width: 100%; display: flex; align-items: center; gap: var(--space-3); text-align: left; padding: 12px 14px; min-height: 64px; border-radius: 18px; background: var(--surface); border: 1px solid var(--card-border); color: var(--text); box-shadow: var(--shadow-card); cursor: pointer; transition: background var(--dur-fast) var(--ease-out); font: inherit; }
+.lemb:hover, .atalho:hover { background: var(--surface-hover); }
+.lemb:focus-visible, .atalho:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lemb-txt, .atalho-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.lemb-txt strong, .atalho-txt strong { font-size: 15px; font-weight: 600; }
+.lemb-txt small, .atalho-txt small { font-size: 13.5px; color: var(--text-muted); }
+.lemb > svg:last-child, .atalho > svg:last-child { flex: none; color: var(--text-muted); }
+.lembretes .mais summary { cursor: pointer; padding: 10px 2px; color: var(--accent-text); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.lembretes .mais .lemb-lista { margin-top: var(--space-2); }
+.link-hoje { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+
+/* barras simples de progresso */
+.barra { height: 10px; border-radius: 99px; background: var(--trilho); overflow: hidden; }
+.barra i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--dur-med) var(--ease-out); }
+
+/* Guardar */
+.guardar-heroi .valor-heroi { margin: 4px 0 var(--space-3); }
+.reserva-linha { display: grid; gap: 6px; }
+.rl-cab { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.rl-cab span { display: inline-flex; gap: 6px; align-items: center; color: var(--text-2); }
+.desejos { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-4); }
+.desejos li { display: grid; gap: 8px; }
+.des-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.des-nome { background: none; border: 0; padding: 0; text-align: left; color: var(--text); font: inherit; cursor: pointer; display: grid; gap: 2px; min-height: 44px; }
+.des-nome small { color: var(--text-muted); font-size: 13.5px; }
+.des-v { text-align: right; white-space: nowrap; font-weight: 600; }
+.des-v small { color: var(--text-muted); font-weight: 400; }
+.des-ac { display: flex; justify-content: flex-end; }
+.desejos .feito { opacity: .75; }
+.metas-mini { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.metas-mini li { display: flex; justify-content: space-between; gap: var(--space-3); font-size: 14.5px; }
+.metas-mini .mm-feita strong { color: var(--positive); }
+.metas-mini .mm-atrasada strong { color: var(--warning); }
+
+/* Racha */
+.racha { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-4); }
+.racha li { display: grid; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.racha li:last-child { border-bottom: 0; padding-bottom: 0; }
+.rc-cab { display: flex; align-items: center; gap: var(--space-3); }
+.rc-cab > div { flex: 1; min-width: 0; display: grid; }
+.rc-cab small { color: var(--text-muted); font-size: 13.5px; }
+.rc-ini { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; flex: none; }
+.rc-v { font-size: 17px; }
+.rc-ac { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); }
+.rc-ac .btn { justify-content: center; min-height: 44px; }
+.racha-pagos { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: 8px; }
+.racha-pagos li { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; font-size: 14px; }
+.racha-pagos li span:first-child { flex: 1; }
+.pix-nota { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; }
+.caixa-check { display: flex; gap: 10px; align-items: center; min-height: 44px; cursor: pointer; }
+.caixa-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+/* Retrospectiva em telas que passam de lado */
+.stories { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; gap: var(--space-4); max-width: 520px; margin-inline: auto; border-radius: 28px; scrollbar-width: none; }
+.stories::-webkit-scrollbar { display: none; }
+.stories:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.story { scroll-snap-align: start; min-height: min(62vh, 560px); border-radius: 28px; padding: 32px 28px; display: flex; flex-direction: column; justify-content: center; gap: var(--space-3); color: #fff; background: var(--roxo-cartao); }
+.st-roxo, .st-final { background: var(--roxo-cartao); }
+.st-coral { background: linear-gradient(150deg, #C42D3D, #9E1F3B); }
+.st-ambar { background: linear-gradient(150deg, #8A4B08, #6B3A06); }
+.st-azul { background: linear-gradient(150deg, #1F5FAE, #173F7A); }
+.st-verde { background: linear-gradient(150deg, #1E7B4F, #145A3A); }
+.st-rot { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; opacity: .9; margin: 0; }
+.st-grande { font-family: var(--font-display); font-size: clamp(40px, 11vw, 64px); line-height: 1.05; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+.st-linha { font-size: 18px; line-height: 1.45; margin: 0; }
+.st-lista { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: 8px; font-size: 16px; }
+.st-lista b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, .2); margin-right: 8px; font-size: 13px; }
+.st-lista .m { float: right; font-weight: 600; }
+.st-ac { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.st-nav { display: flex; justify-content: center; align-items: center; gap: var(--space-4); margin: var(--space-4) auto 0; }
+.st-nav .icone-redondo { width: 44px; height: 44px; }
+.st-pontos { list-style: none; padding: 0; margin: 0; display: flex; gap: 6px; }
+.st-pontos li { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); transition: width var(--dur-fast) var(--ease-out); }
+.st-pontos li.on { width: 22px; border-radius: 99px; background: var(--accent); }
+
+/* Metas do ano */
+.metas-ano, .ma-lista, .semana-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-3); }
+.ma { background: var(--surface); border: 1px solid var(--card-border); border-radius: 20px; padding: var(--space-4); display: grid; gap: 10px; box-shadow: var(--shadow-card); }
+.ma-cab { display: flex; gap: var(--space-3); align-items: flex-start; }
+.ma-cab > div { flex: 1; display: grid; gap: 2px; }
+.ma-cab small, .ma-pe { color: var(--text-muted); font-size: 13.5px; margin: 0; }
+.ma-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); flex: none; }
+.ma-feita .ma-ic { background: var(--positive-soft); color: var(--positive); } .ma-feita .barra i { background: var(--positive); }
+.ma-atrasada .ma-ic { background: var(--warning-soft); color: var(--warning); } .ma-atrasada .barra i { background: var(--warning); }
+.ma-falhou { opacity: .8; } .ma-falhou .barra i { background: var(--text-muted); }
+.ma-lista li { display: grid; grid-template-columns: 1fr minmax(120px, 160px); gap: var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: 1px solid var(--line); }
+.ma-lista li:last-child { border-bottom: 0; }
+.ma-esc { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; min-height: 44px; }
+.ma-esc input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+.ma-esc > span { display: grid; gap: 2px; } .ma-esc small { color: var(--text-muted); font-size: 13.5px; }
+.ma-campo { margin: 0; }
+.nota-metas { display: flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.semana-lista li { display: flex; gap: var(--space-3); align-items: center; }
+.semana-lista li > div { display: grid; gap: 2px; } .semana-lista small { color: var(--text-muted); }
+
+@media (max-width: 560px) {
+  .ma-lista li { grid-template-columns: 1fr; }
+  .rc-ac { grid-template-columns: 1fr; }
+  .heroi-linha strong { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra i, .st-pontos li, .lemb, .atalho { transition: none; }
+}
+a.btn { text-decoration: none; }
+.racha-heroi .link { display: inline-flex; gap: 6px; align-items: center; text-align: left; min-height: 44px; }
+.hoje-heroi .heroi-bolso { padding: 0; background: none; box-shadow: none; }
+.story { min-height: min(56vh, 520px); }
+/* no escuro, verde e coral são claros: a letra do dia fica escura para manter o contraste */
+[data-tema="escuro"] .bolinhas .b-ok, [data-tema="escuro"] .bolinhas .b-passou { color: #17141F; }

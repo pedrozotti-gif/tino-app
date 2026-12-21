@@ -7,16 +7,31 @@ import { CONFIG } from './config.js';
 /* s: o que destacar (pode ter mais de uma opção; sem s, o balão fica no meio). Passo cujo alvo não está na tela é pulado */
 const PASSOS = {
   painel: [
-    { ic: 'painel', t: 'Boas-vindas ao Tino', x: 'Em um minuto eu mostro onde fica cada coisa. Se preferir, pule: dá para rever depois.' },
-    { s: '.c-relatorio', ic: 'lista', t: 'O seu relatório', x: 'Para onde vai o seu dinheiro, quanto dá para guardar e por onde começar, pelas suas respostas.' },
-    { s: '.c-sugestoes', ic: 'conversa', t: 'O Tino sugere, você decide', x: 'Ideias com os seus números. Não serviu? Toque em "Agora não".' },
-    { s: '.c-primeiros', ic: 'bandeira', t: 'Comece por aqui', x: 'Nunca investiu? Este é o passo a passo do primeiro investimento, do zero.' },
-    { s: '.heroi-pat:has(#grafEvo)', ic: 'tendencia', t: 'Quanto você tem', x: 'A soma de tudo o que você registrou. A linha cheia é o que você tem. A tracejada é o seu plano.' },
-    { s: '.heroi-pat:not(:has(#grafEvo))', ic: 'tendencia', t: 'Quanto você tem', x: 'A soma de tudo o que você registrar. Com o primeiro valor, aparece um gráfico.' },
-    { s: '.c-reserva', ic: 'escudo', t: 'Sua reserva', x: 'O dinheiro dos imprevistos. Quando o anel fechar, ela está completa.' },
+    { ic: 'sol', t: 'Boas-vindas ao Tino', x: 'Esta é a tela de Hoje. Em 20 segundos eu mostro como ela funciona. Se preferir, pule: dá para rever em Mais.' },
+    { s: '.hoje-heroi', ic: 'ok', t: 'Como está o seu dia', x: 'Quanto ainda dá para gastar hoje sem apertar o resto do mês. Já descontando as contas fixas e o que você quer guardar.' },
+    { s: '.bolinhas', ic: 'tendencia', t: 'A sua semana', x: 'Verde: o dia ficou no limite. Vermelho: passou. Cinza: nada gasto.' },
+    { s: '.c-anotar', ic: 'mais', t: 'Anote em segundos', x: 'Escreva "30 mercado" e pronto. O Tino reconhece a categoria e aprende quando você corrige.' },
+    { s: '.c-proximo', ic: 'bandeira', t: 'Um passo de cada vez', x: 'O que fazer agora para o plano andar. Só um.' },
+    { s: '.lembretes', ic: 'sino', t: 'Lembretes', x: 'Conta vencendo, alguém para cobrar, o resumo da semana. No máximo três à vista.' },
+    { s: '#nav', ic: 'lista', t: 'Quatro abas', x: 'Hoje, Gastos, Guardar e Mais. Cada uma explica como funciona na primeira vez que você abre.' },
+  ],
+  guardar: [
+    { s: '.guardar-heroi', ic: 'escudo', t: 'O que você já guardou', x: 'A soma de tudo e a sua reserva para imprevistos. Quando a barra encher, ela está completa.' },
     { s: '.c-passo', ic: 'ok', t: 'O que fazer neste mês', x: 'Guardou? Toque em "Guardei" e pronto, o Tino anota.' },
-    { s: '#nav', ic: 'lista', t: 'O resto fica no menu', x: 'Cada aba explica como funciona na primeira vez que você abre.' },
-    { s: '[data-acao="tutorial"]', ic: 'ajuda', t: 'Ficou com dúvida?', x: 'Este botão repete o tutorial da tela. E as palavras sublinhadas explicam o que significam: é só tocar.' },
+    { s: '[aria-labelledby="hDes"]', ic: 'coracao', t: 'Desejos', x: 'Juntando para um tênis ou um fone? Coloque aqui e veja quanto falta.' },
+  ],
+  racha: [
+    { s: '[data-acao="racha-novo"]', ic: 'dividir', t: 'Dividiu uma conta?', x: 'Coloque o total e com quem. O Tino calcula a parte de cada um.' },
+    { s: '.rc-ac a, .vazio', ic: 'conversa', t: 'Cobrança pronta', x: 'O botão abre o WhatsApp com a mensagem escrita. Você só escolhe a pessoa e envia.' },
+  ],
+  mais: [
+    { s: '.atalhos', ic: 'pontos', t: 'Tudo o mais mora aqui', x: 'Retrospectiva, metas do ano, fechar o mês, aprender e os ajustes do app.' },
+  ],
+  metasano: [
+    { s: '#conteudo .card, .metas-ano', ic: 'bandeira', t: 'Metas do ano', x: 'O Tino sugere a partir do seu plano e confere sozinho, com o que você anota. Você escolhe quais quer.' },
+  ],
+  retro: [
+    { s: '#stories, .vazio', ic: 'fogo', t: 'Sua retrospectiva', x: 'Passe para o lado para ver cada tela. Dá para copiar o resumo no final.' },
   ],
   gastos: [
     { s: '.vivo-heroi', ic: 'recibo', t: 'O mês ao vivo', x: 'Quanto dá para gastar por dia até o fim do mês, já separando as contas fixas.' },

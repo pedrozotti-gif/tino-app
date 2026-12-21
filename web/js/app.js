@@ -6,7 +6,9 @@ import { focoRosca } from './graficos.js';
 import { app, VIEWS, MENU, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto } from './nucleo.js';
 import * as F from './formularios.js';
 import * as K from './comeco.js';
-import { vPainel, depoisPainel } from './telas/painel.js';
+import { vHoje } from './telas/hoje.js';
+import * as B from './telas/bolsos.js';
+import * as R from './telas/retro.js';
 import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
 import { vRadar, vComparar, refazerComparador } from './telas/mercado.js';
 import { vAprenda } from './telas/aprenda.js';
@@ -25,7 +27,7 @@ import { APRENDA } from './aprenda.js';
 import { hojeISO } from './calculos.js';
 import { CONFIG } from './config.js';
 
-const TELAS = { painel: vPainel, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: B.vRacha, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
@@ -39,8 +41,7 @@ function renderNav() {
   const aqui = VIEWS.find(v => v.id === atual)?.dentro || atual;
   const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
   if (curto) {
-    const resto = MENU.filter(v => !v.principal), r = resto.find(v => v.id === aqui);
-    $('#nav').innerHTML = MENU.filter(v => v.principal).map(b).join('') + `<div class="mais-wrap"><button type="button" data-acao="nav-mais" aria-expanded="false" aria-controls="folhaMais" ${r ? 'aria-current="page"' : ''}>${ic(r ? r.icone : 'pontos', 22)}<span>${r ? r.curto || r.nome.split(' ')[0] : 'Mais'}</span></button><div class="folha-mais" id="folhaMais" hidden>${resto.map(b).join('')}</div></div>`;
+    $('#nav').innerHTML = MENU.map(b).join('');
   } else $('#nav').innerHTML = MENU.map(v => (v.grupo ? `<span class="nav-grupo" aria-hidden="true">${v.grupo}</span>` : '') + b(v)).join('');
   const m = $('#btnMenu'), t = fechado ? 'Abrir o menu' : 'Recolher o menu';
   m.innerHTML = ic('recolher', 22) + `<span>${t}</span>`; m.setAttribute('aria-label', t); m.setAttribute('aria-expanded', String(!fechado));
@@ -55,7 +56,7 @@ function desenhar(animar) {
   $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg);
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
-  else { renderNav(); if (atual === 'painel') depoisPainel(animar); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
@@ -129,7 +130,7 @@ const ACOES = {
   'pri-ok': b => { if (!S.D.passos.includes(b.dataset.id)) S.D.passos.push(b.dataset.id); salvar(); desenhar(false); const p = $('#pri-' + proximoPasso(b.dataset.id)); p?.scrollIntoView({ block: 'center' }); $('summary', p)?.focus({ preventScroll: true }); },
   'pri-ocultar': () => mudou('Passo a passo escondido.', () => S.D.passos.push('oculto')),
   'privacidade': () => { pref('privado', document.body.classList.toggle('privado') ? '1' : ''); app.redesenhar(); },
-  'menu': () => { pref('menu', document.body.classList.toggle('menu-fechado') ? 'fechado' : ''); renderNav(); if (atual === 'painel') setTimeout(() => depoisPainel(false), 450); },
+  'menu': () => { pref('menu', document.body.classList.toggle('menu-fechado') ? 'fechado' : ''); renderNav(); },
   'nav-mais': b => { const f = $('#folhaMais'); f.hidden = !f.hidden; b.setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) $('button', f).focus(); },
   'atualizar-mercado': async () => { const ok = await app.atualizarMercado(true); toast(ok ? 'Dados do mercado atualizados.' : 'Não consegui buscar os dados agora.', ok ? 'ok' : 'erro'); },
   'novo-ativo': () => F.abrirAtivo(), 'editar-ativo': b => F.abrirAtivo(b.dataset.id), 'apagar-ativo': b => pedirDeNovo(b, 'ativo', 'Apagar mesmo?') && F.apagarAtivo(b.dataset.id),
@@ -162,6 +163,10 @@ const ACOES = {
   'conta-paguei': b => Q.paguei(b.dataset.id, b.dataset.mes), 'conta-desfaz': b => Q.desfazerPago(b.dataset.id, b.dataset.mes),
   'divida-nova': () => V.abrirDivida(), 'divida-editar': b => V.abrirDivida(b.dataset.id), 'divida-apagar': b => V.apagarDivida(b.dataset.id), 'divida-quitei': b => pedirDeNovo(b, 'dv' + b.dataset.id, 'Quitou mesmo?') && V.quiteiDivida(b.dataset.id),
   'sug-depois': b => esconderSugestao(b.dataset.id),
+  'desejo-novo': () => B.abrirDesejo(), 'desejo-editar': b => B.abrirDesejo(b.dataset.id), 'desejo-por': b => B.abrirPorNoDesejo(b.dataset.id), 'desejo-comprei': b => B.comprei(b.dataset.id), 'desejo-apagar': b => B.apagarDesejo(b.dataset.id),
+  'racha-novo': () => B.abrirRacha(), 'racha-pagou': b => B.pagou(b.dataset.pessoa), 'racha-desfaz': b => B.desfazerPago(b.dataset.id), 'racha-pix': () => B.abrirPix(),
+  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false),
+  'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
 };
 let apertou = null; // só fecha se o clique começou E terminou fora da caixa (selecionar texto não fecha)
 document.addEventListener('pointerdown', ev => { apertou = ev.target; });
@@ -170,7 +175,7 @@ document.addEventListener('click', ev => {
   if (!ev.target.closest('.mais-wrap')) fecharMais();
   if (ev.target.id === 'dialogo') return apertou === ev.target && fecharDialogo();
   if (!b) return;
-  if (b.dataset.ir) { ev.preventDefault(); return app.irPara(b.dataset.ir); }
+  if (b.dataset.ir) { ev.preventDefault(); return app.irPara(b.dataset.ir, b.dataset.arg || null); }
   ACOES[b.dataset.acao]?.(b);
 });
 function fecharMais() { const f = $('#folhaMais'); if (f && !f.hidden) { f.hidden = true; $('[data-acao="nav-mais"]').setAttribute('aria-expanded', 'false'); return true; } return false; }
@@ -191,7 +196,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
@@ -199,7 +204,8 @@ document.addEventListener('input', ev => {
   if (t.form?.dataset.form === 'fechar' && t.tagName === 'INPUT') M.mexeuFechar(t);
   if (t.id === 'v-renda' && mudarViver(t)) salvar();
   if (t.dataset?.gv || t.dataset?.gn) P.gastosPergunta.mexeu();
-  if (t.dataset?.gv || t.id === 'q-renda') P.mexeuFluxo(t);
+  if (t.dataset?.gv || t.id === 'q-renda' || t.id === 'q-fixas') P.mexeuFluxo(t);
+  if (t.id === 'rc-total' || t.id === 'rc-pessoas') B.mexeuRacha();
   if (t.dataset?.novo) P.mexeuNovo(t);
   if (t.id === 'an-txt') E.mexeuAnotar(t);
   if (t.dataset?.se !== undefined) E.mexeuSe();
@@ -246,7 +252,7 @@ addEventListener('popstate', ev => {
   fecharDialogo(); P.largarPlano(); lerEndereco(); desenhar(true);
 });
 let tr, larg = innerWidth;
-addEventListener('resize', () => { clearTimeout(tr); tr = setTimeout(() => { if (innerWidth === larg || !S.D.pronto) return; larg = innerWidth; renderNav(); if (atual === 'painel') depoisPainel(false); }, 150); });
+addEventListener('resize', () => { clearTimeout(tr); tr = setTimeout(() => { if (innerWidth === larg || !S.D.pronto) return; larg = innerWidth; renderNav(); }, 150); });
 /* outra aba mudou os dados: esta acompanha, para uma não apagar o que a outra salvou */
 addEventListener('storage', ev => { if (ev.key === CONFIG.chaveDados) { carregar(); fecharDialogo(); app.redesenhar(); } });
 

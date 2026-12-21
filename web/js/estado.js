@@ -28,7 +28,7 @@ export const modelo = () => ({
   versao: 1, pronto: false, exemplo: false,
   guia: null,       // plano a partir da renda: { renda, tipo, sobra, divida, meses, ritmo, valor, reserva: id do tipo, objetivo: id do tipo, meta: id da meta,
                     //   gastos: { categoria: R$ } ou null (não respondeu), falta: 'sobra' | 'sumiu' | null, novos: { categoria: R$ que a pessoa combinou } }
-  perfil: { nome: '' },
+  perfil: { nome: '', pix: '' },   // pix: a chave que vai no texto da cobrança do racha (opcional)
   plano: { aporteMensal: null, diaAporte: null, rendimento: 4, tolerancia: 5, rendaDesejada: null },
   classes: [],      // { id, nome, cor, alvo (%) ou null, primeiroAte (R$) ou null }
   ativos: [],       // { id, nome, classe, instituicao, modo, codigo?, tesouro? }
@@ -47,6 +47,10 @@ export const modelo = () => ({
   acompanhar: [], fotos: {}, lidos: [],
   passos: [],       // o que já fez em "Seu primeiro investimento"; 'oculto' = disse que já investe
   painel: PAINEL_PADRAO.map(c => ({ ...c })),
+  desejos: [],      // o que a pessoa está juntando para comprar: { id, nome, alvo, guardado, criado, comprado: data ou null }
+  racha: [],        // quem deve a parte de uma conta dividida: { id, pessoa, valor, motivo, data, pago: data ou null }
+  metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar', valor, ate (mês) ou null, minimo (meses) ou null }] }
+  vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
 });
 
 /* ---------- conferência de tudo que vem de fora (arquivo importado, versão antiga) ----------
@@ -67,7 +71,7 @@ export const codigoOk = c => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(c);
 export function normalizar(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x) || x.versao !== 1) throw new Error('Este arquivo não é uma cópia do Tino.');
   const D = modelo(), p = x.plano || {};
-  D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil.nome = txt(x.perfil?.nome, 40);
+  D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil.nome = txt(x.perfil?.nome, 40); D.perfil.pix = txt(x.perfil?.pix, 80);
   D.plano = {
     aporteMensal: faixa(num(p.aporteMensal), 0, 1e9), diaAporte: faixa(num(p.diaAporte), 1, 31),
     rendimento: faixa(num(p.rendimento), -20, 50) ?? 4, tolerancia: faixa(num(p.tolerancia), 1, 50) ?? 5,
@@ -103,6 +107,7 @@ export function normalizar(x) {
       meses: pos(g.meses, 60), ritmo: um(g.ritmo, RITMOS), valor: pos(g.valor),
       reserva: cls.has(g.reserva) ? g.reserva : null, objetivo: cls.has(g.objetivo) ? g.objetivo : null, meta: D.metas.some(m => m.id === g.meta) ? g.meta : null,
       gastos: g.gastos && Object.keys(reais(g.gastos)).length ? reais(g.gastos) : null, falta: um(g.falta, ['sobra', 'sumiu']), novos: reais(g.novos),
+      fixas: faixa(num(g.fixas), 0, 1e9),
     };
   }
   const vm = new Set(), din = v => faixa(num(v), 0, 1e9) ?? 0;
@@ -150,6 +155,21 @@ export function normalizar(x) {
   D.passos = [...new Set((Array.isArray(x.passos) ? x.passos : []).filter(idOk))].slice(0, 10);
   D.lidos = (Array.isArray(x.lidos) ? x.lidos : []).filter(idOk);
   Object.entries(x.fotos || {}).forEach(([m, f]) => { if (mesOk(m) && num(f?.total) != null) D.fotos[m] = { total: +f.total }; });
+  const vds = new Set();
+  D.desejos = lista(x.desejos).filter(d => idOk(d.id) && !vds.has(d.id) && vds.add(d.id) && txt(d.nome) && num(d.alvo) > 0).slice(0, 40).map(d => ({
+    id: d.id, nome: txt(d.nome, 40), alvo: din(d.alvo), guardado: din(d.guardado), criado: dataOk(d.criado) ? d.criado : hojeISO(), comprado: dataOk(d.comprado) ? d.comprado : null,
+  }));
+  const vrc = new Set();
+  D.racha = lista(x.racha).filter(r => idOk(r.id) && !vrc.has(r.id) && vrc.add(r.id) && txt(r.pessoa) && num(r.valor) > 0 && dataOk(r.data)).slice(-200).map(r => ({
+    id: r.id, pessoa: txt(r.pessoa, 40), valor: din(r.valor), motivo: txt(r.motivo, 60), data: r.data, pago: dataOk(r.pago) ? r.pago : null,
+  }));
+  const ma = x.metasAno, TM = ['reserva', 'guardar', 'limite', 'juntar'];
+  if (ma && Number.isInteger(ma.ano) && ma.ano >= 2020 && ma.ano <= 2100) D.metasAno = {
+    ano: ma.ano, metas: lista(ma.metas).filter(m => idOk(m.id) && TM.includes(m.tipo)).slice(0, 6).map(m => ({
+      id: m.id, tipo: m.tipo, valor: faixa(num(m.valor), 0, 1e9), ate: mesOk(m.ate) ? m.ate : null, minimo: m.minimo == null ? null : Math.round(faixa(num(m.minimo), 1, 12) ?? 10),
+    })),
+  };
+  D.vistos = Object.fromEntries(Object.entries(x.vistos && typeof x.vistos === 'object' ? x.vistos : {}).filter(([k, v]) => chaveOk(k) && typeof v === 'string' && v.length <= 20).slice(-40));
   const vistos = new Set(), pad = Object.fromEntries(PAINEL_PADRAO.map(c => [c.id, c]));
   /* painel guardado antes da versão 0.2: os cartões mudaram, então começa pelo padrão novo */
   const salvo = lista(x.painel), pn = (salvo.some(c => c.id === 'plano') ? [] : salvo).filter(c => Object.hasOwn(pad, c.id) && !vistos.has(c.id) && vistos.add(c.id))
@@ -232,6 +252,8 @@ export function exemplo() {
     { id: 'ex-g1', nome: 'Primeiros R$ 15 mil', valor: 15000, prazo: null, conta: 'tudo' },
   ];
   D.guia = { renda: 4000, tipo: 'fixa', sobra: null, divida: 'nao', meses: null, ritmo: 'medio', valor: null, reserva: 'ex-res', objetivo: 'ex-via', meta: 'ex-g2',
-    gastos: { moradia: 950, contas: 300, comida: 480, transporte: 200, saude: 120, lazer: 350, delivery: 220, compras: 130, assinaturas: 90, outros: 90 }, falta: 'sobra', novos: {} };
+    gastos: { moradia: 950, contas: 300, comida: 480, transporte: 200, saude: 120, lazer: 350, delivery: 220, compras: 130, assinaturas: 90, outros: 90 }, falta: 'sobra', novos: {}, fixas: null };
+  D.desejos = [{ id: 'ex-d1', nome: 'Tênis de corrida', alvo: 450, guardado: 310, criado: em(-2, '10'), comprado: null }, { id: 'ex-d2', nome: 'Fone sem fio', alvo: 300, guardado: 60, criado: em(-1, '02'), comprado: null }];
+  D.racha = [{ id: 'ex-r1', pessoa: 'Ana', valor: 40, motivo: 'pizza de sexta', data: em(0, '01'), pago: null }, { id: 'ex-r2', pessoa: 'Bruno', valor: 25, motivo: 'corrida dividida', data: em(-1, '20'), pago: em(-1, '22') }];
   return D;
 }

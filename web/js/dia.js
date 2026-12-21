@@ -1,0 +1,158 @@
+/* O dia a dia: quanto ainda dá para gastar hoje, a semana, a retrospectiva e as metas do ano.
+   Só contas, sem tela (testadas em testes/dia.test.mjs). As telas ficam em telas/hoje.js, telas/retro.js e telas/metasano.js. */
+import { hojeISO, mesDe, addMes, diasEntre, soma, aporteDoMes, resumoMes, isoDe } from './calculos.js';
+import { mesAoVivo, FIXAS, catDe } from './gastos.js';
+
+const cent = v => Math.round(v * 100) / 100;
+const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+export const diaMais = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); return isoDe(new Date(a, m - 1, d + n)); };
+const variavel = l => !FIXAS.has(l.cat);
+const doDia = (D, dia) => cent(soma(D.lancamentos.filter(l => l.data === dia && variavel(l)).map(l => l.valor)));
+
+/* As contas fixas do mês: o que a pessoa respondeu no começo ou, sem resposta, as contas a vencer cadastradas */
+export function fixasDoMes(D) {
+  if (D.guia?.fixas != null) return D.guia.fixas;
+  const c = soma(D.contas.map(x => x.valor));
+  return c > 0 ? cent(c) : null;
+}
+
+/* ---------- quanto dá para gastar hoje ----------
+   Com limites por categoria, usa a conta de "Meus gastos" (mesAoVivo). Sem eles, usa o pote:
+   o que ganha, menos o que o plano guarda, menos as contas fixas. Os gastos fixos não saem do pote do dia a dia. */
+export function poteDoDia(D, hoje = hojeISO()) {
+  const v = mesAoVivo(D, hoje), { mes, dia, dias, restam, desde } = v, gHoje = doDia(D, hoje);
+  let modo = null, pote = null, pode = null;
+  if (v.porDia != null) {
+    modo = 'limites';
+    const lVar = soma(v.cats.filter(x => !x.fixa).map(x => x.limite));
+    pote = cent(desde > 1 ? lVar * (dias - desde + 1) / dias : lVar);
+    pode = cent(v.porDia * restam);
+    if (v.livre != null && v.livre < 0) pode = cent(v.livre);
+  } else {
+    const renda = D.guia?.renda, fixas = fixasDoMes(D);
+    if (renda > 0 && fixas != null) {
+      modo = 'pote';
+      const cheio = Math.max(0, renda - (D.plano.aporteMensal || 0) - fixas);
+      pote = cent(desde > 1 ? cheio * (dias - desde + 1) / dias : cheio);
+      const gVar = soma(D.lancamentos.filter(l => mesDe(l.data) === mes && variavel(l)).map(l => l.valor));
+      pode = cent(pote - gVar);
+    }
+  }
+  const r = { modo, mes, dia, dias, restam, pote, pode, gastoHoje: gHoje, porDia: null, limiteHoje: null, estado: 'sem', ritmo: null, semana: semana(D, hoje, modo ? pote / Math.max(1, dias - desde + 1) : null) };
+  if (!modo) return r;
+  r.porDia = Math.max(0, pode / restam);
+  r.limiteHoje = Math.max(0, (pode + gHoje) / restam);
+  r.estado = pode + gHoje <= .5 ? 'acabou' : gHoje < .01 ? 'zero' : gHoje <= r.limiteHoje * .8 ? 'ok' : gHoje <= r.limiteHoje + .005 ? 'perto' : 'passou';
+  const sobra = pote > 0 ? pode / pote : 0, tempo = restam / Math.max(1, dias - desde + 1);
+  r.ritmo = pode <= .5 ? 'acabou' : sobra >= tempo + .05 ? 'folga' : sobra >= tempo - .1 ? 'ritmo' : 'apertado';
+  return r;
+}
+
+/* os últimos 7 dias, com o limite médio de um dia. 'antes' = antes de a pessoa começar a usar o Tino */
+export function semana(D, hoje, limDia) {
+  const inicio = D.vistos?.inicio || D.lancamentos[0]?.data || hoje;
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = diaMais(hoje, i - 6), v = doDia(D, d), [a, m, dd] = d.split('-').map(Number);
+    const estado = d < inicio && !v ? 'antes' : limDia == null ? (v ? 'ok' : 'zero') : v < .01 ? 'zero' : v <= limDia + .005 ? 'ok' : 'passou';
+    return { d, letra: LETRAS[new Date(a, m - 1, dd).getDay()], v, estado, hoje: d === hoje };
+  });
+}
+
+/* dias até o próximo pagamento (null sem o dia) */
+export function diasAtePagamento(D, hoje = hojeISO()) {
+  const p = D.plano.diaAporte; if (!p) return null;
+  const [a, m, d] = hoje.split('-').map(Number), ult = (y, mm) => new Date(y, mm, 0).getDate();
+  if (d < Math.min(p, ult(a, m))) return Math.min(p, ult(a, m)) - d;
+  const prox = new Date(a, m, Math.min(p, ult(a, m + 1)));
+  return diasEntre(hoje, isoDe(prox));
+}
+
+/* ---------- resumo da semana: os 7 dias até ontem contra os 7 anteriores ---------- */
+export function resumoSemana(D, hoje = hojeISO()) {
+  const fim = diaMais(hoje, -1), ini = diaMais(hoje, -7), antes = [diaMais(hoje, -14), diaMais(hoje, -8)];
+  const de = (a, b) => D.lancamentos.filter(l => l.data >= a && l.data <= b && variavel(l));
+  const L = de(ini, fim), total = cent(soma(L.map(l => l.valor))), anterior = cent(soma(de(...antes).map(l => l.valor)));
+  const porCat = {}; L.forEach(l => { const c = catDe(l.cat, D.orcamento); porCat[c.id] = { nome: c.nome, v: cent((porCat[c.id]?.v || 0) + l.valor) }; });
+  const top = Object.values(porCat).sort((a, b) => b.v - a.v)[0] || null;
+  const guardado = cent(soma(D.movimentos.filter(m => !m.inicial && m.data >= ini && m.data <= fim).map(m => m.tipo === 'compra' ? m.valor : m.tipo === 'venda' ? -m.valor : 0)));
+  const p = poteDoDia(D, hoje), lim = p.modo ? p.pote / Math.max(1, p.dias) : null;
+  const dias = Array.from({ length: 7 }, (_, i) => diaMais(ini, i)), noLimite = lim == null ? null : dias.filter(d => doDia(D, d) <= lim + .005).length;
+  const zerados = dias.filter(d => doDia(D, d) < .01).length;
+  return { ini, fim, total, anterior, top, guardado, noLimite, zerados, n: L.length, desejos: D.desejos.filter(d => d.comprado && d.comprado >= ini && d.comprado <= fim).map(d => d.nome) };
+}
+
+/* ---------- retrospectiva de um mês ou de um ano ---------- */
+const lugar = d => semAcento(d || '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 3).join(' ');
+const bonito = s => s.replace(/\b\p{L}/gu, c => c.toUpperCase());
+export function retrospectiva(D, periodo, hoje = hojeISO()) {
+  const ano = periodo.length === 4, ini = ano ? `${periodo}-01-01` : `${periodo}-01`, ultimo = ano ? `${periodo}-12-31` : `${periodo}-${new Date(+periodo.slice(0, 4), +periodo.slice(5), 0).getDate()}`;
+  const fim = ultimo < hoje ? ultimo : hoje, L = D.lancamentos.filter(l => l.data >= ini && l.data <= fim);
+  if (L.length < 5) return null;
+  const desde = L[0].data, dias = diasEntre(desde, fim) + 1, total = cent(soma(L.map(l => l.valor)));
+  const porCat = {}; L.forEach(l => { const c = catDe(l.cat, D.orcamento); porCat[c.id] = { id: c.id, nome: c.nome, v: cent((porCat[c.id]?.v || 0) + l.valor) }; });
+  const grupos = Object.values(porCat).sort((a, b) => b.v - a.v);
+  const maior = L.reduce((a, b) => b.valor > a.valor ? b : a);
+  const vezes = {}; L.filter(l => l.desc && l.cat !== 'pessoas').forEach(l => { const k = lugar(l.desc); if (k.length > 2) vezes[k] = (vezes[k] || 0) + 1; });
+  const [lg, nv] = Object.entries(vezes).sort((a, b) => b[1] - a[1])[0] || [];
+  const comGasto = new Set(L.map(l => l.data));
+  const meses = []; for (let m = mesDe(desde); m <= mesDe(fim); m = addMes(m, 1)) meses.push(m);
+  const porMes = Object.fromEntries(meses.map(m => [m, cent(soma(L.filter(l => mesDe(l.data) === m).map(l => l.valor)))]));
+  const cheios = meses.filter(m => m > mesDe(desde) && m < mesDe(hoje));
+  const guardado = cent(soma(meses.map(m => aporteDoMes(D, m))));
+  return {
+    periodo, ano, ini: desde, fim, dias, total, porDia: total / dias, grupos: grupos.slice(0, 3), maior: { nome: maior.desc || catDe(maior.cat, D.orcamento).nome, valor: maior.valor, data: maior.data },
+    lugar: nv >= 3 ? { nome: bonito(lg), vezes: nv } : null, semGastar: dias - comGasto.size, porMes, economico: cheios.length > 1 ? cheios.reduce((a, b) => porMes[b] < porMes[a] ? b : a) : null,
+    guardado, desejos: D.desejos.filter(d => d.comprado && d.comprado >= ini && d.comprado <= fim).map(d => d.nome),
+    racha: D.racha.filter(r => r.pago && r.pago >= ini && r.pago <= fim).length,
+  };
+}
+
+/* ---------- metas do ano ----------
+   reserva: completar a reserva até um mês. guardar: guardar o valor todo mês. limite: gastar até o valor em pelo menos N meses. juntar: chegar a um total guardado.
+   tem: { reserva, alvoReserva, total } vem da carteira (quem chama passa, para isto continuar sem tela) */
+export const TIPOS_META = {
+  reserva: 'Completar a reserva', guardar: 'Guardar todo mês', limite: 'Ficar no limite de gastos', juntar: 'Juntar um total',
+};
+export function gastoDoMes(D, mes) {
+  const r = resumoMes(D, mes);
+  if (r.gastos != null) return r.gastos;
+  const l = D.lancamentos.filter(x => mesDe(x.data) === mes);
+  return l.length ? cent(soma(l.map(x => x.valor))) : null;
+}
+export function situacaoMetas(D, tem, hoje = hojeISO()) {
+  const M = D.metasAno; if (!M?.metas?.length) return [];
+  const ano = M.ano, mesH = mesDe(hoje), comecou = hoje.slice(0, 4) >= String(ano);
+  const fechados = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`).filter(m => m < mesH);
+  return M.metas.map(g => {
+    const x = { id: g.id, tipo: g.tipo, nome: TIPOS_META[g.tipo], f: 0, estado: 'ritmo', curto: '', valor: g.valor };
+    if (g.tipo === 'reserva' || g.tipo === 'juntar') {
+      const alvo = g.tipo === 'reserva' ? (tem.alvoReserva || g.valor) : g.valor, v = g.tipo === 'reserva' ? tem.reserva : tem.total;
+      x.alvo = alvo; x.tem = v; x.f = alvo > 0 ? Math.min(1, v / alvo) : 0;
+      const prazo = g.ate || `${ano}-12`, meses = Math.max(1, (+prazo.slice(0, 4) - +mesH.slice(0, 4)) * 12 + +prazo.slice(5) - +mesH.slice(5) + 1);
+      x.prazo = prazo; x.porMes = alvo > v ? cent((alvo - v) / meses) : 0;
+      x.estado = x.f >= .999 ? 'feita' : mesH > prazo ? 'falhou' : !(D.plano.aporteMensal > 0) || x.porMes <= D.plano.aporteMensal + .5 ? 'ritmo' : 'atrasada';
+      x.curto = x.estado === 'feita' ? 'feita' : `${Math.floor(x.f * 100)}%`;
+      if (g.tipo === 'reserva') x.nome = 'Reserva completa';
+      return x;
+    }
+    const valor = g.valor || (g.tipo === 'guardar' ? D.plano.aporteMensal : null) || 0, alvo = g.tipo === 'guardar' ? 12 : (g.minimo || 10);
+    const bate = m => g.tipo === 'guardar' ? aporteDoMes(D, m) >= valor * .95 : (v => v != null && v <= valor + .5)(gastoDoMes(D, m));
+    const feitos = fechados.filter(bate).length, perdidos = fechados.length - feitos;
+    Object.assign(x, { alvo, feitos, perdidos, valorMes: valor, f: Math.min(1, feitos / alvo) });
+    x.estado = !comecou ? 'antes' : feitos >= alvo ? 'feita' : (g.tipo === 'guardar' ? perdidos > 0 : perdidos > 12 - alvo) ? 'falhou' : 'ritmo';
+    x.curto = x.estado === 'antes' ? 'em jan' : `${feitos} de ${alvo}`;
+    if (g.tipo === 'guardar') x.agora = aporteDoMes(D, mesH); else x.agora = gastoDoMes(D, mesH);
+    return x;
+  });
+}
+/* metas que o Tino sugere para o ano, a partir do plano da pessoa. Ela escolhe quais quer */
+export function metasSugeridas(D, tem, ano) {
+  const L = [], ap = D.plano.aporteMensal, lim = soma(D.orcamento.map(c => c.limite || 0)) || (D.guia?.renda && ap != null ? D.guia.renda - ap : null);
+  if (tem.alvoReserva > 0 && tem.reserva < tem.alvoReserva) L.push({ tipo: 'reserva', valor: tem.alvoReserva, ate: `${ano}-${tem.alvoReserva - tem.reserva <= (ap || 0) * 6 ? '06' : '12'}` });
+  if (ap > 0) L.push({ tipo: 'guardar', valor: ap });
+  if (lim > 0) L.push({ tipo: 'limite', valor: Math.round(lim), minimo: 10 });
+  const prox = [1000, 5000, 10000, 25000, 50000, 100000].find(v => v > tem.total + 100);
+  if (prox) L.push({ tipo: 'juntar', valor: prox, ate: `${ano}-12` });
+  return L;
+}

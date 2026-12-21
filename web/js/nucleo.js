@@ -9,24 +9,30 @@ import { CONFIG } from './config.js';
 export const app = { irPara: () => {}, redesenhar: () => {}, atualizarMercado: async () => {} };
 
 export const VIEWS = [
-  { id: 'painel', nome: 'Painel', icone: 'painel', principal: true },
-  { id: 'gastos', nome: 'Meus gastos', curto: 'Gastos', icone: 'recibo', grupo: 'Dinheiro', principal: true },
-  { id: 'fechar', nome: 'Fechar o mês', curto: 'Fechar', icone: 'fechar' },
-  { id: 'plano', nome: 'Meu plano', curto: 'Plano', icone: 'bandeira' },
-  { id: 'aporte', nome: 'Investir', icone: 'dividir', principal: true },
-  { id: 'carteira', nome: 'Carteira', icone: 'carteira', principal: true },
-  { id: 'metas', nome: 'Metas', icone: 'plano' },
-  { id: 'historico', nome: 'Histórico', icone: 'historico' },
-  { id: 'radar', nome: 'Radar Brasil', curto: 'Radar', icone: 'radar', grupo: 'Mercado' },
-  { id: 'aprenda', nome: 'Aprenda', icone: 'aprenda' },
-  { id: 'ajustes', nome: 'Ajustes', icone: 'ajustes', grupo: 'Você' },
-  /* telas que moram dentro de outra: não aparecem no menu, abrem por uma aba */
+  /* as 4 abas do menu (embaixo no celular, ao lado no computador) */
+  { id: 'painel', nome: 'Hoje', icone: 'sol', principal: true },
+  { id: 'gastos', nome: 'Meus gastos', curto: 'Gastos', icone: 'recibo', principal: true },
+  { id: 'guardar', nome: 'Guardar', icone: 'moeda', principal: true },
+  { id: 'mais', nome: 'Mais', icone: 'pontos', principal: true },
+  /* telas que moram dentro de uma aba: não aparecem no menu, abrem pela própria aba */
   { id: 'contas', nome: 'Contas a vencer', dentro: 'gastos' },
-  { id: 'dividas', nome: 'Dívidas', dentro: 'plano' },
   { id: 'raiox', nome: 'Raio-X dos gastos', dentro: 'gastos' },
-  { id: 'movimentos', nome: 'Movimentações', dentro: 'historico' },
-  { id: 'comparar', nome: 'Comparador', dentro: 'radar' },
-  { id: 'concluido', nome: 'Mês fechado', dentro: 'fechar' },
+  { id: 'racha', nome: 'Racha', dentro: 'gastos' },
+  { id: 'plano', nome: 'Meu plano', dentro: 'guardar' },
+  { id: 'dividas', nome: 'Dívidas', dentro: 'guardar' },
+  { id: 'aporte', nome: 'Guardar dinheiro', dentro: 'guardar' },
+  { id: 'carteira', nome: 'Onde está o dinheiro', dentro: 'guardar' },
+  { id: 'metas', nome: 'Objetivos', dentro: 'guardar' },
+  { id: 'metasano', nome: 'Metas do ano', dentro: 'guardar' },
+  { id: 'fechar', nome: 'Fechar o mês', dentro: 'mais' },
+  { id: 'concluido', nome: 'Mês fechado', dentro: 'mais' },
+  { id: 'historico', nome: 'Histórico', dentro: 'mais' },
+  { id: 'movimentos', nome: 'Movimentações', dentro: 'mais' },
+  { id: 'retro', nome: 'Retrospectiva', dentro: 'mais' },
+  { id: 'radar', nome: 'Radar Brasil', dentro: 'mais' },
+  { id: 'comparar', nome: 'Comparador', dentro: 'mais' },
+  { id: 'aprenda', nome: 'Aprenda', dentro: 'mais' },
+  { id: 'ajustes', nome: 'Ajustes', dentro: 'mais' },
 ];
 export const MENU = VIEWS.filter(v => !v.dentro);
 /* abas no alto de uma tela. lista: [[id, nome], ...] */
