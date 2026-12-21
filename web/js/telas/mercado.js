@@ -50,6 +50,7 @@ export function vRadar() {
 
 /* ===================================================================== COMPARADOR */
 const CP = { valor: 1000, meses: 12, ...CONFIG.comparador };
+export const compararValor = v => { if (v > 0) CP.valor = v; };
 export function refazerComparador() {
   const n = id => parseValor($('#' + id).value), val = n('c-valor'), cdb = n('c-cdb'), lci = n('c-lci');
   CP.meses = +$('#c-meses').value;

@@ -52,7 +52,7 @@ const comTermos = s => s.replace('Selic', termo('Selic')).replace('FGC', termo('
 export function ondeGuardar(comLer = true) {
   const c = ctx();
   return `<ul class="onde">${CONFIG.ondeGuardar.map(([n, d, id]) => `<li><span class="vazio-ic">${ic(id === 'selic' ? 'escudo' : 'banco', 20)}</span><div><strong>${termo(n === 'Tesouro Selic' ? 'Tesouro Selic' : 'CDB', n)}</strong><p>${comTermos(d)}.</p>${comLer ? `<button type="button" class="link" data-acao="ler" data-id="${id}">Como funciona</button>` : ''}</div></li>`).join('')}</ul>
-    <p class="muted pequeno">${c ? `A Selic está em ${fmtP(c.selic)} ao ano. ` : ''}São exemplos simples para dinheiro que você pode precisar a qualquer hora, iguais para todo mundo.</p>`;
+    <p class="muted pequeno">${c ? `A Selic está em ${fmtP(c.selic)} ao ano. ` : ''}São exemplos simples para dinheiro que você pode precisar a qualquer hora, iguais para todo mundo.</p>${comLer ? `<button type="button" class="link" data-ir="onde" data-arg="seguro:diaria">${ic('escudo', 16)}Ver o que existe em cada nível</button>` : ''}`;
 }
 
 /* ---------- respostas em edição ---------- */

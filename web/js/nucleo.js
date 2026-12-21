@@ -26,6 +26,7 @@ export const VIEWS = [
   { id: 'desafios', nome: 'Desafios de guardar', dentro: 'guardar' },
   { id: 'plano', nome: 'Meu plano', dentro: 'guardar', lado: 'bandeira' },
   { id: 'dividas', nome: 'Dívidas', dentro: 'guardar' },
+  { id: 'onde', nome: 'Onde guardar', dentro: 'guardar', lado: 'escudo' },
   { id: 'aporte', nome: 'Guardar dinheiro', dentro: 'guardar' },
   { id: 'carteira', nome: 'Onde está o dinheiro', dentro: 'guardar' },
   { id: 'metas', nome: 'Objetivos', dentro: 'guardar' },

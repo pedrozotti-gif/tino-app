@@ -108,6 +108,10 @@ const PASSOS = {
     { s: '.c-voce', ic: 'escudo', t: 'E na sua vida?', x: 'Os mesmos números aplicados na sua reserva: quanto ela renderia em cada lugar.' },
     { s: '[aria-labelledby="hNum"]', ic: 'porcento', t: 'Valores de hoje', x: 'A Selic é a mais importante para quem está começando: quanto maior, mais a renda fixa rende.' },
   ],
+  onde: [
+    { s: '.niveis', ic: 'escudo', t: 'Escolha um nível', x: 'Mais seguro, médio ou mais arriscado. O Tino mostra o que existe em cada um e explica; quem escolhe é você.' },
+    { s: '#hOf', ic: 'comparar', t: 'Viu uma oferta no banco?', x: 'Escreva aqui e veja quanto ela rende em reais e o que ela tem: garantia, prazo e imposto.' },
+  ],
   comparar: [
     { s: '.abas', ic: 'comparar', t: 'Qual renderia mais?', x: 'Escolha um valor e um prazo. O Tino compara os tipos de renda fixa, já sem o imposto.' },
   ],

@@ -2,12 +2,13 @@
    Guardar e Mais levam às telas que já existiam. O racha e o resto do dinheiro com amigos ficam em amigos.js. */
 import { $, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtData, plural, novoId, toast } from '../util.js';
 import { S, ICONES_DESEJO, CORES_DESEJO } from '../estado.js';
-import { hojeISO } from '../calculos.js';
+import { hojeISO, diasEntre } from '../calculos.js';
 import { topo, vazio, abrirDialogo, mudou, minhaCarteira, avisoLegal } from '../nucleo.js';
 import { planoVivo, classeReserva, usouReserva } from '../guia.js';
 import { esteMes, mesNoVermelho } from './plano.js';
 import { situacaoMetas } from '../dia.js';
 import { CARTOES, depoisPainel } from './painel.js';
+import { primeiraCompra } from './onde.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`;
 const pe = (t, antes = '') => `<div class="dlg-rodape">${antes}<button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
@@ -46,8 +47,10 @@ export function vGuardar() {
   const cDiv = C.total > 0 ? `<section class="card c-divisao" aria-labelledby="h-divisao">${CARTOES.divisao.html(C)}</section>` : '';
   const ativos = D.desafios.filter(d => !d.fim);
   const cDsf = `<button type="button" class="card vazou" data-ir="desafios"><span class="passo-ic t-roxo">${ic('bandeira', 22)}</span><span class="vz-txt"><strong>Desafios de guardar</strong><small>${ativos.length ? `${plural(ativos.length, 'desafio', 'desafios')} em andamento` : '52 semanas, troco do dia, mês sem delivery...'}</small></span>${ic('seta', 18)}</button>`;
+  const cOnde = `<button type="button" class="card vazou" data-ir="onde"><span class="passo-ic t-menta">${ic('escudo', 22)}</span><span class="vz-txt"><strong>Onde guardar</strong><small>Mais seguro, médio ou arriscado: o que existe em cada nível</small></span>${ic('seta', 18)}</button>`;
+  const pc1 = primeiraCompra(), cComeco = pc1 && !D.exemplo && diasEntre(pc1, hojeISO()) <= 30 ? `<section class="card cartao-lilas c-comeco" aria-labelledby="hCom"><span class="vazio-ic">${ic('bandeira', 24)}</span><div><h2 id="hCom">Você começou a investir</h2><p class="muted">O passo mais difícil já foi. Quer contar pros amigos?</p></div><button type="button" class="btn btn-fantasma" data-acao="postar-comeco">${ic('compartilhar', 18)}Postar</button></section>` : '';
   const cConq = `<section class="card c-conquistas" aria-labelledby="h-conquistas">${CARTOES.conquistas.html(C)}</section>`;
-  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha tela-2col entrar">${heroi}${cDes}${cDsf}${mes}${cEvo}${cDiv}${cAno}${cConq}${lista}</div>${avisoLegal()}`;
+  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha tela-2col entrar">${heroi}${cComeco}${cOnde}${cDes}${cDsf}${mes}${cEvo}${cDiv}${cAno}${cConq}${lista}</div>${avisoLegal()}`;
 }
 export function depoisGuardar(animar) { depoisPainel(animar); }
 const NOMES_COR = { roxo: 'Roxo', coral: 'Coral', menta: 'Verde', azul: 'Azul', ambar: 'Amarelo', rosa: 'Rosa' };
@@ -104,7 +107,7 @@ export function vMais() {
     ${g('Contas do mês', [atalho(`data-ir="contas" ${k('boleto vencer pagar luz aluguel')}`, 'calendario', 'Contas a pagar', 'O que vence e o que já pagou'), atalho(`data-ir="vazamentos" ${k('netflix spotify assinatura cobrança repetida aumento escapando')}`, 'gota', 'Assinaturas e cobranças', 'Assinaturas, preços que subiram e cobranças repetidas'), atalho(`data-acao="organizar" ${k('extrato pix revisar organizar')}`, 'lista', 'Organizar o extrato', 'Pix sem nome e o que o Tino não reconheceu'), atalho(`data-ir="fechar" ${k('fechar resumo mês')}`, 'fechar', 'Fechar o mês', 'Um minuto para ver como foi'), atalho(`data-ir="historico" ${k('passado meses antigos')}`, 'historico', 'Histórico', 'Mês a mês, desde o começo')])}
     ${g('Renda e futuro', [atalho(`data-ir="salario" ${k('freela salário renda varia comissão caixa')}`, 'moeda', 'Renda que varia', D.salario ? `Seu salário: ${fmt0(D.salario.valor)} por mês` : 'Um salário fixo para você, mesmo ganhando diferente'), atalho(`data-ir="futuro" ${k('projeção futuro carta 10 anos')}`, 'enviar', 'Daqui a 10 anos', 'Quanto você pode ter, e uma carta do seu eu do futuro'), atalho(`data-ir="metasano" ${k('metas objetivos ano')}`, 'bandeira', 'Metas do ano', D.metasAno ? `${plural(D.metasAno.metas.length, 'meta', 'metas')} para ${D.metasAno.ano}` : 'Escolha as suas'), atalho(`data-ir="retro" data-arg="${anoR}" ${k('retrospectiva ano resumo wrapped')}`, 'fogo', `Retrospectiva ${anoR}`, 'Para onde foi o dinheiro, em poucas telas')])}
     ${g('Automático', [atalho(`data-ir="auto" ${k('telegram bot automático agenda aviso banco débito')}`, 'raio', 'Automático e Telegram', 'Contas que lançam sozinhas, avisos do banco, agenda e bot')])}
-    ${g('Aprender', [atalho(`data-ir="aprenda" ${k('aprender reserva juros tesouro cdb')}`, 'aprenda', 'Aprenda', 'Reserva, juros, Tesouro: sem complicação'), atalho(`data-ir="radar" ${k('selic ipca inflação dólar juros')}`, 'radar', 'Juros, inflação e dólar', 'Os números do Brasil hoje'), atalho(`data-ir="comparar" ${k('rende cdb poupança tesouro comparar')}`, 'comparar', 'Comparar onde guardar', 'Quanto rende em cada lugar')])}
+    ${g('Aprender', [atalho(`data-ir="aprenda" ${k('aprender reserva juros tesouro cdb')}`, 'aprenda', 'Aprenda', 'Reserva, juros, Tesouro: sem complicação'), atalho(`data-ir="radar" ${k('selic ipca inflação dólar juros')}`, 'radar', 'Juros, inflação e dólar', 'Os números do Brasil hoje'), atalho(`data-ir="onde" ${k('onde investir guardar seguro risco arriscado ações oferta cdb lci tesouro')}`, 'escudo', 'Onde guardar', 'Seguro, médio ou arriscado, e confere uma oferta'), atalho(`data-ir="comparar" ${k('rende cdb poupança tesouro comparar')}`, 'comparar', 'Comparar onde guardar', 'Quanto rende em cada lugar')])}
     ${g('O app', [atalho(`data-acao="tema" ${k('escuro claro cor tema')}`, escuro ? 'sol' : 'lua', escuro ? 'Tema claro' : 'Tema escuro', 'Muda as cores do app'), atalho(`data-acao="tutorial-de-novo" ${k('ajuda tutorial explicação')}`, 'ajuda', 'Rever as explicações', 'Cada tela se explica de novo'), atalho(`data-ir="ajustes" ${k('backup cópia dados privacidade apagar')}`, 'ajustes', 'Ajustes', 'Seus dados, cópia de segurança e privacidade')])}
   </div>${avisoLegal()}`;
 }
