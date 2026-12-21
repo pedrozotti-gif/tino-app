@@ -16,7 +16,8 @@ import json, re, secrets, sys, urllib.error, urllib.request
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-NOME = "tino-bot"
+NOME = "tino-app-bot"   # o Worker; "tino-bot" é do Tino pessoal, na mesma conta: nunca usar
+BANCO = "tino-bot"      # o banco D1 (o Tino pessoal não usa D1)
 API_CF = "https://api.cloudflare.com/client/v4"
 TABELA = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)"   # igual a TABELA em bot.js
 MODULOS = ["nuvem/bot.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js"]
@@ -78,8 +79,8 @@ def main():
             if len(contas) != 1: sys.exit("Achei " + str(len(contas)) + " contas. Ponha \"conta\": \"<Account ID>\" no segredos.json.")
             conta = contas[0]["id"]
         passo = "criar o banco de dados (D1). Confira se o token tem a permissão D1 > Edit"
-        bancos = cf("GET", f"/accounts/{conta}/d1/database?name={NOME}", tok_cf) or []
-        banco = next((x["uuid"] for x in bancos if x.get("name") == NOME), None) or cf("POST", f"/accounts/{conta}/d1/database", tok_cf, corpo={"name": NOME})["uuid"]
+        bancos = cf("GET", f"/accounts/{conta}/d1/database?name={BANCO}", tok_cf) or []
+        banco = next((x["uuid"] for x in bancos if x.get("name") == BANCO), None) or cf("POST", f"/accounts/{conta}/d1/database", tok_cf, corpo={"name": BANCO})["uuid"]
         cf("POST", f"/accounts/{conta}/d1/database/{banco}/query", tok_cf, corpo={"sql": TABELA})
         passo = "enviar o código do bot"
         segredo = secrets.token_urlsafe(32)   # o Telegram manda junto; quem não tem, não entra
