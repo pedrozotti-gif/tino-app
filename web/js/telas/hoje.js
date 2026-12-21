@@ -138,6 +138,7 @@ export function vHoje() {
     ${cartaoConferir()}
     ${cartaoPrevisao(h)}
     ${cartaoVazou(h)}
+    ${cartaoSalario(h)}
     ${pp ? `<section class="card passo-hoje c-proximo t-${COR_IC[pp.ic] || 'roxo'} ${pp.cls || ''}" aria-labelledby="hPasso"><span class="passo-ic">${ic(pp.ic, 22)}</span><div class="passo-txt"><h2 class="rotulo" id="hPasso">Próximo passo</h2><p class="passo-tit">${pp.t}</p><p class="muted">${pp.x}</p></div>${pp.b ? `<button type="button" class="btn" ${pp.b[1]}>${pp.b[0]}</button>` : ''}</section>` : ''}
     <section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">Lembretes</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 3).map(linhaLembrete).join('')}</ul>${L.length > 3 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 3, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(3).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Nada pendente. Bom dia para você!</p>`}</section>
     <button type="button" class="link link-hoje" data-ir="guardar">${ic('moeda', 18)}Ver o que você já guardou ${ic('seta', 16)}</button>
@@ -187,4 +188,15 @@ function cartaoVazou(h) {
   const V = vazamentos(S.D, h); if (!V.total) return '';
   const partes = [V.aumentos.length ? plural(V.aumentos.length, 'assinatura subiu de preço', 'assinaturas subiram de preço') : '', V.repetidas.length ? plural(V.repetidas.length, 'cobrança parece repetida', 'cobranças parecem repetidas') : ''].filter(Boolean);
   return `<button type="button" class="card vazou" data-ir="vazamentos"><span class="passo-ic t-coral">${ic('gota', 22)}</span><span class="vz-txt"><strong>O Tino achou dinheiro escapando</strong><small>${partes.join(' e ')}. Vale conferir.</small></span>${ic('seta', 18)}</button>`;
+}
+
+/* ---------- renda que varia: convite ao salário de si mesmo ---------- */
+function cartaoSalario(h) {
+  const D = S.D; if (D.guia?.tipo !== 'varia' || D.salario || (D.sugestoes?.salario || '') >= h) return '';
+  return `<section class="card lacuna" aria-labelledby="hSalC"><span class="passo-ic t-menta">${ic('moeda', 22)}</span><div class="lac-txt"><h2 id="hSalC">Sua renda varia? Tenha um salário fixo</h2><p class="muted">O Tino junta o que entra num caixa e te paga o mesmo valor todo mês. A sobra dos meses bons cobre os fracos.</p>
+    <div class="lac-acoes"><button type="button" class="btn btn-primario" data-ir="salario">Quero ver</button><button type="button" class="btn btn-fantasma" data-acao="sal-nao">Agora não</button></div></div></section>`;
+}
+export function salarioDepois() {
+  const [a, m, d] = hojeISO().split('-').map(Number), x = new Date(Date.UTC(a, m - 1, d + 60)).toISOString().slice(0, 10);
+  mudou('Combinado. Fica em Mais, quando quiser.', () => { S.D.sugestoes.salario = x; });
 }

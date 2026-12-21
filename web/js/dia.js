@@ -2,6 +2,7 @@
    Só contas, sem tela (testadas em testes/dia.test.mjs). As telas ficam em telas/hoje.js, telas/retro.js e telas/metasano.js. */
 import { hojeISO, mesDe, addMes, diasEntre, soma, aporteDoMes, resumoMes, isoDe } from './calculos.js';
 import { mesAoVivo, FIXAS, catDe } from './gastos.js';
+import { rendaDoMes } from './vida.js';
 
 const cent = v => Math.round(v * 100) / 100;
 const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -30,7 +31,7 @@ export function poteDoDia(D, hoje = hojeISO()) {
     pode = cent(v.porDia * restam);
     if (v.livre != null && v.livre < 0) pode = cent(v.livre);
   } else {
-    const renda = D.guia?.renda, fixas = fixasDoMes(D);
+    const renda = rendaDoMes(D), fixas = fixasDoMes(D);   /* com o salário de si mesmo ligado, o dia a dia usa o salário */
     if (renda > 0 && fixas != null) {
       modo = 'pote';
       const cheio = Math.max(0, renda - (D.plano.aporteMensal || 0) - fixas);

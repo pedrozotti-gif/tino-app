@@ -1034,3 +1034,29 @@ body::after { top: 0; left: 0; right: 0; height: 460px;
 .pc-vida { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .vz-topo { display: flex; align-items: center; gap: 10px; } .vz-topo h2 { font: 600 18px/1.3 var(--font-display); margin: 0; }
 form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-width: 100%; }
+
+/* ---------- salário de si mesmo, você do futuro, desafios ---------- */
+.sal-intro p { margin: 10px 0 0; } .sal-intro .btn { margin-top: 14px; }
+.sal-passos { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14.5px; }
+.sal-heroi .sal-est { font: 600 17px/1.3 var(--font-display); margin: 10px 0 2px; color: inherit; }
+.sal-hist { list-style: none; margin: 14px 0 10px; padding: 0; height: 130px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; position: relative; }
+.sal-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; height: 100%; }
+.sal-bar i { display: block; width: 100%; max-width: 36px; border-radius: 8px 8px 4px 4px; background: var(--line-strong); }
+.sal-hist::after { content: ''; position: absolute; left: 0; right: 0; bottom: var(--linha); border-top: 2px dashed var(--accent); pointer-events: none; }
+.sal-bar.bom i { background: var(--positive); }
+.sal-bar span { font-size: 12px; color: var(--text-2); height: 16px; }
+
+.carta { background: var(--surface); border: 1px solid var(--accent-line); position: relative; }
+.carta p { font-size: 16px; line-height: 1.6; margin: 0 0 12px; }
+.carta .carta-de { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent-text); font-weight: 600; margin-bottom: 16px; }
+.carta .carta-ass { margin: 18px 0 0; font-style: italic; color: var(--text-2); }
+.fut-marcos { list-style: none; margin: 14px 0 10px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fut-marcos li { display: grid; gap: 2px; padding: 12px; border-radius: 14px; background: var(--surface-2); text-align: center; }
+.fut-ano { font-size: 13px; color: var(--text-2); font-weight: 600; } .fut-marcos strong { font-size: 17px; }
+.fut-ese p { margin: 6px 0 0; } .fut-mais { font: 700 30px/1.2 var(--font-display); color: var(--positive); margin: 8px 0 14px !important; }
+
+.dsf-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap, 16px); }
+.dsf-cab { display: flex; gap: 12px; align-items: center; } .dsf-cab h3 { font: 600 17px/1.3 var(--font-display); margin: 0; } .dsf-cab p { margin: 2px 0 0; }
+.dsf .passo-ic, .atalho-ic.t-roxo, .atalho-ic.t-menta, .atalho-ic.t-coral { background: var(--t-bg); color: var(--t-fg); }
+.dsf-num { font: 700 26px/1.2 var(--font-display); margin: 14px 0 8px; } .dsf-num .muted { font-size: 15px; font-weight: 500; }
+.dsf .muted.pequeno { margin: 8px 0 0; } .dsf .vz-acoes { margin-top: 14px; }

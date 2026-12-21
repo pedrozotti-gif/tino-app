@@ -16,7 +16,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 NOME = "tino-bot"
 API_CF = "https://api.cloudflare.com/client/v4"
-MODULOS = ["nuvem/bot.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js"]
+MODULOS = ["nuvem/bot.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js"]
 COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("posso", "Posso comprar? Ex.: /posso 120"),
             ("contas", "As próximas contas a vencer"), ("desfazer", "Apaga o último gasto anotado"),
             ("avisos", "Liga ou desliga a mensagem das 9h"), ("ajuda", "Tudo o que o Tino sabe fazer")]

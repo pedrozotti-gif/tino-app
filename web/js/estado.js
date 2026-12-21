@@ -53,6 +53,9 @@ export const modelo = () => ({
   roles: [],        // rolês e vaquinhas: { id, tipo: 'role' | 'vaquinha', nome, data, pessoas: [nomes, sem você], contas: [{ id, desc, valor, pagou: 'eu' ou nome }], alvo, pagos: [nomes], fechado: data ou null }
   partilhas: [],    // assinaturas divididas: { id, nome, valor, dia, pessoas: [nomes], pagos: { 'AAAA-MM': [nomes] }, criado }
   metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar', valor, ate (mês) ou null, minimo (meses) ou null }] }
+  salario: null,    // salário de si mesmo (renda que varia): { valor, desde: 'AAAA-MM', caixa0 (o que já tinha separado) }
+  entradas: [],     // dinheiro que entrou: { id, data, valor, desc }
+  desafios: [],     // desafios de guardar: { id, tipo: '52' | 'troco' | 'sem', inicio, mult?, cat?, desejo?, feitos? (semanas), guardado? (R$), fim? }
   economias: [],   // o que a pessoa cortou com a ajuda do Tino: { id, desc, valor (por mês), data }
   vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
 });
@@ -195,6 +198,14 @@ export function normalizar(x) {
       id: m.id, tipo: m.tipo, valor: faixa(num(m.valor), 0, 1e9), ate: mesOk(m.ate) ? m.ate : null, minimo: m.minimo == null ? null : Math.round(faixa(num(m.minimo), 1, 12) ?? 10),
     })),
   };
+  D.salario = num(x.salario?.valor) > 0 && mesOk(x.salario.desde) ? { valor: Math.min(1e7, +x.salario.valor), desde: x.salario.desde, caixa0: faixa(num(x.salario.caixa0), -1e9, 1e9) ?? 0 } : null;
+  const ven = new Set();
+  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-1000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60) })).sort((a, b) => a.data.localeCompare(b.data));
+  const vdf = new Set();
+  D.desafios = lista(x.desafios).filter(d => idOk(d.id) && !vdf.has(d.id) && vdf.add(d.id) && ['52', 'troco', 'sem'].includes(d.tipo) && dataOk(d.inicio)).slice(-20).map(d => ({
+    id: d.id, tipo: d.tipo, inicio: d.inicio, ...(d.tipo === '52' ? { mult: [1, 2, 5, 10].includes(+d.mult) ? +d.mult : 1, feitos: [...new Set((Array.isArray(d.feitos) ? d.feitos : []).map(Number).filter(k => Number.isInteger(k) && k >= 1 && k <= 52))] } : {}),
+    ...(d.tipo === 'sem' && idOk(d.cat) ? { cat: d.cat } : {}), ...(idOk(d.desejo) ? { desejo: d.desejo } : {}), guardado: faixa(num(d.guardado), 0, 1e8) ?? 0, ...(dataOk(d.fim) ? { fim: d.fim } : {}),
+  })).filter(d => d.tipo !== 'sem' || d.cat);
   D.economias = lista(x.economias).filter(e => idOk(e.id) && txt(e.desc) && num(e.valor) > 0 && dataOk(e.data)).slice(-60).map(e => ({ id: e.id, desc: txt(e.desc, 60), valor: Math.min(1e6, +e.valor), data: e.data }));
   D.vistos = Object.fromEntries(Object.entries(x.vistos && typeof x.vistos === 'object' ? x.vistos : {}).filter(([k, v]) => chaveOk(k) && typeof v === 'string' && v.length <= 20).slice(-40));
   const vistos = new Set(), pad = Object.fromEntries(PAINEL_PADRAO.map(c => [c.id, c]));

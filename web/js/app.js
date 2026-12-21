@@ -13,6 +13,7 @@ import * as R from './telas/retro.js';
 import * as A from './telas/amigos.js';
 import * as AU from './telas/automatico.js';
 import * as VZ from './telas/vazamentos.js';
+import * as VI from './telas/vida.js';
 import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
 import { vRadar, vComparar, refazerComparador } from './telas/mercado.js';
 import { vAprenda } from './telas/aprenda.js';
@@ -31,7 +32,7 @@ import { APRENDA } from './aprenda.js';
 import { hojeISO } from './calculos.js';
 import { CONFIG } from './config.js';
 
-const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, vazamentos: VZ.vVazamentos, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, vazamentos: VZ.vVazamentos, salario: VI.vSalario, futuro: VI.vFuturo, desafios: VI.vDesafios, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
@@ -185,7 +186,7 @@ const ACOES = {
   'role-apagar': b => A.apagarRole(b.dataset.id), 'role-concluir': b => A.concluirRole(b.dataset.id), 'vaquinha-pagou': b => A.vaquinhaPagou(b.dataset.id, b.dataset.pessoa),
   'partilha-nova': () => A.abrirPartilha(), 'partilha-editar': b => A.abrirPartilha(b.dataset.id), 'partilha-apagar': b => A.apagarPartilha(b.dataset.id), 'partilha-pagou': b => A.partilhaPagou(b.dataset.id, b.dataset.pessoa),
   'colar': () => AU.abrirColar(), 'colar-area': () => AU.colarArea(), 'auto-ok': b => AU.autoOk(b.dataset.id), 'auto-tudo': () => AU.autoTudo(), 'auto-mudou': b => AU.autoMudou(b.dataset.id), 'auto-nao': b => AU.autoNao(b.dataset.id),
-  'vz-cancelei': b => VZ.vzCancelei(b.dataset.k), 'vz-uso': b => VZ.vzUso(b.dataset.k), 'vz-apagar': b => VZ.vzApagar(b.dataset.k), 'lac-estimar': () => H.lacEstimar(), 'lac-nada': () => H.lacNada(), 'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
+  'entrada-nova': () => VI.abrirEntrada(), 'salario-mudar': () => VI.abrirMudarSalario(), 'salario-desligar': () => VI.desligarSalario(), 'futuro-compartilhar': () => VI.compartilharFuturo(), 'desafio-novo': b => VI.abrirNovoDesafio(b.dataset.tipo), 'desafio-sem': b => VI.abrirNovoDesafio('sem', b.dataset.cat), 'dsf-semana': b => VI.semanaFeita(b.dataset.id), 'dsf-troco': b => VI.trocoSeparado(b.dataset.id), 'dsf-fim': b => VI.encerrarDesafio(b.dataset.id), 'sal-nao': () => H.salarioDepois(), 'vz-cancelei': b => VZ.vzCancelei(b.dataset.k), 'vz-uso': b => VZ.vzUso(b.dataset.k), 'vz-apagar': b => VZ.vzApagar(b.dataset.k), 'lac-estimar': () => H.lacEstimar(), 'lac-nada': () => H.lacNada(), 'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
   'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
   'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
   'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
@@ -218,7 +219,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;

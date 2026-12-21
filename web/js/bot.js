@@ -4,6 +4,7 @@
    - Sincronizar: o app manda a fatia dos dados que o bot precisa e busca o que foi anotado pelo Telegram.
    O endereço do bot fica em nuvem.json (gravado por nuvem/instalar.py). Sem ele, o recurso aparece como "em breve". */
 import { mesDe, addMes } from './calculos.js';
+import { rendaDoMes } from './vida.js';
 
 const CHAVE_BOT = 'tino-app:bot';
 
@@ -13,7 +14,7 @@ export function fatiaParaBot(D, hoje) {
   const desde = `${addMes(mesDe(hoje), -1)}-01`;
   return {
     perfil: { nome: D.perfil?.nome || '' },
-    guia: D.guia ? { renda: D.guia.renda ?? null, fixas: D.guia.fixas ?? null } : null,
+    guia: D.guia ? { renda: rendaDoMes(D) ?? null, fixas: D.guia.fixas ?? null } : null,
     plano: { aporteMensal: D.plano?.aporteMensal || 0 },
     orcamento: D.orcamento.map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
     contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {} })),
