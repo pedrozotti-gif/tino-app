@@ -7,6 +7,7 @@ import { topo, vazio, abrirDialogo, mudou, minhaCarteira, avisoLegal } from '../
 import { planoVivo, classeReserva, usouReserva } from '../guia.js';
 import { esteMes, mesNoVermelho } from './plano.js';
 import { situacaoMetas } from '../dia.js';
+import { CARTOES, depoisPainel } from './painel.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`;
 const pe = (t, antes = '') => `<div class="dlg-rodape">${antes}<button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
@@ -38,8 +39,15 @@ export function vGuardar() {
     ${atalho('data-ir="metas"', 'plano', 'Objetivos grandes', 'Casa, carro, faculdade: quanto e quando')}
     ${atalho('data-ir="metasano"', 'fogo', 'Metas do ano', D.metasAno ? `${plural(D.metasAno.metas.length, 'meta', 'metas')} para ${D.metasAno.ano}` : 'Escolha 3 ou 4 para o ano')}
     ${D.guia?.divida !== 'nao' || D.dividas.length ? atalho('data-ir="dividas"', 'recibo', 'Dívidas', 'A ordem para pagar') : ''}</ul></section>`;
-  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha entrar">${heroi}${mes}${cDes}${cAno}${lista}</div>${avisoLegal()}`;
+  /* os gráficos de antes: como o dinheiro cresceu, onde ele está e as conquistas */
+  const temMov = D.movimentos.length > 0;
+  const cEvo = temMov ? `<section class="card c-evo" aria-labelledby="hEvo"><div class="card-cab"><h2 id="hEvo">Como o seu dinheiro cresceu</h2><button type="button" class="link" data-ir="movimentos">Movimentações ${ic('seta', 16)}</button></div>
+    <div class="graf" id="grafEvo"></div><div class="legenda"><span><i style="border-color:var(--accent)"></i>${D.plano.aporteMensal > 0 ? 'Real' : 'Quanto vale'}</span><span><i class="trac" style="border-color:var(--plano)"></i>${D.plano.aporteMensal > 0 ? `Plano: ${fmt0(D.plano.aporteMensal)} por mês` : 'Quanto você colocou'}</span></div></section>` : '';
+  const cDiv = C.total > 0 ? `<section class="card c-divisao" aria-labelledby="h-divisao">${CARTOES.divisao.html(C)}</section>` : '';
+  const cConq = `<section class="card c-conquistas" aria-labelledby="h-conquistas">${CARTOES.conquistas.html(C)}</section>`;
+  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha entrar">${heroi}${cEvo}${cDiv}${mes}${cDes}${cAno}${cConq}${lista}</div>${avisoLegal()}`;
 }
+export function depoisGuardar(animar) { depoisPainel(animar); }
 const NOMES_COR = { roxo: 'Roxo', coral: 'Coral', menta: 'Verde', azul: 'Azul', ambar: 'Amarelo', rosa: 'Rosa' };
 function itemDesejo(d) {
   const f = Math.min(1, d.guardado / d.alvo), falta = Math.max(0, d.alvo - d.guardado), pronto = falta < .01, pc = Math.floor(f * 100);

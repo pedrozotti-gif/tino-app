@@ -178,7 +178,7 @@ export async function imagemRetro(p) {
   });
   if (cq.length) { y += 16; x.fillStyle = '#FFD88A'; x.font = '600 34px "DM Sans"'; x.fillText('CONQUISTAS', 90, y); y += 60;
     cq.forEach(c => { x.fillStyle = '#FFD88A'; x.beginPath(); x.arc(112, y + 24, 20, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff'; x.font = '600 42px Outfit'; x.fillText(quebra(c.t, 820)[0], 150, y); y += 70; }); }
-  const logo = new Image(); logo.src = 'marca/app/simbolo-128.png';
+  const logo = new Image(); logo.src = 'marca/app/simbolo-128.png?v=2';
   try { await logo.decode(); x.drawImage(logo, 90, 1770, 76, 76); } catch { x.fillStyle = '#5EF2C2'; x.beginPath(); x.arc(110, 1810, 14, 0, Math.PI * 2); x.fill(); }
   x.fillStyle = '#fff'; x.font = '700 52px Outfit'; x.fillText('tino', 184, 1778);
   const blob = await new Promise(k => cv.toBlob(k, 'image/png')); if (!blob) return toast('Não consegui montar a imagem.', 'erro');

@@ -34,7 +34,7 @@ const TELAS = { painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmi
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
-const simbolo = () => '<img class="simbolo" src="marca/app/simbolo-128.png" alt="" width="36" height="36">';
+const simbolo = () => '<img class="simbolo" src="marca/app/simbolo-128.png?v=2" alt="" width="36" height="36">';
 const palavra = '<svg class="palavra" viewBox="-6 -50 132 56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 -38V-11C9 -4 12.5 0 19 0H22"/><path d="M1.5 -27H20"/><path d="M34 -27V0"/><path d="M50 0V-27M50 -15.5C50 -23.5 55 -28 62 -28C69 -28 74 -23.5 74 -15.5V0"/><circle cx="101" cy="-13.5" r="13.5"/></g><circle cx="34" cy="-39.5" r="4.8" fill="var(--accent-text)"/></svg>';
 const logo = id => `<span class="marca" role="img" aria-label="${CONFIG.nome}">${simbolo(id)}${palavra}</span>`;
 
@@ -60,7 +60,7 @@ function desenhar(animar) {
   $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg);
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
-  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
@@ -184,7 +184,7 @@ const ACOES = {
   'role-apagar': b => A.apagarRole(b.dataset.id), 'role-concluir': b => A.concluirRole(b.dataset.id), 'vaquinha-pagou': b => A.vaquinhaPagou(b.dataset.id, b.dataset.pessoa),
   'partilha-nova': () => A.abrirPartilha(), 'partilha-editar': b => A.abrirPartilha(b.dataset.id), 'partilha-apagar': b => A.apagarPartilha(b.dataset.id), 'partilha-pagou': b => A.partilhaPagou(b.dataset.id, b.dataset.pessoa),
   'colar': () => AU.abrirColar(), 'colar-area': () => AU.colarArea(), 'auto-ok': b => AU.autoOk(b.dataset.id), 'auto-tudo': () => AU.autoTudo(), 'auto-mudou': b => AU.autoMudou(b.dataset.id), 'auto-nao': b => AU.autoNao(b.dataset.id),
-  'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
+  'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
   'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
   'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
   'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
@@ -286,6 +286,9 @@ if (lerPref('menu') === 'fechado') document.body.classList.add('menu-fechado');
 $('#marca').innerHTML = simbolo('l') + palavra;
 T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
 /* voltou para o app num outro dia: lança as contas que venceram */
+/* o que foi anotado pelo Telegram chega ao abrir, ao voltar para o app e a cada 2 minutos com ele aberto */
+AU.tgSync(false); setInterval(() => document.visibilityState === 'visible' && AU.tgSync(false), 120e3);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') AU.tgSync(false); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AU.rodarAuto() && atual === 'painel' && !document.querySelector('dialog[open]')) app.redesenhar(); });
 /* instalar como app: Chrome e Edge avisam que dá; o botão fica na tela Automático */
 function instalar() { const p = app.instalar; if (!p) return; app.instalar = null; p.prompt(); p.userChoice.finally(() => app.redesenhar()); }

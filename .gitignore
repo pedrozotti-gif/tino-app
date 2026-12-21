@@ -8,3 +8,5 @@
 !/README.md
 web/api/
 __pycache__/
+!/nuvem/
+nuvem/segredos.json

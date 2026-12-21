@@ -970,8 +970,9 @@ body[data-area="guardar"] { --luz1: rgba(16, 185, 129, .30); --luz2: rgba(59, 13
 [data-tema="escuro"] body[data-area="guardar"] { --luz1: rgba(16, 185, 129, .26); }
 html { background: var(--bg); }
 body, body.no-comeco { background: transparent; background-image: none; }
-body::before, body::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
-body::before { inset: 0;
+body { position: relative; }
+body::before, body::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+body::before { top: 0; left: 0; right: 0; height: min(1100px, 100%);
   background:
     radial-gradient(circle at calc(100% - 40px) 40px, transparent 150px, var(--anel) 151px, var(--anel) 186px, transparent 187px),
     radial-gradient(circle at -30px calc(100% - 120px), transparent 90px, var(--anel) 91px, var(--anel) 112px, transparent 113px),
@@ -987,3 +988,11 @@ body::after { top: 0; left: 0; right: 0; height: 460px;
 .wr .stories { margin: 0; padding: 0; width: 100%; max-width: 100%; min-width: 0; justify-self: center; }
 .wr > * { min-width: 0; }
 .wr .st-pontos { display: none; } .wr .st-nav { display: flex; justify-content: center; gap: 16px; }
+
+/* ---------- o Tino no Telegram ---------- */
+.au-bot .au-cab > div { flex: 1; min-width: 0; }
+.au-tag { display: inline-flex; margin: 4px 0 6px; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
+.au-tag.on { background: var(--positive-soft); color: var(--positive); }
+.au-ex { display: flex; gap: 6px; align-items: flex-start; font-size: 14.5px; margin: 0; }
+.au-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.au-botoes .btn { min-height: 44px; text-decoration: none; }

@@ -36,7 +36,7 @@ MAX_CODIGOS = 80
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Tino/0.1"
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json"}
-CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; "
+CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.workers.dev; object-src 'none'; "
        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 trava = threading.Lock()
 

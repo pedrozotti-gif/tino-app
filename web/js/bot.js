@@ -1,0 +1,87 @@
+/* O Tino no Telegram, do lado do app.
+   - A "conta" no bot é uma chave aleatória guardada só neste navegador (fora dos dados, para não ir em backup nem em exportação).
+   - Ligar: o app cria um código, avisa o bot e abre t.me/<bot>?start=<código>. Um toque e pronto.
+   - Sincronizar: o app manda a fatia dos dados que o bot precisa e busca o que foi anotado pelo Telegram.
+   O endereço do bot fica em nuvem.json (gravado por nuvem/instalar.py). Sem ele, o recurso aparece como "em breve". */
+import { mesDe, addMes } from './calculos.js';
+
+const CHAVE_BOT = 'tino-app:bot';
+
+/* ---------- partes puras (testadas em testes/bot-app.test.mjs) ---------- */
+/* só o que o bot usa: limites, contas, renda e os gastos do mês passado para cá (a semana do Hoje pode pegar o mês anterior) */
+export function fatiaParaBot(D, hoje) {
+  const desde = `${addMes(mesDe(hoje), -1)}-01`;
+  return {
+    perfil: { nome: D.perfil?.nome || '' },
+    guia: D.guia ? { renda: D.guia.renda ?? null, fixas: D.guia.fixas ?? null } : null,
+    plano: { aporteMensal: D.plano?.aporteMensal || 0 },
+    orcamento: D.orcamento.map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
+    contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {} })),
+    lancamentos: D.lancamentos.filter(l => l.data >= desde).map(l => ({ id: l.id, data: l.data, valor: l.valor, cat: l.cat, desc: l.desc })),
+    regrasGasto: D.regrasGasto || {},
+  };
+}
+/* junta o que veio do Telegram. Devolve os ids que o app já tem (para o bot apagar da caixa) e se algo mudou */
+export function mesclarCaixa(D, itens) {
+  const tem = new Set(D.lancamentos.map(l => l.id)), vistos = [], cats = new Set(D.orcamento.map(c => c.id));
+  let novos = 0, apagados = 0;
+  for (const i of itens || []) {
+    if (typeof i?.id !== 'string') continue;
+    vistos.push(i.id);
+    if (i.apagar) { const n = D.lancamentos.length; D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); apagados += n - D.lancamentos.length; continue; }
+    if (tem.has(i.id) || !(+i.valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.data)) continue;
+    D.lancamentos.push({ id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, cat: cats.has(i.cat) ? i.cat : 'outros', desc: String(i.desc || '').slice(0, 80), origem: 'bot' });
+    tem.add(i.id); novos++;
+  }
+  if (novos) D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
+  return { vistos, novos, apagados };
+}
+
+/* ---------- o estado do bot neste navegador ---------- */
+export const estadoBot = () => { try { return JSON.parse(localStorage.getItem(CHAVE_BOT)) || {}; } catch { return {}; } };
+const gravarBot = b => localStorage.setItem(CHAVE_BOT, JSON.stringify(b));
+const aleatorio = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+let NUVEM;
+const resumo = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + t.length; };
+export async function nuvem() {
+  if (NUVEM !== undefined) return NUVEM;
+  try { const r = await fetch('nuvem.json', { cache: 'no-store' }); const j = r.ok ? await r.json() : null; NUVEM = j?.url && j?.bot ? j : null; } catch { NUVEM = null; }
+  return NUVEM;
+}
+async function pedir(rota, corpo) {
+  const n = await nuvem(), b = estadoBot(); if (!n || !b.chave) throw new Error('sem bot');
+  const r = await fetch(`${n.url}/app/${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + b.chave }, body: JSON.stringify(corpo || {}), keepalive: true });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'O bot não respondeu.');
+  return j;
+}
+/* o link de ligar: criado antes do toque, para o navegador abrir o Telegram sem bloquear */
+export function prepararLigar(n) {
+  const b = estadoBot();
+  if (!b.chave) b.chave = aleatorio(32);
+  if (!b.codigo || Date.now() - (b.codigoEm || 0) > 50 * 60e3) { b.codigo = aleatorio(12); b.codigoEm = Date.now(); }
+  gravarBot(b);
+  return `https://t.me/${n.bot}?start=${b.codigo}`;
+}
+export async function ligar(D, hoje) {
+  const b = estadoBot();
+  await pedir('ligar', { codigo: b.codigo });
+  b.pedido = Date.now(); gravarBot(b);
+  return sincronizar(D, hoje);
+}
+/* devolve { ligado, novos, apagados } ou null quando não há bot */
+export async function sincronizar(D, hoje) {
+  const b = estadoBot(); if (!b.chave || !(await nuvem())) return null;
+  /* o KV grátis aceita poucas gravações por dia: a fatia só vai quando mudou */
+  const fatia = JSON.stringify(fatiaParaBot(D, hoje)), marca = resumo(fatia), mandar = marca !== b.enviado;
+  let r = await pedir('sync', mandar ? { fatia: JSON.parse(fatia) } : {});
+  if (!mandar && r.fatia === false) r = await pedir('sync', { fatia: JSON.parse(fatia) });  /* o bot perdeu a fatia: manda de novo */
+  { const e = estadoBot(); e.enviado = marca; gravarBot(e); }
+  const m = mesclarCaixa(D, r.caixa);
+  if (m.vistos.length) r = await pedir('sync', { vistos: m.vistos });
+  const n = estadoBot(); n.ligado = !!r.ligado; n.avisos = r.avisos !== false; n.em = Date.now(); if (r.ligado) { delete n.codigo; delete n.pedido; } gravarBot(n);
+  return { ligado: n.ligado, novos: m.novos, apagados: m.apagados };
+}
+export async function desligar() {
+  try { await pedir('desligar'); } finally { localStorage.removeItem(CHAVE_BOT); }
+}

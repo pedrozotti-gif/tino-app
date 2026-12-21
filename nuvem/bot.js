@@ -1,0 +1,249 @@
+/* =====================================================================
+   O BOT DO TINO NO TELEGRAM (um bot só, para todos os clientes). Roda na Cloudflare (Workers + KV).
+
+   Como a pessoa liga: no app, "Ligar no Telegram" cria um código e abre t.me/<bot>?start=<código>.
+   O bot recebe /start <código>, acha a conta e passa a falar só com aquele chat.
+
+   A conta não tem senha nem e-mail: o app guarda uma chave aleatória (64 letras) e manda no cabeçalho.
+   Aqui fica só o resumo dela (sha-256), então quem lê o KV não consegue se passar pelo app.
+
+   O que fica guardado (KV):
+     c:<id>  { chat, avisos, em, fatia }   fatia = o pedaço dos dados que o bot precisa (limites, contas, gastos recentes)
+     x:<id>  { itens, ultimo }             gastos anotados pelo bot que o app ainda não buscou
+     t:<chat> id                           de qual conta é esse chat
+     k:<código> id                         link de ligar, vale 1 hora
+   Variáveis: KV (Workers KV), TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
+   ===================================================================== */
+import { lerAnotacao } from '../web/js/gastos.js';
+import { poteDoDia, possoComprar } from '../web/js/dia.js';
+
+const MAX_TEXTO = 400, MAX_CAIXA = 300;
+const AJUDA = [
+  'É só me mandar o gasto do jeito que você falaria:',
+  '• uber 18,90',
+  '• mercado 52 ontem',
+  '• lanche 25 dia 12/12',
+  '',
+  'E pode perguntar:',
+  '• hoje: quanto ainda dá para gastar hoje',
+  '• posso comprar 120',
+  '• contas: as próximas contas a vencer',
+  '• desfazer: apaga o último que eu anotei',
+  '• avisos: liga ou desliga a mensagem das 9h',
+].join('\n');
+const TECLADO = { keyboard: [[{ text: 'Quanto posso gastar hoje?' }], [{ text: 'Próximas contas' }, { text: 'Ajuda' }]], resize_keyboard: true, is_persistent: true };
+
+export default {
+  async fetch(req, env, ctx) {
+    const u = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
+    try {
+      if (u.pathname === '/tg' && req.method === 'POST') {
+        if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.SEGREDO) return new Response('não', { status: 403 });
+        const upd = await req.json().catch(() => null);
+        if (upd) ctx.waitUntil(tratar(env, upd).catch(e => console.log('erro no update', e?.message)));
+        return new Response('ok');
+      }
+      if (u.pathname.startsWith('/app/') && req.method === 'POST') return await doApp(req, env, u.pathname.slice(5));
+    } catch (e) {
+      return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
+    }
+    return new Response('', { status: 404 });
+  },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(manha(env)); },
+};
+
+/* ---------- utilidades ---------- */
+const cors = () => ({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' });
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', ...cors() } });
+export const hojeBR = (ms = Date.now()) => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);
+const horaBR = (ms = Date.now()) => new Date(ms - 3 * 3600e3).getUTCHours();
+export function reais(v) {
+  const n = Math.round(Math.abs(v) * 100), int = String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), c = String(n % 100).padStart(2, '0');
+  return `${v < 0 ? '-' : ''}R$ ${int},${c}`;
+}
+const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
+const dm = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
+async function idDaChave(chave) {
+  if (!/^[a-f0-9]{64}$/.test(chave || '')) return null;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chave));
+  return [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const ler = async (env, k) => { const v = await env.KV.get(k); return v ? JSON.parse(v) : null; };
+const gravar = (env, k, v, opt) => env.KV.put(k, JSON.stringify(v), opt);
+async function tg(env, metodo, p) {
+  const r = await fetch(`https://api.telegram.org/bot${env.TG}/${metodo}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok) throw new Error(j.description || `Telegram ${r.status}`);
+  return j.result;
+}
+const dizer = (env, chat, text, extra = {}) => tg(env, 'sendMessage', { chat_id: chat, text, ...extra });
+
+/* ---------- o que vem do app ---------- */
+async function doApp(req, env, rota) {
+  const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
+  if (!id) return json({ erro: 'Chave inválida.' }, 401);
+  const corpo = await req.json().catch(() => ({}));
+  if (rota === 'ligar') {
+    const cod = String(corpo.codigo || '');
+    if (!/^[A-Za-z0-9_-]{16,40}$/.test(cod)) return json({ erro: 'Código inválido.' }, 400);
+    await env.KV.put('k:' + cod, id, { expirationTtl: 3600 });
+    return json({ bot: env.BOT });
+  }
+  const c = (await ler(env, 'c:' + id)) || { chat: null, avisos: true };
+  if (rota === 'sync') {
+    if (corpo.fatia && typeof corpo.fatia === 'object') { c.fatia = limparFatia(corpo.fatia); c.em = Date.now(); await gravar(env, 'c:' + id, c); }
+    const x = (await ler(env, 'x:' + id)) || { itens: [] }, vistos = new Set(Array.isArray(corpo.vistos) ? corpo.vistos : []);
+    if (vistos.size && x.itens.some(i => vistos.has(i.id))) { x.itens = x.itens.filter(i => !vistos.has(i.id)); await gravar(env, 'x:' + id, x); }
+    return json({ ligado: !!c.chat, avisos: c.avisos !== false, fatia: !!c.fatia, caixa: x.itens });
+  }
+  if (rota === 'desligar') {
+    if (c.chat) {
+      await env.KV.delete('t:' + c.chat);
+      await dizer(env, c.chat, 'Pronto, desliguei este chat do seu Tino. Para ligar de novo, é só tocar em "Ligar no Telegram" no app.', { reply_markup: { remove_keyboard: true } }).catch(() => {});
+    }
+    await env.KV.delete('c:' + id); await env.KV.delete('x:' + id);
+    return json({ ligado: false });
+  }
+  return json({ erro: 'Não conheço esse pedido.' }, 404);
+}
+/* só o que o bot usa, com tamanho limitado */
+function limparFatia(f) {
+  const lista = (v, n) => (Array.isArray(v) ? v : []).slice(-n);
+  return {
+    perfil: { nome: String(f.perfil?.nome || '').slice(0, 40) },
+    guia: f.guia && typeof f.guia === 'object' ? { renda: +f.guia.renda || null, fixas: f.guia.fixas == null ? null : +f.guia.fixas } : null,
+    plano: { aporteMensal: +f.plano?.aporteMensal || 0 },
+    orcamento: lista(f.orcamento, 40).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), limite: +c.limite || null })),
+    contas: lista(f.contas, 60).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), valor: +c.valor || 0, dia: +c.dia || 1, cat: String(c.cat || 'contas').slice(0, 30), pagas: c.pagas && typeof c.pagas === 'object' ? c.pagas : {} })),
+    lancamentos: lista(f.lancamentos, 1500).filter(l => /^\d{4}-\d{2}-\d{2}$/.test(l.data) && +l.valor > 0).map(l => ({ id: String(l.id).slice(0, 40), data: l.data, valor: +l.valor, cat: String(l.cat).slice(0, 30), desc: String(l.desc || '').slice(0, 80) })),
+    regrasGasto: f.regrasGasto && typeof f.regrasGasto === 'object' ? f.regrasGasto : {},
+  };
+}
+
+/* ---------- os dados de agora: o que o app mandou + o que o bot anotou depois ---------- */
+export function dadosDeAgora(c, x) {
+  const f = c?.fatia || {};
+  const D = { perfil: { nome: '' }, guia: null, plano: { aporteMensal: 0 }, orcamento: [], contas: [], lancamentos: [], regrasGasto: {}, ...structuredClone(f) };
+  const apagar = new Set((x?.itens || []).filter(i => i.apagar).map(i => i.apagar)), ja = new Set(D.lancamentos.map(l => l.id));
+  for (const i of x?.itens || []) if (!i.apagar && !ja.has(i.id)) D.lancamentos.push({ id: i.id, data: i.data, valor: i.valor, cat: i.cat, desc: i.desc, origem: 'bot' });
+  D.lancamentos = D.lancamentos.filter(l => !apagar.has(l.id));
+  return D;
+}
+const nomeCat = (D, id) => D.orcamento.find(c => c.id === id)?.nome || 'Outros';
+
+/* ---------- as mensagens do Telegram ---------- */
+export async function tratar(env, upd) {
+  if (upd.callback_query) return botao(env, upd.callback_query);
+  const m = upd.message; if (!m || m.chat?.type !== 'private' || typeof m.text !== 'string') return;
+  const chat = m.chat.id, texto = m.text.trim().slice(0, MAX_TEXTO), cmd = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (cmd.startsWith('/start')) return ligar(env, chat, texto.split(/\s+/)[1] || '');
+  const id = await env.KV.get('t:' + chat);
+  if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Automático e toque em "Ligar no Telegram".');
+  const c = await ler(env, 'c:' + id);
+  if (!c || c.chat !== chat) { await env.KV.delete('t:' + chat); return dizer(env, chat, 'Este chat não está mais ligado a um Tino. Abra o app e toque em "Ligar no Telegram".'); }
+  const x = (await ler(env, 'x:' + id)) || { itens: [] }, hoje = hojeBR();
+  if (/^\/?(ajuda|help)\b/.test(cmd)) return dizer(env, chat, AJUDA, { reply_markup: TECLADO });
+  if (/^\/?hoje\b|quanto (ainda )?(posso|da|dá) gastar|posso gastar hoje/.test(cmd)) return dizer(env, chat, textoHoje(dadosDeAgora(c, x), hoje));
+  if (/^\/?(proximas )?contas\b/.test(cmd)) return dizer(env, chat, textoContas(dadosDeAgora(c, x), hoje));
+  if (/^\/?desfazer\b/.test(cmd)) return desfazer(env, chat, id, x, x.ultimo);
+  if (/^\/?avisos?\b/.test(cmd)) { c.avisos = c.avisos === false; await gravar(env, 'c:' + id, c); return dizer(env, chat, c.avisos ? 'Combinado: todo dia às 9h eu mando quanto dá para gastar e as contas do dia.' : 'Combinado: parei a mensagem das 9h. Mande "avisos" para ligar de novo.'); }
+  if (/^\/?posso( comprar)?\b/.test(cmd)) return dizer(env, chat, textoPosso(dadosDeAgora(c, x), texto, hoje));
+  return anotar(env, chat, id, c, x, texto, hoje);
+}
+
+async function ligar(env, chat, cod) {
+  const id = /^[A-Za-z0-9_-]{16,40}$/.test(cod) ? await env.KV.get('k:' + cod) : null;
+  if (!id) return dizer(env, chat, 'Esse link de ligar já venceu (ele vale 1 hora). Abra o Tino e toque de novo em "Ligar no Telegram".');
+  const c = (await ler(env, 'c:' + id)) || { avisos: true };
+  if (c.chat && c.chat !== chat) await env.KV.delete('t:' + c.chat);
+  const antigo = await env.KV.get('t:' + chat);
+  if (antigo && antigo !== id) { const a = await ler(env, 'c:' + antigo); if (a) { a.chat = null; await gravar(env, 'c:' + antigo, a); } }
+  c.chat = chat; await gravar(env, 'c:' + id, c); await env.KV.put('t:' + chat, id); await env.KV.delete('k:' + cod);
+  const nome = c.fatia?.perfil?.nome;
+  return dizer(env, chat, `Pronto${nome ? `, ${nome}` : ''}! Agora eu sou o seu Tino aqui no Telegram.\n\n${AJUDA}`, { reply_markup: TECLADO });
+}
+
+async function anotar(env, chat, id, c, x, texto, hoje) {
+  const D = dadosDeAgora(c, x), a = lerAnotacao(texto, hoje, D.orcamento.length ? D.orcamento : [{ id: 'outros', nome: 'Outros' }], D.regrasGasto);
+  if (!a.valor) return dizer(env, chat, 'Não achei o valor. Escreva assim: mercado 52,30\n\nMande "ajuda" para ver tudo o que eu sei fazer.');
+  if (a.data > hoje) return dizer(env, chat, 'Essa data ainda não chegou. Anote quando o gasto acontecer.');
+  if (x.itens.length >= MAX_CAIXA) return dizer(env, chat, 'Tenho muita coisa guardada esperando o app. Abra o Tino uma vez para ele buscar, e depois continue anotando.');
+  const item = { id: 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: a.data, valor: a.valor, cat: a.cat, desc: maiuscula(a.desc || nomeCat(D, a.cat)).slice(0, 80), em: Date.now() };
+  x.itens.push(item); x.ultimo = item.id; await gravar(env, 'x:' + id, x);
+  const D2 = dadosDeAgora(c, x), P = poteDoDia(D2, hoje), resto = P.modo ? `\n${P.estado === 'passou' ? `Hoje passou ${reais(P.gastoHoje - P.limiteHoje)} do combinado.` : `Ainda dá ${reais(Math.max(0, P.limiteHoje - P.gastoHoje))} hoje.`}` : '';
+  return dizer(env, chat, `Anotado: ${item.desc}, ${reais(item.valor)} em ${nomeCat(D2, item.cat)}${item.data !== hoje ? ` (${dm(item.data)})` : ''}.${resto}`, { reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + item.id }]] } });
+}
+
+async function desfazer(env, chat, id, x, alvo, msg = null) {
+  if (!alvo) return dizer(env, chat, 'Não tem nada recente para desfazer.');
+  const i = x.itens.findIndex(v => v.id === alvo && !v.apagar);
+  if (i >= 0) x.itens.splice(i, 1);
+  else if (!x.itens.some(v => v.apagar === alvo)) x.itens.push({ id: 'tgx' + Date.now().toString(36), apagar: alvo });
+  else return dizer(env, chat, 'Esse já foi desfeito.');
+  if (x.ultimo === alvo) x.ultimo = null;
+  await gravar(env, 'x:' + id, x);
+  if (msg) await tg(env, 'editMessageText', { chat_id: chat, message_id: msg.message_id, text: (msg.text || '') + '\n\nDesfeito.' }).catch(() => {});
+  else return dizer(env, chat, 'Desfeito: apaguei o último gasto que eu tinha anotado.');
+}
+
+async function botao(env, q) {
+  const chat = q.message?.chat?.id, id = chat && await env.KV.get('t:' + chat);
+  await tg(env, 'answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
+  if (!id) return;
+  const [acao, alvo] = String(q.data || '').split(':');
+  if (acao === 'desfazer') { const x = (await ler(env, 'x:' + id)) || { itens: [] }; return desfazer(env, chat, id, x, alvo, q.message); }
+}
+
+/* ---------- respostas ---------- */
+export function textoHoje(D, hoje) {
+  const P = poteDoDia(D, hoje);
+  if (!P.modo) return 'Ainda não sei quanto dá por dia. No app, responda as perguntas do começo (renda e contas fixas) ou ponha limites nos gastos.';
+  const resta = Math.max(0, P.limiteHoje - P.gastoHoje);
+  const l1 = P.estado === 'acabou' ? `O dinheiro combinado para ${P.restam > 1 ? 'o resto do mês' : 'hoje'} acabou.` : P.estado === 'passou' ? `Hoje passou ${reais(P.gastoHoje - P.limiteHoje)} do combinado.` : `Ainda dá ${reais(resta)} hoje.`;
+  const l2 = P.gastoHoje > .009 ? `Você já gastou ${reais(P.gastoHoje)} hoje.` : 'Nada gasto hoje ainda.';
+  const l3 = P.amanha != null && P.estado !== 'acabou' ? `Para o resto do mês: ${reais(P.pode)}, ${reais(P.porDia)} por dia.` : '';
+  return [l1, l2, l3].filter(Boolean).join('\n');
+}
+export function textoPosso(D, texto, hoje) {
+  const a = lerAnotacao(texto.replace(/^\/?posso( comprar)?/i, ''), hoje, D.orcamento, D.regrasGasto);
+  if (!a.valor) return 'Me diga o preço. Por exemplo: posso comprar 120';
+  const r = possoComprar(D, a.valor, hoje);
+  if (!r) return 'Ainda não sei quanto dá por mês. No app, responda as perguntas do começo ou ponha limites nos gastos.';
+  if (r.cabeHoje) return `Cabe hoje: ${reais(a.valor)} está dentro dos ${reais(r.restaHoje)} que ainda dá hoje.`;
+  if (r.cabeMes) return `Hoje não cabe, mas no mês cabe. Depois dele, sobram ${reais(r.sobraMes)} para o mês${r.porDiaDepois != null ? `, ${reais(r.porDiaDepois)} por dia` : ''}.${r.diasDeFolga ? `\nEle custa uns ${String(r.diasDeFolga).replace('.', ',')} dias do seu dia a dia.` : ''}`;
+  return `Não cabe este mês: passa ${reais(r.passaMes)} do combinado. Que tal guardar para ele? No app, em Guardar, dá para criar um desejo.`;
+}
+function vencendo(D, hoje, dias = 7) {
+  const [a, m] = hoje.split('-').map(Number), mes = hoje.slice(0, 7), ult = new Date(a, m, 0).getDate(), d0 = +hoje.slice(8);
+  return D.contas.map(c => ({ ...c, d: Math.min(c.dia, ult) })).filter(c => !c.pagas?.[mes] && c.d >= d0 && c.d - d0 < dias).sort((x, y) => x.d - y.d);
+}
+export function textoContas(D, hoje) {
+  if (!D.contas.length) return 'Você ainda não tem contas cadastradas. No app, em Gastos > Contas, dá para pôr aluguel, luz, celular...';
+  const L = vencendo(D, hoje, 15), d0 = +hoje.slice(8);
+  if (!L.length) return 'Nenhuma conta para pagar nos próximos 15 dias. Tudo em dia!';
+  return 'Próximas contas:\n' + L.map(c => `• ${c.nome}: ${reais(c.valor)} ${c.d === d0 ? 'vence hoje' : c.d === d0 + 1 ? 'vence amanhã' : `dia ${c.d}`}`).join('\n');
+}
+export function textoManha(D, hoje) {
+  const d0 = +hoje.slice(8), L = vencendo(D, hoje, 2), P = poteDoDia(D, hoje);
+  const partes = [];
+  if (P.modo && P.estado !== 'acabou') partes.push(`Bom dia! Hoje dá ${reais(Math.max(0, P.limiteHoje - P.gastoHoje))} para gastar.`);
+  if (L.length) partes.push(L.map(c => `${c.nome} (${reais(c.valor)}) vence ${c.d === d0 ? 'hoje' : 'amanhã'}.`).join('\n'));
+  return partes.length ? partes.join('\n') : null;
+}
+
+/* ---------- 9h: a mensagem do dia ---------- */
+async function manha(env) {
+  if (horaBR() !== 9) return;
+  const hoje = hojeBR(); let cursor;
+  do {
+    const r = await env.KV.list({ prefix: 't:', cursor });
+    for (const k of r.keys) {
+      const chat = +k.name.slice(2), id = await env.KV.get(k.name), c = id && await ler(env, 'c:' + id);
+      if (!c || c.avisos === false || c.chat !== chat || !c.fatia) continue;
+      const t = textoManha(dadosDeAgora(c, await ler(env, 'x:' + id)), hoje);
+      if (t) await dizer(env, chat, t).catch(() => {});
+    }
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+}

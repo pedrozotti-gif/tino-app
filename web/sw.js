@@ -1,6 +1,6 @@
 /* Tino offline: sempre tenta a rede primeiro (para nunca prender uma versão velha) e, sem internet, usa a última cópia.
    Só guarda arquivos do próprio app. Os dados da pessoa ficam no navegador, fora daqui. */
-const CACHE = 'tino-v1';
+const CACHE = 'tino-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', ev => ev.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);

@@ -6,6 +6,7 @@ import { hojeISO, diasEntre } from '../calculos.js';
 import { catDe } from '../gastos.js';
 import { contasDevidas, lerAvisos, avisosNovos, quemPagou, agenda, itensAgenda } from '../automatico.js';
 import { app, topo, abrirDialogo, mudou, avisoLegal, mascote } from '../nucleo.js';
+import * as BOT from '../bot.js';
 
 const MAX_LANC = 3000;
 const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d + n), p = v => String(v).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`; };
@@ -115,6 +116,7 @@ export function vAuto() {
   const conta = c => `<li><div><strong>${esc(c.nome)}</strong><small>${fmt0(c.valor)} · todo dia ${c.dia}</small></div><button type="button" class="chip${c.auto ? ' on' : ''}" aria-pressed="${!!c.auto}" data-acao="conta-auto" data-id="${c.id}"><span class="sr-only">${esc(c.nome)}: </span>${c.auto ? `${ic('ok', 16)}Sozinha` : 'Só lembrar'}</button></li>`;
   const passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
   return `${topo('Automático', 'O que o Tino faz sozinho por você', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
+    ${secaoBot()}
     <section class="card au" aria-labelledby="hAu1"><div class="au-cab"><span class="acao-ic t-coral">${ic('calendario', 22)}</span><div><h2 id="hAu1">Contas que entram sozinhas</h2><p class="muted">No dia do vencimento, o Tino lança o gasto e pergunta na tela Hoje se caiu certo.</p></div></div>
       ${D.contas.length ? `<ul class="au-contas">${D.contas.map(conta).join('')}</ul>` : `<p class="muted">Você ainda não cadastrou contas fixas.</p><button type="button" class="btn" data-ir="contas">${ic('mais', 18)}Cadastrar contas</button>`}</section>
     <section class="card au" aria-labelledby="hAu2"><div class="au-cab"><span class="acao-ic t-azul">${ic('conversa', 22)}</span><div><h2 id="hAu2">Avisos do banco</h2><p class="muted">Chegou a notificação da compra? Copie e cole no Tino: ele tira o valor, o lugar e a data. Pix recebido de quem te devia vira pagamento.</p></div></div>
@@ -133,3 +135,48 @@ export function vAuto() {
 }
 
 export const ENVIOS = { colar: salvarColar };
+
+/* ---------- o Tino no Telegram ---------- */
+let NUVEM, ESPERA = false;
+const naTela = () => !!document.getElementById('hAu0');
+function secaoBot() {
+  if (NUVEM === undefined) BOT.nuvem().then(n => { NUVEM = n; if (n && naTela()) app.redesenhar(); });
+  const b = BOT.estadoBot(), cab = st => `<div class="au-cab"><span class="acao-ic t-azul">${ic('enviar', 22)}</span><div><h2 id="hAu0">O Tino no Telegram</h2>${st}<p class="muted">Anote um gasto mandando uma mensagem, pergunte quanto ainda dá para gastar e receba as contas do dia às 9h.</p></div></div>`;
+  const abre = `<section class="card au au-bot" aria-labelledby="hAu0">`;
+  if (!NUVEM) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
+  if (b.ligado) return `${abre}${cab(`<span class="au-tag on">${ic('ok', 14)}Ligado</span>`)}
+      <p class="au-ex muted"><span>Experimente mandar: <b>uber 18,90</b> · <b>mercado 52 ontem</b> · <b>posso comprar 120</b></span></p>
+      <div class="au-botoes"><a class="btn btn-primario" href="https://t.me/${esc(NUVEM.bot)}" target="_blank" rel="noopener">${ic('externo', 18)}Abrir o Telegram</a>
+      <button type="button" class="btn" data-acao="tg-sync">${ic('atualizar', 18)}Buscar agora</button>
+      <button type="button" class="btn btn-fantasma" data-acao="tg-desligar">Desligar</button></div>
+      <p class="muted au-obs">${ic('cadeado', 16)}O bot só recebe o necessário para responder: limites, contas e os gastos dos últimos dois meses. Investimentos e amigos ficam só aqui.</p></section>`;
+  const link = BOT.prepararLigar(NUVEM), esperando = ESPERA || b.pedido;
+  return `${abre}${cab('')}
+      ${esperando ? `<p class="au-ex">${ic('info', 16)}<span>No Telegram, toque em <b>Começar</b>. Depois volte aqui.</span></p>` : ''}
+      <div class="au-botoes"><a class="btn btn-primario" href="${link}" target="_blank" rel="noopener" data-acao="tg-ligar">${ic('enviar', 18)}${esperando ? 'Abrir o Telegram de novo' : 'Ligar no Telegram'}</a>
+      ${esperando ? `<button type="button" class="btn" data-acao="tg-sync">${ic('ok', 18)}Já toquei em Começar</button>` : ''}</div>
+      <p class="muted au-obs">${ic('cadeado', 16)}Sem senha e sem cadastro: um toque liga este app ao seu chat. Precisa ter o Telegram instalado.</p></section>`;
+}
+function juntar(r) {
+  if (!r) return;
+  if (r.novos || r.apagados) { salvar(); toast(r.novos ? `${plural(r.novos, 'gasto chegou', 'gastos chegaram')} do Telegram.` : 'Gasto desfeito no Telegram.', 'ok'); }
+}
+export function tgLigar() {
+  ESPERA = true;
+  BOT.ligar(S.D, hojeISO()).then(r => { juntar(r); if (naTela()) app.redesenhar(); })
+    .catch(() => toast('Não consegui falar com o bot. Confira a internet e tente de novo.', 'erro'));
+  setTimeout(() => naTela() && app.redesenhar(), 400);
+}
+export async function tgSync(manual = true) {
+  try {
+    const r = await BOT.sincronizar(S.D, hojeISO());
+    juntar(r);
+    if (manual) { if (r?.ligado) { ESPERA = false; toast(r.novos || r.apagados ? 'Tudo em dia.' : 'Ligado e em dia.', 'ok'); } else toast('Ainda não ligou. No Telegram, toque em Começar e tente de novo.'); }
+    if (manual || r?.novos || r?.apagados) app.redesenhar();
+    return r;
+  } catch { if (manual) toast('Não consegui falar com o bot. Confira a internet e tente de novo.', 'erro'); return null; }
+}
+export async function tgDesligar() {
+  try { await BOT.desligar(); } catch { /* o app esquece a chave mesmo sem internet */ }
+  ESPERA = false; toast('O Telegram foi desligado deste app.'); app.redesenhar();
+}

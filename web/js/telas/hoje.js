@@ -13,7 +13,7 @@ import { contasDoMes } from '../contas.js';
 import { porOrganizar } from '../gastos.js';
 import { mostraPrimeiros } from './primeiros.js';
 import { textoLembrete } from './extrato.js';
-import { poteDoDia, diasAtePagamento, retrospectiva, fixasDoMes } from '../dia.js';
+import { poteDoDia, retrospectiva, fixasDoMes } from '../dia.js';
 import { abertos, partilhaDoMes, diaDaPartilha } from '../amigos.js';
 import { cartaoConferir } from './automatico.js';
 
@@ -49,11 +49,11 @@ function heroi(P) {
       <p class="heroi-linha">${sem ? 'Seis perguntas rápidas e o Tino mostra quanto dá para gastar por dia.' : 'Quanto vai para as contas fixas? Com isso o Tino calcula quanto dá para gastar por dia.'}</p>
       <div class="heroi-acoes">${sem ? `<button type="button" class="btn btn-claro btn-largo" data-ir="plano">${ic('bandeira', 20)}Montar meu plano</button>` : `<button type="button" class="btn btn-claro btn-largo" data-acao="q-mudar" data-q="fixas">${ic('editar', 20)}Responder agora</button>`}<button type="button" class="btn btn-vidro btn-largo" data-acao="anotar">${ic('mais', 20)}Anotar gasto</button></div></section>`;
   }
-  const [tit, , cor] = ESTADOS[P.estado], resta = Math.max(0, P.limiteHoje - P.gastoHoje), pag = diasAtePagamento(S.D);
+  const [tit, , cor] = ESTADOS[P.estado], resta = Math.max(0, P.limiteHoje - P.gastoHoje);
   const [rot, valor, frase] = P.estado === 'acabou' ? (P.pode < -.5 ? ['Passou do combinado do mês', fmt0(-P.pode), `Segure o que der até o fim de ${nomeMes(P.mes)}.`] : ['Sobrou para o mês', fmt0(0), `O dinheiro do dia a dia de ${nomeMes(P.mes)} acabou.`])
     : P.estado === 'passou' ? ['Passou hoje', fmt0(P.gastoHoje - P.limiteHoje), P.amanha == null ? 'Amanhã começa um mês novo.' : P.amanha < .5 ? `O combinado de ${nomeMes(P.mes)} acabou.` : `Amanhã dá ${fmt0(P.amanha)} por dia.`]
     : ['Ainda dá hoje', fmt0(resta), P.gastoHoje > .009 ? `Você já gastou ${fmt0(P.gastoHoje)} hoje.` : 'Nada gasto hoje ainda.'];
-  const sub = [RITMO[P.ritmo], pag != null ? (pag === 0 ? 'o pagamento cai hoje' : `${plural(pag, 'dia', 'dias')} pro pagamento`) : `${plural(P.restam - 1, 'dia', 'dias')} até o fim do mês`].filter(Boolean).join(' · ');
+  const sub = [RITMO[P.ritmo], P.restam > 1 ? `${plural(P.restam - 1, 'dia', 'dias')} até o fim do mês` : 'último dia do mês'].filter(Boolean).join(' · ');
   const B = bolinhas(P.semana, P.limDia);
   return `<section class="card hoje-heroi h-${cor}" aria-labelledby="hHeroi">
     <div class="hh-topo"><span class="hh-status">${mascote(CARA[P.estado], 34)}<h2 id="hHeroi">${tit}</h2></span><button type="button" class="hh-como" data-acao="como-dia">${ic('info', 16)}Como?</button></div>
