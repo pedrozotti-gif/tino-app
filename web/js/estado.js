@@ -231,7 +231,13 @@ export function carregar() {
   }
 }
 /* devolve true se gravou. Se o navegador recusar (sem espaço, modo restrito), quem chamou avisa */
-export function salvar() { try { Armazem.gravar(S.D); S.erroDados = null; return true; } catch (e) { return false; } }
+/* quem quer saber de cada gravação (o backup, em cofre.js) se inscreve aqui */
+export const aoSalvar = new Set();
+export function salvar() {
+  try { Armazem.gravar(S.D); S.erroDados = null; } catch (e) { return false; }
+  aoSalvar.forEach(f => { try { f(); } catch (e) { /* um ouvinte com erro não impede o salvar */ } });
+  return true;
+}
 export const copia = () => JSON.stringify(S.D);
 export function restaurar(json) { S.D = normalizar(JSON.parse(json)); return salvar(); }
 

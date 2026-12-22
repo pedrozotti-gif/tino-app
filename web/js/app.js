@@ -1,5 +1,5 @@
 /* Liga tudo: navegação (com endereço e botão voltar), eventos e carga inicial */
-import { $, $$, ic, toast, parseValor, semAcento } from './util.js';
+import { $, $$, ic, esc, toast, parseValor, semAcento } from './util.js';
 import { S, carregar, salvar, modelo, exemplo, restaurar, copia, codigoOk } from './estado.js';
 import { carregarMercado } from './mercado.js';
 import { focoRosca } from './graficos.js';
@@ -35,6 +35,8 @@ import { proximoPasso, mostraPrimeiros } from './telas/primeiros.js';
 import { APRENDA } from './aprenda.js';
 import { hojeISO } from './calculos.js';
 import { CONFIG } from './config.js';
+import * as BK from './telas/backup.js';
+import * as CF from './cofre.js';
 
 const TELAS = { onde: OG.vOnde, painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, vazamentos: VZ.vVazamentos, salario: VI.vSalario, futuro: VI.vFuturo, desafios: VI.vDesafios, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
@@ -54,7 +56,8 @@ function renderNav() {
   const m = $('#btnMenu'), t = fechado ? 'Abrir o menu' : 'Recolher o menu';
   m.innerHTML = ic('recolher', 22) + `<span>${t}</span>`; m.setAttribute('aria-label', t); m.setAttribute('aria-expanded', String(!fechado));
   /* o rodapé só fala quando há algo a avisar sobre o mercado */
-  $('#ladoRodape').innerHTML = `${S.carregandoMercado ? '<span class="status"><i></i>Atualizando o mercado…</span>' : S.MERC ? '' : '<span class="status alerta"><i></i>Mercado sem dados</span>'}<span class="status"><i></i>Salvo neste navegador</span>`;
+  const bk = BK.statusCofre();
+  $('#ladoRodape').innerHTML = `${S.carregandoMercado ? '<span class="status"><i></i>Atualizando o mercado…</span>' : S.MERC ? '' : '<span class="status alerta"><i></i>Mercado sem dados</span>'}${bk ? `<button type="button" class="status status-bk${bk.alerta ? ' alerta' : ''}" data-ir="ajustes" title="${esc(bk.x)}"><i></i>${bk.t}</button>` : '<span class="status"><i></i>Salvo neste navegador</span>'}`;
 }
 /* Investir tem outra cara, e outro tutorial, para quem ainda está no passo a passo */
 const chaveTut = () => atual === 'aporte' && mostraPrimeiros() ? 'comecar' : atual;
@@ -164,7 +167,8 @@ const ACOES = {
   'ler': b => app.irPara('aprenda', b.dataset.id || null),
   'tirar-codigo': b => mudou(`${b.dataset.id} saiu da lista.`, () => { S.D.acompanhar = S.D.acompanhar.filter(c => c !== b.dataset.id); }),
   'exportar': exportar, 'exportar-csv': exportarCsv,
-  'apagar-tudo': b => pedirDeNovo(b, 'tudo', 'Apagar tudo mesmo?') && (T.recomecarTutorial(), trocarTudo(modelo(), 'Tudo apagado.')),
+  /* com o backup ligado, apagar deste aparelho também esquece o código: senão o backup traria tudo de volta */
+  'apagar-tudo': b => pedirDeNovo(b, 'tudo', CF.cofreLigado() ? 'Apagar deste aparelho? O backup fica' : 'Apagar tudo mesmo?') && (CF.desligarCofre(), T.recomecarTutorial(), trocarTudo(modelo(), 'Tudo apagado deste aparelho.')),
   'sair-exemplo': () => trocarTudo(modelo(), ''), 'ver-exemplo': () => trocarTudo(exemplo(), ''),
   'comeco-pular': () => { S.D.pronto = true; salvar(); P.largarPlano(); limparPasso(); app.irPara('painel'); app.atualizarMercado(); },
   'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
@@ -204,7 +208,7 @@ document.addEventListener('click', ev => {
   if (ev.target.id === 'dialogo') return apertou === ev.target && fecharDialogo();
   if (!b) return;
   if (b.dataset.ir) { ev.preventDefault(); return app.irPara(b.dataset.ir, b.dataset.arg || null); }
-  ACOES[b.dataset.acao]?.(b);
+  (ACOES[b.dataset.acao] || BK.ACOES[b.dataset.acao])?.(b);
 });
 function fecharMais() { const f = $('#folhaMais'); if (f && !f.hidden) { f.hidden = true; $('[data-acao="nav-mais"]').setAttribute('aria-expanded', 'false'); return true; } return false; }
 document.addEventListener('keydown', ev => {
@@ -224,7 +228,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
@@ -302,6 +306,12 @@ let tocouEm = Date.now();
 ['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, () => { tocouEm = Date.now(); }, { passive: true }));
 (function ciclo() { const ativo = Date.now() - tocouEm < 5 * 60e3; if (document.visibilityState === 'visible' && BOT_LIGADO()) AU.tgSync(false); setTimeout(ciclo, ativo ? 15e3 : 60e3); })();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') AU.tgSync(false); });
+/* backup: confere a nuvem ao abrir, ao voltar para o app e a cada minuto com ele aberto (só lê; grava quando algo muda aqui) */
+const syncCofre = () => { if (CF.cofreLigado() && document.visibilityState === 'visible') CF.sincronizarCofre().then(r => r.mudou && CF.aoMudarDeFora()); };
+CF.quandoMudarDeFora(() => { if (document.querySelector('dialog[open]') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return; app.redesenhar(); toast('Chegaram mudanças do outro aparelho.', 'ok'); });
+CF.ouvintes.add(() => { if (S.D.pronto) renderNav(); });
+syncCofre(); setInterval(syncCofre, 60e3);
+document.addEventListener('visibilitychange', syncCofre);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AU.rodarAuto() && atual === 'painel' && !document.querySelector('dialog[open]')) app.redesenhar(); });
 /* instalar como app: Chrome e Edge avisam que dá; o botão fica na tela Automático */
 function instalar() { const p = app.instalar; if (!p) return; app.instalar = null; p.prompt(); p.userChoice.finally(() => app.redesenhar()); }

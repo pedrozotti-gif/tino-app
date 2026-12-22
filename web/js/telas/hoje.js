@@ -1,5 +1,7 @@
 /* Hoje: a tela inicial. Uma resposta só (como está o dia e quanto ainda dá), o próximo passo e até três lembretes.
    O resto mora nas abas Gastos, Guardar e Mais. As contas ficam em dia.js. */
+import { temNuvem } from './backup.js';
+import { cofreLigado } from '../cofre.js';
 import { ic, esc, fmt0, nomeMes, cap, saudacao, plural, MESES, novoId } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO, mesDe, addMes, diasEntre, mesParaFechar, registroDe } from '../calculos.js';
@@ -121,6 +123,7 @@ export function lembretes(C) {
     const ant = addMes(mA, -1);
     if (D.vistos.retroMes !== ant && retrospectiva(D, ant, h)) L.push({ ic: 'historico', t: `Como foi ${nomeMes(ant)}`, x: 'O resumo do mês em quatro telas.', a: `data-ir="retro" data-arg="${ant}"` });
   }
+  if (temNuvem() && !cofreLigado() && !D.exemplo && D.lancamentos.length >= 5) L.push({ ic: 'cadeado', t: 'Ligue o backup', x: 'Para não perder seus dados e usar o Tino no celular e no computador.', a: 'data-ir="ajustes"' });
   const dia = new Date(h + 'T12:00').getDay();
   if ((dia === 0 || dia === 1) && D.vistos.semana !== h && D.lancamentos.some(l => diasEntre(l.data, h) <= 7)) L.push({ ic: 'tendencia', t: 'Sua semana em 10 segundos', x: 'Quanto foi, onde mais pesou e o que você guardou.', a: 'data-acao="ver-semana"' });
   D.desejos.filter(d => !d.comprado && d.guardado < d.alvo && d.guardado / d.alvo >= .9).slice(0, 1).forEach(d => L.push({ ic: 'coracao', t: `Falta pouco para ${esc(d.nome)}`, x: `Só ${M0(d.alvo - d.guardado)}.`, a: 'data-ir="guardar"' }));

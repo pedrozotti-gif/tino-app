@@ -1099,6 +1099,16 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
 .g-trilho.g-tempo i { background: rgba(255, 255, 255, .55); }
 .g-trilho.g-alto i { background: #FFC2B3; }
 .g-r-leg { margin: 0; font-size: 14px; color: #F3EEFF; }
+/* backup e outros aparelhos */
+.bk-status { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 var(--space-2); padding: 10px 12px; border-radius: 12px; background: var(--positive-soft); color: var(--text); }
+.bk-status > svg { flex: none; margin-top: 2px; color: var(--positive); } .bk-status.alerta { background: var(--negative-soft); } .bk-status.alerta > svg { color: var(--negative); }
+.bk-codigo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: var(--space-2) 0 var(--space-4); padding: 14px; border-radius: 14px; background: var(--surface-2); border: 1px dashed var(--line); font: 600 20px/1.2 ui-monospace, 'SFMono-Regular', Consolas, monospace; letter-spacing: .06em; text-align: center; user-select: all; }
+.bk-apoio { display: flex; gap: 8px; align-items: flex-start; } .bk-apoio > svg { flex: none; margin-top: 2px; }
+.bk-modos { display: grid; gap: var(--space-3); }
+.opcao-grande { display: grid; gap: 4px; width: 100%; min-height: 64px; padding: 14px 16px; text-align: left; border-radius: 16px; border: 1px solid var(--card-border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.opcao-grande:hover { background: var(--surface-hover); } .opcao-grande:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.opcao-grande strong { font-size: 16px; } .opcao-grande small { font-size: 14px; color: var(--text-muted); }
+.status-bk { border: 0; background: none; padding: 0; font-family: inherit; color: inherit; cursor: pointer; text-align: left; min-height: 32px; } .status-bk:hover { text-decoration: underline; }
 /* Guardar: no computador, duas colunas que empilham cada uma os seus cartões; o total, o gráfico e os atalhos ocupam a largura toda */
 .g-cols, .g-col { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
 .g-mais { display: grid; gap: var(--space-3); margin-top: var(--space-2); }

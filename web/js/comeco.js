@@ -10,5 +10,5 @@ export function vComeco(logo) {
   if (!emFluxo()) iniciarFluxo();
   const primeira = passoFluxo().i === 0;
   return `<div class="comeco comeco-perg"><div class="comeco-topo">${logo}<button type="button" class="link" data-acao="comeco-pular">Pular as perguntas</button></div>${fluxoHtml()}
-    ${primeira ? '<div class="comeco-links"><button type="button" class="link" data-acao="ver-exemplo">Ver um exemplo pronto</button><label class="link arq">Já tenho uma cópia<input type="file" id="arquivo" accept="application/json,.json"></label></div>' : ''}${avisoLegal()}</div>`;
+    ${primeira ? '<div class="comeco-links"><button type="button" class="link" data-acao="ver-exemplo">Ver um exemplo pronto</button><button type="button" class="link" data-acao="cofre-entrar">Já uso o Tino em outro aparelho</button><label class="link arq">Já tenho uma cópia<input type="file" id="arquivo" accept="application/json,.json"></label></div>' : ''}${avisoLegal()}</div>`;
 }

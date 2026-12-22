@@ -14,6 +14,7 @@
      x:<id>  { itens, ultimo }             gastos anotados pelo bot que o app ainda não buscou
      t:<chat> id                           de qual conta é esse chat
      k:<código> id                         link de ligar, vale 1 hora
+     v:<id>  { rev, em, dados }            backup dos aparelhos, cifrado no aparelho (ninguém aqui lê; ver web/js/cofre.js)
    Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
    ===================================================================== */
 import { lerAnotacao } from '../web/js/gastos.js';
@@ -21,7 +22,7 @@ import { poteDoDia, possoComprar } from '../web/js/dia.js';
 
 const MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
-const LIMITES = { chat: [20, 60e3], app: [40, 60e3] }, BALDES = new Map();
+const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3] }, BALDES = new Map();
 export function passouLimite(tipo, quem, agora = Date.now()) {
   const [max, janela] = LIMITES[tipo], k = tipo + ':' + quem, l = (BALDES.get(k) || []).filter(t => agora - t < janela);
   l.push(agora); BALDES.set(k, l);
@@ -38,6 +39,8 @@ export function loja(env) {
     get: async k => (await db.prepare('SELECT v FROM kv WHERE k = ?1 AND (expira IS NULL OR expira > ?2)').bind(k, Date.now()).first())?.v ?? null,
     put: async (k, v, opt) => { await db.prepare('INSERT INTO kv (k, v, expira) VALUES (?1, ?2, ?3) ON CONFLICT(k) DO UPDATE SET v = excluded.v, expira = excluded.expira').bind(k, v, opt?.expirationTtl ? Date.now() + opt.expirationTtl * 1000 : null).run(); },
     delete: async k => { await db.prepare('DELETE FROM kv WHERE k = ?1').bind(k).run(); },
+    /* grava só se a versão guardada ainda for a esperada, numa ordem só (dois aparelhos ao mesmo tempo: um ganha, o outro junta e tenta de novo) */
+    trocar: async (k, v, rev) => (await db.prepare("INSERT INTO kv (k, v, expira) VALUES (?1, ?2, NULL) ON CONFLICT(k) DO UPDATE SET v = excluded.v, expira = NULL WHERE json_extract(kv.v, '$.rev') = ?3").bind(k, v, rev).run()).meta?.changes > 0,
     list: async ({ prefix, cursor }) => {
       const { results } = await db.prepare('SELECT k FROM kv WHERE k > ?1 AND k < ?2 ORDER BY k LIMIT 500').bind(cursor || prefix, prefix + '\uffff').all();
       return { keys: results.map(r => ({ name: r.k })), list_complete: results.length < 500, cursor: results.at(-1)?.k };
@@ -73,6 +76,7 @@ export default {
         return new Response('ok');
       }
       if (u.pathname.startsWith('/app/') && req.method === 'POST') return await doApp(req, env, u.pathname.slice(5));
+      if (u.pathname.startsWith('/cofre/') && req.method === 'POST') return await doCofre(req, env, u.pathname.slice(7));
     } catch (e) {
       return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
     }
@@ -136,6 +140,31 @@ async function doApp(req, env, rota) {
   }
   return json({ erro: 'Não conheço esse pedido.' }, 404);
 }
+/* ---------- backup dos aparelhos: aqui só passa um bloco cifrado, com o número da versão ---------- */
+export const MAX_COFRE = 1_400_000;
+async function doCofre(req, env, rota) {
+  const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
+  if (!id) return json({ erro: 'Código inválido.' }, 401);
+  if (passouLimite('cofre', id)) return json({ erro: 'Muitos pedidos seguidos. Espere um minutinho.' }, 429);
+  const corpo = await req.json().catch(() => ({})), k = 'v:' + id, atual = await ler(env, k);
+  if (rota === 'ler') {
+    if (!atual) return json({ vazio: true, rev: 0 });
+    if (+corpo.rev === atual.rev) return json({ igual: true, rev: atual.rev, em: atual.em });
+    return json({ rev: atual.rev, em: atual.em, dados: atual.dados });
+  }
+  if (rota === 'gravar') {
+    const d = corpo.dados, rev = atual?.rev || 0;
+    if (typeof d !== 'string' || !d || d.length > MAX_COFRE || !/^[A-Za-z0-9+/]+={0,2}$/.test(d)) return json({ erro: 'Backup inválido ou grande demais.' }, 400);
+    if ((+corpo.base || 0) !== rev) return json({ rev, em: atual?.em }, 409);
+    const novo = { rev: rev + 1, em: Date.now(), dados: d };
+    if (env.KV.trocar) { if (!(await env.KV.trocar(k, JSON.stringify(novo), rev))) return json({ rev: (await ler(env, k))?.rev || 0 }, 409); }
+    else await gravar(env, k, novo);
+    return json({ rev: novo.rev, em: novo.em });
+  }
+  if (rota === 'apagar') { await env.KV.delete(k); return json({ ok: true }); }
+  return json({ erro: 'Não conheço esse pedido.' }, 404);
+}
+
 /* só o que o bot usa, com tamanho limitado */
 function limparFatia(f) {
   const lista = (v, n) => (Array.isArray(v) ? v : []).slice(-n);
