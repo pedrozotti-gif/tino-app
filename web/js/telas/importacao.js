@@ -24,7 +24,7 @@ export async function lerArquivo(arquivo, cats, I = null) {
   return { novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos: [...(I?.recebidos || []), ...G.soNovos(x.recebidos, I?.recebidos || [])],
     fora, repetidos: (I?.repetidos || 0) + repetidos, de: I && I.de < x.de ? I.de : x.de, ate: I && I.ate > x.ate ? I.ate : x.ate, mapa: I?.mapa || {} };
 }
-const chave = n => G.chaveDe(n.desc) || G.limpo(n.desc), catFinal = (I, n) => !n.certo && I.mapa[chave(n)] || n.cat;
+const chave = n => G.chaveDe(n.desc) || G.limpo(n.desc), catFinal = (I, n) => !n.certo && (I.mapa[chave(n)] || G.regraDe(chave(n), I.mapa)) || n.cat;
 /* o que a pessoa escolheu na tela passa para a revisão, para não se perder ao abrir outro arquivo */
 export function lerEscolhas(I) { $$('[data-imp]').forEach(s => { I.mapa[s.dataset.imp] = s.value; }); return I; }
 /* { lancamentos, guardados, regras } prontos para gravar. 'nada' = não é gasto: fica guardado só para não ser perguntado de novo */
@@ -54,8 +54,23 @@ function fichas(I) {
 function duvida(d, i, I, cats) {
   const gente = /^Pix para /.test(d.desc), nome = d.desc.replace(/^Pix para /, ''), corretora = nome.match(/ \(([^)]+)\)$/)?.[1], meu = ['meu', 'Minha conta ou investimento'], nada = ['nada', 'Não é gasto'], outros = cats.find(c => c.id === 'outros');
   const C = cats.filter(c => !['outros', 'pessoas'].includes(c.id)).map(c => [c.id, c.nome]), ops = gente ? [['pessoas', 'Pix para pessoas'], meu, nada, ...C, ...(outros ? [['outros', outros.nome]] : [])] : [['outros', outros?.nome || 'Outros'], ...C, meu, nada], v = I.mapa[d.chave] || d.cat;
-  return `<li><label for="imp-${i}"><strong>${esc(nome)}</strong><small>${gente ? 'Pix de ' : ''}<span class="m">${fmt(d.valor)}</span>${d.n > 1 ? `, em ${d.n} vezes` : ''}${corretora && gente ? '. Foi para uma corretora: é você investindo?' : ''}</small></label><select id="imp-${i}" data-imp="${esc(d.chave)}">${ops.map(([id, n]) => `<option value="${id}" ${id === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></li>`;
+  /* os mais comuns viram botões grandes; o resto continua na lista */
+  const rapidos = gente ? [['pessoas', 'Pix para pessoas'], meu, nada] : RAPIDOS.map(id => cats.find(c => c.id === id)).filter(Boolean).slice(0, 4).map(c => [c.id, c.nome]);
+  const mei = !gente && d.mei ? '. Pequeno negócio (MEI)' : '';
+  return `<li><label for="imp-${i}"><strong>${esc(nome)}</strong><small>${gente ? 'Pix de ' : ''}<span class="m">${fmt(d.valor)}</span>${d.n > 1 ? `, em ${d.n} vezes` : ''}${mei}${corretora && gente ? '. Foi para uma corretora: é você investindo?' : ''}</small></label><select id="imp-${i}" data-imp="${esc(d.chave)}">${ops.map(([id, n]) => `<option value="${id}" ${id === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <div class="imp-rapido" role="group" aria-label="Escolha rápida: ${esc(nome)}">${rapidos.map(([id, n]) => `<button type="button" class="imp-chip" data-imp-chip="imp-${i}" data-v="${id}" aria-pressed="${id === v}">${esc(n)}</button>`).join('')}</div></li>`;
 }
+const RAPIDOS = ['delivery', 'comida', 'transporte', 'compras', 'lazer'];
+/* botão rápido: troca a lista e avisa a tela (o mesmo caminho de quem escolhe na lista) */
+document.addEventListener('click', e => {
+  const b = e.target.closest?.('[data-imp-chip]'); if (!b) return;
+  const s = document.getElementById(b.dataset.impChip); if (!s) return;
+  s.value = b.dataset.v; s.dispatchEvent(new Event('change', { bubbles: true }));
+});
+document.addEventListener('change', e => {
+  const s = e.target; if (s?.dataset?.imp === undefined) return;
+  document.querySelectorAll(`[data-imp-chip="${s.id}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.value)));
+});
 export function revisaoHtml(I, cats, soDuvidas = false) {
   const dv = G.duvidas(I.novos), por = {}; I.novos.filter(n => n.certo && !['meu', 'nada'].includes(n.cat)).forEach(n => { const c = G.catDe(n.cat, cats); (por[c.id] ||= { c, v: 0, nomes: new Set() }).v += n.valor; por[c.id].nomes.add(n.desc); });
   const linhas = Object.values(por).sort((a, b) => b.v - a.v), curto = diasEntre(I.de, I.ate) < 25;

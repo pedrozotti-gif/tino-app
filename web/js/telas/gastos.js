@@ -145,6 +145,7 @@ function guardarImportacao() {
     const D = S.D; if (!org) Object.assign(D.extrato, { em: hojeISO(), depois: null });
     if (lancamentos.some(l => l.cat === 'pessoas')) comPessoas(D.orcamento);
     Object.assign(D.regrasGasto, regras); D.lancamentos = emOrdem([...D.lancamentos.filter(l => !org?.has(l.id)), ...lancamentos]).slice(-MAX_LANC); D.guardados = emOrdem([...D.guardados, ...guardados]).slice(-MAX_LANC);
+    G.aplicarRegras(D, regras);   // o mesmo lugar em gastos antigos, ainda sem categoria, muda junto
   });
 }
 

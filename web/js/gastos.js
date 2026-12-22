@@ -29,16 +29,16 @@ export function itensDe({ renda, gastos, falta, novos }, cats) {
 /* ---------- categoria reconhecida pelo texto ----------
    A ordem importa: "Mercado Livre" é compra, "Amazon Prime" é assinatura. */
 const REGRAS_TEXTO = [
-  ['assinaturas', /spotify|netflix|prime video|amazon prime|youtube|google (one|play|storage)|apple\.?com|icloud|disney|\bhbo\b|globoplay|deezer|crunchyroll|paramount|chatgpt|openai|canva|assinatura|streaming|academia|smart ?fit|gympass|wellhub|total ?pass/],
-  ['delivery', /ifood|rappi|ze delivery|aiqfome|uber ?eats|delivery|\bifd\b|restaur|lanch|pizz|burg|hambur|cachorr(ito|ao|o ?quente)|hot ?dog|\bgrill\b|bistro|cantina|gourmet|\bfoods?\b|temaker|esfih|crepe|tapioc|choperia|mc ?donald|\bbk\b|subway|habib|sushi|churrasc|espet|padaria|panific|cafeteria|\bcafe\b|sorvet|\bacai\b|doceria|confeit|pastel|almoco|jantar|marmit|salgad|cacau show/],
-  ['transporte', /\buber|\b99( ?app| ?pop| ?tec\w*)?\b|\btaxi\b|onibus|\bmetro\b|\btrem\b|passagem|\bposto\b|combust|gasolin|etanol|\balcool\b|diesel|ipiranga|shell|petrobras|estaciona|pedagio|sem parar|veloe|conectcar|bilhete|blablacar|buser|oficina|mecanic|\bpneu|\bipva\b|detran|seguro auto/],
-  ['compras', /mercado ?livre|mercadolivre|\bmeli\b|amazon|shopee|shein|aliexpress|temu|magalu|magazine|americanas|casas bahia|renner|riachuelo|\bcea\b|\bc&a\b|zara|marisa|centauro|netshoes|kabum|roupa|calcad|sapat|\btenis\b|presente|perfum|boticario|natura|cosmet|salao|cabel|barbear|eletro/],
-  ['comida', /mercad|super ?center|atacad|assai|carrefour|hortifru|sacolao|\bfeira\b|acougue|\bcomida\b|mercearia|quitanda|\bgas de cozinha\b/],
-  ['saude', /farmac|droga|raia|pague menos|clinic|medic|hospital|odonto|dentist|laborat|\botica\b|psicolog|terapia|plano de saude|unimed|hapvida|consulta|exame|escola|colegio|faculdade|universidad|\bcurso|udemy|hotmart|livraria|\blivro|material escolar|mensalidade/],
+  ['assinaturas', /spotify|netflix|prime video|amazon prime|youtube|google (one|play|storage)|apple\.?com|icloud|disney|\bhbo\b|globoplay|deezer|crunchyroll|paramount|chatgpt|openai|canva|assinatura|streaming|academia|smart ?fit|bluefit|selfit|gympass|wellhub|total ?pass/],
+  ['delivery', /ifood|rappi|ze delivery|aiqfome|uber ?eats|delivery|\bifd\b|restaur|lanch|pizz|burg|hambur|cachorr(ito|ao|o ?quente)|hot ?dog|\bgrill\b|bistro|cantina|gourmet|\bfoods?\b|temaker|esfih|crepe|tapioc|choperia|mc ?donald|\bbk\b|subway|habib|sushi|churrasc|espet|padaria|panific|cafeteria|\bcafe\b|sorvet|\bacai\b|doceria|confeit|pastel|almoco|jantar|marmit|salgad|cacau show|kopenhagen|brasil cacau|chocolat|lanchonete|\blanches\b|\brest\b|padoca|pao de queijo|coffee|starbucks|outback|coco bambu|madero|giraffas|\bbobs\b|spoleto|china in box|\bkfc\b|popeyes|domino|jeronimo|ragazzo|\bpoke\b|yakisoba|temaker|oriental|japones|\bbuff?et\b|\bbufe\b|self ?service|\bprato\b|cozinha|\bsabor(es)?\b|tempero|gelat|brigadeir|\bdoces?\b|\bbolos?\b|cookies|churros|pamonha|\bsucos?\b|sucaria|acaiteria|petiscaria|boteco do|kebab|\btacos?\b|mexican|\bdog\b|dogao|\bxis\b|\bpaes\b/],
+  ['transporte', /\buber|\b99( ?app| ?pop| ?tec\w*)?\b|\btaxis?\b|onibus|\bmetro\b|\btrem\b|passagem|\bposto\b|combust|gasolin|etanol|\balcool\b|diesel|ipiranga|shell|petrobras|estaciona|pedagio|sem parar|veloe|conectcar|bilhete|blablacar|buser|oficina|mecanic|\bpneu|\bipva\b|detran|seguro auto|moto ?taxi|indrive|cabify|zona azul|area azul|\bzul\b|lava ?(car|jato|rapido)/],
+  ['compras', /mercado ?livre|mercadolivre|\bmeli\b|amazon|shopee|shein|aliexpress|temu|magalu|magazine|americanas|casas bahia|renner|riachuelo|\bcea\b|\bc&a\b|zara|marisa|centauro|netshoes|kabum|roupa|calcad|sapat|\btenis\b|presente|perfum|boticario|natura|cosmet|salao|cabel|barbear|barbearia|eletro|havan|pernambucanas|hering|decathlon|leroy|tok ?stok|camicado|miniso|daiso|fast ?shop|ponto ?frio|nike|adidas|\bvans\b|papelaria|acessorios|celulares|informatica|games? store|loja de/],
+  ['comida', /mercad|super ?center|supermerc|hipermerc|atacad|assai|carrefour|hortifru|sacolao|\bfeira\b|acougue|\bcomida\b|mercearia|quitanda|\bgas de cozinha\b|pao de acucar|\bextra (super|hiper)|angeloni|zaffari|bistek|giassi|condor|muffato|savegnago|\bsonda\b|hirota|\boba\b|st ?marche|\bmakro\b|sams club|\btenda\b|guanabara|prezunic|gbarbosa|bretas|\bcomper\b|\bkoch\b|\bcarnes?\b|frigori|casa de carne|peixaria|pescados?|emporio|armazem|frutaria|fruteira|verdura|laticin|queijaria|distribuidora de alimentos|\bminimerc|\bmini ?box\b|\bmercadinho\b/],
+  ['saude', /farmac|droga|raia|pague menos|clinic|medic|hospital|odonto|dentist|laborat|\botica\b|psicolog|terapia|plano de saude|unimed|hapvida|consulta|exame|escola|colegio|faculdade|universidad|\bcurso|udemy|hotmart|livraria|\blivro|material escolar|mensalidade|panvel|nissei|ultrafarma|onofre|drogasil|\bfarma\b/],
   ['moradia', /alugue|condomin|imobiliar|quinto ?andar|\biptu\b|financiamento (imob|habit|da casa)|prestacao da casa|\bdiarista|faxin/],
   ['contas', /\bluz\b|energia|\benel\b|cemig|copel|\bcpfl\b|equatorial|neoenergia|celesc|energisa|sabesp|sanepar|copasa|saneamento|\bagua\b|\bgas\b|comgas|internet|\bfibra\b|\bclaro\b|\bvivo\b|\btim\b|telefon|celular|recarga/],
   ['familia', /pensao|mesada|creche|\bbaba\b|fralda|brinquedo|\bpet\b|petz|cobasi|petshop|veterin|\bfilh[oa]s?\b|\bmae\b|\bpai\b/],
-  ['lazer', /cinema|ingresso|sympla|eventim|\bshow\b|\bbar\b|boteco|balada|\bfesta|cervej|chopp|bebida|\bjogo|steam|playstation|xbox|nintendo|viagem|hotel|pousada|airbnb|booking|decolar|latam|\bgol\b|\bazul\b|parque|teatro|passeio|futebol|loteria|\bclube\b|\bpesca\b|\bpub\b|tabacaria|conveniencia|distribuidora de beb/],
+  ['lazer', /cinema|ingresso|sympla|eventim|\bshow\b|\bbar\b|boteco|balada|\bfesta|cervej|chopp|bebida|\bjogo|steam|playstation|xbox|nintendo|viagem|hotel|pousada|airbnb|booking|decolar|latam|\bgol\b|\bazul\b|parque|teatro|passeio|futebol|loteria|\bclube\b|\bpesca\b|\bpub\b|tabacaria|conveniencia|distribuidora de beb|cinemark|kinoplex|\buci\b|ingresso|roblox|\briot\b|garena|epic games|\bpsn\b|nuuvem|adega|\bboliche|karaoke|paintball|\bkart\b|trampolim/],
   ['parcelas', /\bparcela|\bparc\b|emprestimo|financiamento|consorcio|crediario|credito pessoal|consignado/],
 ];
 const PRONTAS = new Set([...REGRAS_TEXTO.map(x => x[0]), 'outros', 'pessoas']);
@@ -53,6 +53,7 @@ export const chaveDe = desc => limpo(desc).replace(/\([^)]*\)$/, '').replace(/[^
 /* ---------- quem recebeu ----------
    O banco escreve "Transferência enviada pelo Pix - NOME - CPF - BANCO Agência Conta". Daqui sai só o nome: CPF, agência e conta de outra pessoa não são guardados.
    pessoa = é gente, não loja. corretora = o dinheiro foi para uma corretora, então pode ser a própria pessoa investindo */
+const MEI = /^(\d{2}\.\d{3}\.\d{3})\s+(?=[A-Za-zÀ-ú])/;   // MEI: começo do CNPJ + nome do dono. É loja pequena, não Pix para alguém
 const CPF = /(?:[^\w\s]|x){3}\.\d{3}\.\d{3}.{0,3}|(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)|(?<= [-–] )[•*]{1,3}[\d.•*-]*$/i, CNPJ = /\d{2}\.\d{3}\.\d{3}\/\d{4}-?\d{0,2}/;
 const CORRETORAS = [['XP', /\bxp\b/], ['Rico', /\brico\b/], ['Clear', /\bclear\b/], ['NuInvest', /nu ?invest|easynvest/], ['Genial', /\bgenial\b/], ['Toro', /\btoro\b/], ['Ágora', /\bagora\b/], ['Órama', /\borama\b/], ['Warren', /\bwarren\b/], ['Avenue', /\bavenue\b/], ['corretora', /corretora|\b[cd]tvm\b/]];
 const ABRE = new Set(['pix', 'compra', 'pagamento', 'pagto', 'pgto', 'pag', 'transferencia', 'transf', 'debito', 'ted', 'doc', 'boleto']), MIUDAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na']);
@@ -60,7 +61,8 @@ const NEGOCIO = /\b(ltda|eireli|epp|me|sa|s\.a|comerc\w*|loja|servic\w*|institut
 const comMaiusculas = s => /[a-zà-ú]/.test(s) || !/[A-ZÀ-Ú]{4}/.test(s) ? s : s.split(' ').map((p, i) => { const l = p.toLowerCase(); return i && MIUDAS.has(limpo(l)) ? l : /[aeiouáéíóúâêôãõ]/.test(l) ? l.replace(/^[^a-zà-ú]*[a-zà-ú]/, x => x.toUpperCase()) : p; }).join(' ');
 export function quemRecebeu(bruto, saiu = true) {
   if (/^Pix (para|de) [^-]+$/.test(bruto)) { const c = bruto.match(/ \(([^)]+)\)$/)?.[1]; return { desc: bruto.slice(0, 80), pessoa: true, corretora: CORRETORAS.some(([x]) => x === c) ? c : null, cabeca: 'pix' }; }   // já veio limpo
-  const t = String(bruto ?? '').replace(/\bcp ?: ?\d+ ?- ?/i, '').replace(/([a-zà-ú])(\d{2}\/\d{2})$/i, '$1 $2').replace(/\s+/g, ' ').trim(), cnpj = t.match(CNPJ), cpf = cnpj ? null : t.match(CPF), doc = cnpj || cpf;
+  const mei = MEI.test(String(bruto ?? '').trim());
+  const t = String(bruto ?? '').trim().replace(MEI, '').replace(/\bcp ?: ?\d+ ?- ?/i, '').replace(/([a-zà-ú])(\d{2}\/\d{2})$/i, '$1 $2').replace(/\s+/g, ' ').trim(), cnpj = t.match(CNPJ), cpf = cnpj ? null : t.match(CPF), doc = cnpj || cpf;
   const base = doc ? t.slice(0, doc.index).replace(/[\s–:(-]+$/, '') : t, depois = doc ? t.slice(doc.index + doc[0].length) : '', b = limpo(base), pix = /\bpix\b|\btransf|\bted\b/.test(b);
   let nome = base, m;
   while ((m = nome.match(/^(.{2,60}?)(?:\s+[-–]|:)\s+"?(.+?)"?$/)) && !chaveDe(m[1])) nome = m[2];
@@ -69,18 +71,31 @@ export function quemRecebeu(bruto, saiu = true) {
   nome = nome.replace(/^(pg|mp|pag|ec|zp|dl|ebn|sumup|stone|ton|mercado ?pago|pagseguro|paypal|picpay)\s*\*+\s*(?=\S)/i, '').replace(/\s+(ltda|eireli|epp|s\.?\/?a\.?)\.?$/i, '').replace(/\s+ME$/, '');
   nome = nome.split(' ').map(x => (x.match(/[a-zà-ú][A-ZÀ-Ú]/g) || []).length > 1 ? x.replace(/([a-zà-ú])([A-ZÀ-Ú])/g, '$1 $2').replace(/([A-ZÀ-Ú])([A-ZÀ-Ú][a-zà-ú])/g, '$1 $2') : x).join(' ');
   const n = limpo(nome), gente = /^[a-z'. ]+$/.test(n) && n.split(' ').filter(x => x.length > 2).length >= 2 && n.split(' ').length <= 7 && !NEGOCIO.test(n) && !REGRAS_TEXTO.some(([, re]) => re.test(n));
-  const pessoa = !!nome && chaveDe(nome) !== '' && (!!cpf || (pix && !cnpj && gente)), corretora = pessoa ? CORRETORAS.find(([, re]) => re.test(limpo(depois)))?.[0] || null : null;
+  const pessoa = !mei && !!nome && chaveDe(nome) !== '' && (!!cpf || (pix && !cnpj && gente)), corretora = pessoa ? CORRETORAS.find(([, re]) => re.test(limpo(depois)))?.[0] || null : null;
   nome = comMaiusculas(nome).trim();
-  return { desc: (pessoa ? `Pix ${saiu ? 'para' : 'de'} ${nome}${corretora ? ` (${corretora})` : ''}` : nome).slice(0, 80) || 'Sem descrição', pessoa, corretora, cabeca: pessoa && nome ? b.slice(0, Math.max(0, b.length - n.length)) : b };
+  return { desc: (pessoa ? `Pix ${saiu ? 'para' : 'de'} ${nome}${corretora ? ` (${corretora})` : ''}` : nome).slice(0, 80) || 'Sem descrição', pessoa, corretora, ...(mei ? { mei: true } : {}), cabeca: pessoa && nome ? b.slice(0, Math.max(0, b.length - n.length)) : b };
 }
 /* guardado por uma versão antiga, com CPF e conta no meio do texto? */
-export const descAntiga = d => CPF.test(d) || CNPJ.test(d) || /^(transfer|compra|pix|pagamento)[^-]{0,50} - /i.test(d);
+export const descAntiga = d => MEI.test(d) || CPF.test(d) || CNPJ.test(d) || /^(transfer|compra|pix|pagamento)[^-]{0,50} - /i.test(d);
 
+/* a regra que a pessoa ensinou para este nome. Vale também para o mesmo lugar escrito um pouco diferente:
+   "refugio chapeco" ensina "refugio chapeco comerc" (uma chave começa com as palavras inteiras da outra, com 2 palavras ou 1 de 6 letras) */
+export function parecidas(a, b) {
+  if (!a || !b) return false; if (a === b) return true;
+  const v = a.split(' '), w = b.split(' '), [cur, lon] = v.length <= w.length ? [v, w] : [w, v];
+  return (cur.length >= 2 || cur[0].length >= 6) && cur.every((p, i) => p === lon[i]);
+}
+export function regraDe(k, regras = {}) {
+  if (!k) return null;
+  if (Object.hasOwn(regras, k)) return regras[k];
+  for (const [r, cat] of Object.entries(regras)) if (parecidas(k, r)) return cat;
+  return null;
+}
 /* devolve { cat, certo }. certo = false: não reconheceu. Pessoa vai para "Pix para pessoas" e corretora para 'meu' (a conta da própria pessoa), e as duas são perguntadas */
 export function reconhecer(desc, cats, regras = {}, { pessoa = false, corretora = null } = {}) {
-  const k = chaveDe(desc), t = limpo(desc);
-  if (k && Object.hasOwn(regras, k) && ['meu', 'pessoas'].includes(regras[k])) return { cat: regras[k], certo: true };
-  if (k && Object.hasOwn(regras, k) && existe(regras[k], cats)) return { cat: existe(regras[k], cats), certo: true };
+  const k = chaveDe(desc), t = limpo(desc), ensinada = regraDe(k, regras);
+  if (ensinada && ['meu', 'pessoas'].includes(ensinada)) return { cat: ensinada, certo: true };
+  if (ensinada && existe(ensinada, cats)) return { cat: existe(ensinada, cats), certo: true };
   if (pessoa) return { cat: corretora ? 'meu' : 'pessoas', certo: false };
   const exato = cats.find(c => c.id !== 'outros' && (limpo(c.nome) === t || (k && limpo(c.nome) === k)));
   if (exato) return { cat: exato.id, certo: true };
@@ -195,7 +210,7 @@ export function lerExtrato(texto, hoje) {
   const fora = {}, gastos = [], recebidos = [], guardado = [], estornos = [];
   for (const x of L) {
     if (x.data > hoje) { fora.futuro = (fora.futuro || 0) + 1; continue; }
-    const saiu = invertido ? x.v > 0 : x.v < 0, q = quemRecebeu(x.desc, saiu), motivo = naoGasto(q.cabeca), valor = cent(Math.abs(x.v)), L1 = { data: x.data, valor, desc: q.desc, ...(q.pessoa ? { pessoa: true } : {}), ...(q.corretora ? { corretora: q.corretora } : {}) };
+    const saiu = invertido ? x.v > 0 : x.v < 0, q = quemRecebeu(x.desc, saiu), motivo = naoGasto(q.cabeca), valor = cent(Math.abs(x.v)), L1 = { data: x.data, valor, desc: q.desc, ...(q.pessoa ? { pessoa: true } : {}), ...(q.corretora ? { corretora: q.corretora } : {}), ...(q.mei ? { mei: true } : {}) };
     if (motivo === 'guardado' && !cartao) guardado.push({ data: x.data, valor: saiu ? valor : -valor, desc: q.desc });
     if (!saiu) { if (!motivo) recebidos.push(L1); else if (motivo === 'devolvido' && /estorn|devolu|reembols/.test(q.cabeca)) estornos.push({ ...L1, desc: x.desc }); continue; }
     if (motivo) { fora[motivo] = (fora[motivo] || 0) + 1; continue; }
@@ -229,14 +244,24 @@ export function prepararImportacao(gastos, lancamentos, cats, regras = {}) {
   }
   return { novos, repetidos };
 }
-/* os que o Tino não reconheceu, juntos por quem recebeu, do maior para o menor */
+/* os que o Tino não reconheceu, juntos por quem recebeu (o mesmo lugar escrito de dois jeitos vira uma pergunta), do maior para o menor */
 export function duvidas(novos) {
   const G = {};
-  novos.filter(x => !x.certo).forEach(x => { const k = chaveDe(x.desc) || limpo(x.desc); (G[k] ||= { chave: k, desc: x.desc, valor: 0, n: 0, cat: x.cat }); G[k].valor = cent(G[k].valor + x.valor); G[k].n++; });
+  novos.filter(x => !x.certo).forEach(x => { const c = chaveDe(x.desc) || limpo(x.desc), k = Object.keys(G).find(g => parecidas(g, c)) || c; (G[k] ||= { chave: k, desc: x.desc, valor: 0, n: 0, cat: x.cat, ...(x.mei ? { mei: true } : {}) }); G[k].valor = cent(G[k].valor + x.valor); G[k].n++; });
   return Object.values(G).sort((a, b) => b.valor - a.valor);
 }
+/* depois de a pessoa ensinar: os gastos do extrato que estavam em "Outros" ou "Pix para pessoas" sem resposta mudam juntos. Devolve quantos */
+export function aplicarRegras(D, novas) {
+  let n = 0;
+  D.lancamentos.forEach(l => {
+    if (l.origem !== 'extrato' || !['outros', 'pessoas'].includes(l.cat)) return;
+    const cat = regraDe(chaveDe(l.desc), novas);
+    if (cat && !['meu', 'nada', l.cat].includes(cat) && existe(cat, D.orcamento) === cat) { l.cat = cat; n++; }
+  });
+  return n;
+}
 /* gastos do extrato que ficaram sem resposta: em "Outros" ou para uma pessoa, sem a pessoa ter dito o que era */
-export const porOrganizar = D => D.lancamentos.filter(l => l.origem === 'extrato' && !Object.hasOwn(D.regrasGasto, chaveDe(l.desc) || limpo(l.desc)) && ['outros', 'pessoas'].includes(catDe(l.cat, D.orcamento).id));
+export const porOrganizar = D => D.lancamentos.filter(l => l.origem === 'extrato' && regraDe(chaveDe(l.desc) || limpo(l.desc), D.regrasGasto) == null && ['outros', 'pessoas'].includes(catDe(l.cat, D.orcamento).id));
 /* o que foi para investimento ou outra conta da pessoa no mês, já descontado o que voltou */
 export const guardadoNoMes = (D, mes) => { const L = D.guardados.filter(g => !g.nada && mesDe(g.data) === mes); return { L, total: cent(soma(L.map(g => g.valor))) }; };
 /* quanto dá por mês, em cada categoria, para preencher as respostas com o extrato */
