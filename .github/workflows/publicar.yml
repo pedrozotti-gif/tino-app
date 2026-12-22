@@ -1,4 +1,4 @@
-# Versão de teste online do Tino (GitHub Pages).
+# Site do Tino: meutino.pages.dev (Cloudflare Pages) e a cópia antiga no GitHub Pages.
 # Publica a pasta web/ a cada mudança e refaz os dados do Radar a cada 3 horas.
 name: Publicar
 
@@ -23,13 +23,22 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TZ: America/Sao_Paulo
+      TEM_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && 'sim' || 'nao' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Dados do Radar
-        run: python publicar/gerar_mercado.py web/api/mercado.json "https://pedrozotti-gif.github.io/tino-app/api/mercado.json"
+        run: python publicar/gerar_mercado.py web/api/mercado.json "https://meutino.pages.dev/api/mercado.json"
+      # endereço principal: meutino.pages.dev (Cloudflare Pages). Só roda depois de nuvem/ligar_site.py guardar os segredos
+      - name: Publicar em meutino.pages.dev
+        if: env.TEM_CF == 'sim'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy web --project-name=meutino --branch=main --commit-dirty=true
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
