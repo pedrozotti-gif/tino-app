@@ -32,7 +32,7 @@ export function cartaoBackup() {
       <button type="button" class="btn btn-ghost" data-acao="cofre-desligar">Desligar neste aparelho</button><button type="button" class="btn btn-perigo" data-acao="cofre-apagar">${ic('lixo', 18)}Apagar o backup</button></div></section>`;
   if (TEM_NUVEM === false) return `<section class="card s12 c-backup" aria-labelledby="hBk">${cab}<p class="muted">Em breve: guardar seus dados na nuvem e usar o Tino no celular e no computador. Por enquanto, baixe uma cópia de vez em quando.</p></section>`;
   return `<section class="card s12 c-backup" aria-labelledby="hBk">${cab}
-    <p class="muted">Hoje seus dados ficam só neste navegador: se limpar o navegador ou trocar de celular, perde tudo. Com o backup, eles ficam guardados trancados na nuvem e você usa o Tino no celular e no computador.</p>
+    <p class="muted">Hoje seus dados ficam só neste navegador: se limpar o navegador ou trocar de celular, perde tudo. Com o backup, eles ficam guardados trancados na nuvem e você usa o Tino no celular e no computador. <a class="link" href="privacidade.html">Como funciona</a></p>
     <div class="dados-acoes"><button type="button" class="btn btn-primario" data-acao="cofre-ligar">${ic('cadeado', 18)}Ligar o backup</button><button type="button" class="btn" data-acao="cofre-entrar">Já uso o Tino em outro aparelho</button></div></section>`;
 }
 

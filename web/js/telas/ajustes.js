@@ -25,7 +25,7 @@ export function vAjustes() {
 
     </div>
     <section class="card s12 ajuste-linha" aria-labelledby="hAj"><div><h2 id="hAj" class="h2">Tutorial e aparência</h2><p class="muted">Veja de novo a explicação de cada tela ou troque entre o tema claro e o escuro.</p></div><div class="dados-acoes"><button type="button" class="btn" data-acao="tutorial-de-novo">${ic('ajuda', 18)}Ver os tutoriais de novo</button><button type="button" class="btn" data-acao="tema">${ic('lua', 18)}Trocar o tema</button></div></section>
-    <section class="card s12" aria-labelledby="hDa"><div class="card-cab"><h2 id="hDa">Cópia em arquivo</h2></div><p class="muted">Um arquivo com tudo o que você registrou, para guardar onde quiser ou abrir em outro navegador.</p>
+    <section class="card s12" aria-labelledby="hDa"><div class="card-cab"><h2 id="hDa">Cópia em arquivo</h2></div><p class="muted">Um arquivo com tudo o que você registrou, para guardar onde quiser ou abrir em outro navegador. <a class="link" href="privacidade.html">Como o Tino cuida dos seus dados</a></p>
       <div class="dados-acoes"><button type="button" class="btn" data-acao="exportar">${ic('baixar', 18)}Baixar cópia</button><label class="btn arq">${ic('subir', 18)}Abrir uma cópia<input type="file" id="arquivo" accept="application/json,.json"></label><button type="button" class="btn btn-ghost" data-acao="exportar-csv">${ic('lista', 18)}Movimentações em planilha</button><button type="button" class="btn btn-perigo" data-acao="apagar-tudo">${ic('lixo', 18)}Apagar tudo</button></div></section>
     <p class="aviso-legal s12">${CONFIG.avisoLegal}<br>${CONFIG.nome} ${CONFIG.versao}</p></div>`;
 }

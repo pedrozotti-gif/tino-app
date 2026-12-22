@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Como o Tino cuida dos seus dados.">
+<title>Privacidade · Tino</title>
+<link rel="icon" href="icone.ico?v=2">
+<link rel="stylesheet" href="css/base.css">
+<style>
+  /* página simples de leitura: usa as cores e as fontes do app (base.css) */
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 17px/1.65 var(--font-sans); }
+  main { max-width: 68ch; margin: 0 auto; padding: 32px 20px 64px; }
+  .volta { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--accent-text); font-weight: 600; text-decoration: none; }
+  .volta:hover { text-decoration: underline; }
+  .volta:focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+  h1 { font: 700 clamp(30px, 5vw, 40px)/1.15 var(--font-display); letter-spacing: -.02em; margin: 16px 0 4px; }
+  h2 { font: 650 22px/1.3 var(--font-display); margin: 40px 0 8px; }
+  .data { color: var(--text-muted); margin: 0 0 24px; font-size: 15px; }
+  .resumo { background: var(--surface); border: 1px solid var(--card-border); border-radius: 20px; padding: 20px 22px; box-shadow: var(--shadow-card); }
+  .resumo h2 { margin-top: 0; }
+  ul { padding-left: 22px; } li { margin: 6px 0; }
+  a { color: var(--accent-text); }
+  strong { font-weight: 650; }
+  .preencher { background: var(--negative-soft); color: var(--negative); padding: 1px 6px; border-radius: 6px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); white-space: normal; overflow-wrap: anywhere; }
+  th { font-weight: 650; }
+  @media (max-width: 560px) { table, thead, tbody, tr, th, td { display: block; } thead { display: none; } td { border: 0; padding: 2px 0; } tr { border-bottom: 1px solid var(--line); padding: 10px 0; } td:first-child { font-weight: 650; } }
+</style>
+</head>
+<body>
+<main>
+  <a class="volta" href="./">&larr; Voltar para o Tino</a>
+  <h1>Privacidade</h1>
+  <p class="data">Atualizada em 21 de dezembro de 2026</p>
+
+  <section class="resumo" aria-labelledby="hResumo">
+    <h2 id="hResumo">O resumo em 30 segundos</h2>
+    <ul>
+      <li>O que você anota no Tino fica <strong>no seu aparelho</strong>, no navegador.</li>
+      <li>Nada sai dele sem você ligar. Só duas coisas mandam dados para fora, e as duas são opcionais: o <strong>backup</strong> e o <strong>bot do Telegram</strong>.</li>
+      <li>O backup vai <strong>trancado</strong>: só quem tem o seu código consegue abrir. Nem quem cuida do Tino consegue ler.</li>
+      <li>O Tino <strong>não tem anúncios, não rastreia você e não vende dados</strong>. Não usa cookies.</li>
+      <li>O Tino <strong>não se conecta ao seu banco</strong> e nunca pede a sua senha do banco.</li>
+      <li>Você pode baixar ou apagar tudo quando quiser, no próprio app.</li>
+    </ul>
+  </section>
+
+  <h2>Quem cuida do Tino</h2>
+  <p>O Tino é mantido por <span class="preencher">[nome do responsável]</span>. Para qualquer pergunta sobre os seus dados, escreva para <span class="preencher">[e-mail de contato]</span>.</p>
+
+  <h2>O que fica no seu aparelho</h2>
+  <p>Tudo o que você coloca no Tino fica guardado no navegador do seu celular ou computador: seu nome ou apelido, quanto ganha, seus gastos, contas, limites, metas, desejos, o que você guarda e investe, os rachas com amigos e a sua chave Pix, se você colocar uma.</p>
+  <p>Quando você importa o extrato do banco, o arquivo é lido <strong>dentro do seu aparelho</strong>. Ele não é enviado para lugar nenhum. Das transferências, o Tino guarda só o nome: CPF, agência e conta que o banco escreve na descrição ficam de fora.</p>
+  <p>Se você limpar os dados do navegador, isso apaga o Tino deste aparelho. Por isso existem o backup e a cópia em arquivo.</p>
+
+  <h2>Backup e outros aparelhos (opcional)</h2>
+  <p>Quando você liga o backup, o Tino cria um código de 32 letras. Esse código faz duas coisas:</p>
+  <ul>
+    <li><strong>Tranca os seus dados no seu aparelho</strong>, antes de saírem dele (com criptografia AES-256).</li>
+    <li>Gera uma identificação para a nuvem achar o seu backup, sem saber de quem ele é.</li>
+  </ul>
+  <p>Na nuvem fica só o bloco trancado, o número da versão e a hora da última gravação. A chave para abrir nunca sai do seu aparelho. Por isso, <strong>se você perder o código, ninguém consegue recuperar o backup</strong>, nem quem cuida do Tino.</p>
+  <p>Você pode desligar o backup ou apagá-lo da nuvem quando quiser, em Mais &gt; Ajustes.</p>
+
+  <h2>Bot do Telegram (opcional)</h2>
+  <p>O bot serve para anotar gastos e perguntar quanto ainda dá para gastar, direto pelo Telegram. Para responder, ele precisa ler os seus números. Então, <strong>ao contrário do backup, estes dados não vão trancados</strong>. Quando você liga o bot, o Tino envia para a nuvem só o necessário:</p>
+  <ul>
+    <li>seu nome ou apelido, quanto ganha por mês, seus gastos fixos e quanto quer guardar (e em que dia);</li>
+    <li>quanto já guardou no mês, o saldo que você informou, seus limites por categoria e suas contas a pagar;</li>
+    <li>os gastos do mês atual e do mês anterior (valor, data, categoria e descrição) e as palavras que você ensinou para cada categoria.</li>
+  </ul>
+  <p>A nuvem também guarda o número do seu chat no Telegram, para saber com quem falar. As mensagens passam pelos servidores do Telegram, que tem a <a href="https://telegram.org/privacy" rel="noopener noreferrer">política de privacidade dele</a>. A chave Pix, os investimentos e os rachas com amigos <strong>não</strong> vão para o bot.</p>
+  <p>Para desligar, use o botão no app (Mais &gt; Automático). Isso apaga da nuvem os dados do bot.</p>
+
+  <h2>Quem mais participa</h2>
+  <table>
+    <thead><tr><th>Serviço</th><th>Para quê</th><th>O que ele vê</th></tr></thead>
+    <tbody>
+      <tr><td>GitHub Pages</td><td>Hospeda o site do Tino</td><td>Como qualquer site, o endereço de internet (IP) de quem acessa, nos registros técnicos dele. Não vê os seus dados.</td></tr>
+      <tr><td>Cloudflare</td><td>A nuvem do backup e do bot</td><td>O backup trancado; os dados do bot, se você ligar; e o IP de quem acessa, nos registros técnicos dele.</td></tr>
+      <tr><td>Telegram</td><td>Só se você ligar o bot</td><td>As mensagens trocadas com o bot.</td></tr>
+    </tbody>
+  </table>
+  <p>Nenhum deles recebe os seus dados para fazer propaganda, e o Tino não compartilha dados com mais ninguém.</p>
+
+  <h2>Por quanto tempo</h2>
+  <ul>
+    <li><strong>No seu aparelho:</strong> até você apagar (Mais &gt; Ajustes &gt; Apagar tudo) ou limpar o navegador.</li>
+    <li><strong>Backup:</strong> até você apagá-lo em Ajustes.</li>
+    <li><strong>Bot:</strong> até você desligá-lo. Os links de ligar o bot valem 1 hora.</li>
+  </ul>
+
+  <h2>Seus direitos (LGPD)</h2>
+  <p>A Lei Geral de Proteção de Dados (Lei 13.709/2018) garante que você pode saber quais dados existem, corrigir, levar para outro lugar e apagar. No Tino, quase tudo isso está nos seus botões:</p>
+  <ul>
+    <li><strong>Ver e corrigir:</strong> tudo aparece e pode ser mudado no próprio app.</li>
+    <li><strong>Levar para outro lugar:</strong> Ajustes &gt; Baixar cópia (um arquivo com tudo) ou Movimentações em planilha.</li>
+    <li><strong>Apagar:</strong> Ajustes &gt; Apagar tudo; Ajustes &gt; Apagar o backup; e Desligar o Telegram.</li>
+  </ul>
+  <p>Os dados opcionais (backup e bot) só são enviados porque você ligou: é com o seu consentimento, e você pode tirá-lo a qualquer momento desligando o recurso. Para qualquer outro pedido, escreva para o e-mail de contato acima.</p>
+
+  <h2>Menores de 18 anos</h2>
+  <p>O Tino foi feito para jovens. Se você tem menos de 18 anos, use com o conhecimento de um responsável. O Tino não pede documento, endereço nem dados do banco.</p>
+
+  <h2>Segurança</h2>
+  <p>O site usa conexão segura (HTTPS) e não carrega nada de outros sites: sem fontes, scripts ou rastreadores de terceiros. O backup é trancado no aparelho antes de sair. Ainda assim, nenhum sistema é perfeito: proteja o seu aparelho com senha e guarde o código do backup num lugar seguro.</p>
+
+  <h2>Sobre investimentos</h2>
+  <p>O Tino explica e faz contas com o que você informa. Ele não recomenda ações, fundos nem outros valores mobiliários e não substitui um profissional autorizado pela CVM.</p>
+
+  <h2>Mudanças nesta política</h2>
+  <p>Se algo mudar no jeito de cuidar dos seus dados, esta página será atualizada e a data no topo muda. Mudanças importantes também aparecem no app.</p>
+
+  <p><a class="volta" href="./">&larr; Voltar para o Tino</a></p>
+</main>
+</body>
+</html>
