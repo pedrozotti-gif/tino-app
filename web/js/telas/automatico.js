@@ -171,19 +171,25 @@ function juntar(r) {
 
 /* ---------- o atalho do iPhone (Central de Controle) ---------- */
 let AT_OCUPADO = false;
+/* modo de teste (Pedro montando o atalho antes do link do iCloud existir): abrir com ?atalho=teste */
+function modoTesteAtalho() {
+  try { if (/[?&]atalho=teste/.test(location.search)) localStorage.setItem('tino-app:atalho-teste', 'sim'); return localStorage.getItem('tino-app:atalho-teste') === 'sim'; } catch { return false; }
+}
 function secaoAtalho(ios) {
   if (NUVEM === undefined) BOT.nuvem().then(n => { NUVEM = n; if (n && naTelaAtalho()) app.redesenhar(); });
   const at = AT.estadoAtalho(), passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
   const cab = st => `<div class="au-cab"><span class="acao-ic t-roxo">${ic('raio', 22)}</span><div><h2 id="hAuAt">Anotar pela Central de Controle</h2>${st}<p class="muted">Gastou? Abra a Central de Controle do iPhone, toque no Tino, digite o valor e escolha a categoria. Sem abrir o app.</p></div></div>`;
   const abre = `<section class="card au au-atalho" aria-labelledby="hAuAt">`;
-  if (!NUVEM || !CONFIG.linkAtalho) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
+  const teste = !CONFIG.linkAtalho && modoTesteAtalho();
+  if (!NUVEM || (!CONFIG.linkAtalho && !teste)) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
   if (!ios && !at.chave) return `${abre}${cab('')}<p class="muted au-obs">${ic('info', 16)}Funciona no iPhone (app Atalhos). Abra o Tino no iPhone para ligar. No Android, segure o ícone do Tino e toque em <b>Anotar gasto</b>.</p></section>`;
   if (!at.chave) return `${abre}${cab('')}
       <div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="at-ligar" ${AT_OCUPADO ? 'disabled aria-busy="true"' : ''}>${ic('raio', 18)}${AT_OCUPADO ? 'Ligando…' : 'Ligar o atalho'}</button></div>
       <p class="muted au-obs">${ic('cadeado', 16)}Sem Telegram e sem cadastro. Na nuvem ficam só os nomes das suas categorias e o gasto até o Tino abrir e buscar.</p></section>`;
   return `${abre}${cab(`<span class="au-tag on">${ic('ok', 14)}Ligado</span>`)}
       <ol class="au-passos">${passo(1, 'Toque em <b>Instalar atalho</b>. A sua chave já vai copiada.')}${passo(2, 'No app Atalhos, quando ele pedir, <b>cole a chave</b> e toque em <b>Adicionar atalho</b>.')}${passo(3, 'Abra a <b>Central de Controle</b> (deslize do canto de cima à direita), toque em <b>+</b>, <b>Adicionar um controle</b>, procure <b>Atalhos</b> e escolha <b>Anotar no Tino</b>.')}</ol>
-      <div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="at-instalar">${ic('baixar', 18)}Instalar atalho</button>
+      ${teste ? `<p class="muted au-obs">${ic('info', 16)}<span>Modo de teste: copie a chave e cole no atalho que você montou.</span></p>` : ''}
+      <div class="au-botoes">${teste ? '' : `<button type="button" class="btn btn-primario" data-acao="at-instalar">${ic('baixar', 18)}Instalar atalho</button>`}
       <button type="button" class="btn" data-acao="at-copiar">${ic('copiar', 18)}Copiar a chave</button>
       <button type="button" class="btn" data-acao="at-sync">${ic('atualizar', 18)}Buscar agora</button></div>
       <details class="au-det"><summary>${ic('celular', 16)}Também no Botão de Ação e na Tela Bloqueada</summary>
