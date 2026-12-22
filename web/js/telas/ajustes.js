@@ -5,6 +5,15 @@ import { divisaoValida, hojeISO, emOrdem } from '../calculos.js';
 import { CONFIG } from '../config.js';
 import { topo } from '../nucleo.js';
 import { cartaoBackup } from './backup.js';
+import { sugestaoGuardar } from '../dia.js';
+
+/* a sugestão do Tino para "quanto guardar", pelos gastos de verdade */
+export function sugestaoHtml(D) {
+  const s = sugestaoGuardar(D, hojeISO()); if (!s) return `<p class="inteiro aj-sug muted">${ic('info', 16)}<span>Depois de um mês inteiro de gastos no Tino, ele sugere um valor pelo que você gasta de verdade.</span></p>`;
+  const base = `Você ganha ${fmt0(s.renda)} e gastou em média ${fmt0(s.gasto)} por mês ${s.meses > 1 ? `nos últimos ${s.meses} meses` : 'no mês passado'}`;
+  if (!s.valor) return `<p class="inteiro aj-sug aj-sug-alerta">${ic('info', 16)}<span>${base}: ${s.sobra < 0 ? `${fmt0(-s.sobra)} a mais do que ganha` : 'quase não sobra'}. Antes de guardar, vale ver em <button type="button" class="link" data-ir="raiox">Gastos por categoria</button> onde dá para cortar.</span></p>`;
+  return `<div class="inteiro aj-sug">${ic('bandeira', 16)}<span>${base}. Sobram uns ${fmt0(s.sobra)}: dá para guardar <strong>${fmt0(s.valor)}</strong> sem apertar.</span><button type="button" class="btn btn-p" data-acao="usar-sugestao" data-v="${s.valor}">Usar ${fmt0(s.valor)}</button></div>`;
+}
 
 export function vAjustes() {
   const D = S.D, P = D.plano;
@@ -12,10 +21,13 @@ export function vAjustes() {
     ${cartaoBackup()}
     <section class="card s7" aria-labelledby="hPl"><div class="card-cab"><h2 id="hPl">Você e seu plano</h2></div><form data-form="plano" novalidate><div class="campos c2">
       ${campo({ id: 'p-nome', rotulo: 'Como quer ser chamado', valor: D.perfil.nome, ph: 'Opcional', attrs: 'maxlength="40"', classe: 'inteiro' })}
-      ${campo({ id: 'p-aporte', rotulo: 'Quanto quer guardar por mês', tipo: 'dinheiro', valor: valorInput(P.aporteMensal), ph: 'Opcional' })}
+      ${campo({ id: 'p-aporte', rotulo: 'Quanto quer guardar por mês', tipo: 'dinheiro', valor: valorInput(P.aporteMensal), ph: 'Opcional', classe: 'inteiro' })}
+      ${sugestaoHtml(D)}
       ${campo({ id: 'p-dia', rotulo: 'Dia em que recebe', tipo: 'numero', valor: P.diaAporte ?? '', ph: 'Opcional', pre: 'dia', dica: 'o painel lembra de guardar nesse dia' })}
+      <details class="inteiro aj-mais"><summary>Mais opções</summary><div class="campos c2">
       ${campo({ id: 'p-rend', rotulo: 'Rendimento suposto', tipo: 'numero', valor: valorInput(P.rendimento), suf: '% ao ano', dica: 'acima da inflação, usado nas metas e no simulador' })}
       ${campo({ id: 'p-tol', rotulo: 'Avisar quando a divisão sair', tipo: 'numero', valor: valorInput(P.tolerancia), suf: 'pontos', dica: 'com 5, avisa se a meta é 30% e está abaixo de 25% ou acima de 35%' })}
+      </div></details>
     </div><div class="form-rodape"><button type="submit" class="btn btn-primario">${ic('ok', 18)}Salvar</button></div></form></section>
     <div class="s5 coluna">
       <section class="card" aria-labelledby="hMo"><div class="card-cab"><h2 id="hMo">Meu plano</h2><button type="button" class="link" data-ir="plano">${D.guia ? `${ic('editar', 16)}Mudar` : 'Montar'}</button></div><p class="muted">${D.guia ? `Feito para quem ganha ${fmt0(D.guia.renda)} por mês. Mude qualquer resposta quando quiser.` : 'Responda algumas perguntas e o Tino monta quanto guardar e em que ordem.'}</p></section>

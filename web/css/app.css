@@ -1195,3 +1195,16 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
 .imp-como { margin: calc(-1 * var(--space-3)) 0 var(--space-5); font-size: 14px; color: var(--text-2); } .imp-como summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--text); } .imp-como ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 8px; } .imp-como strong { color: var(--text); font-weight: 600; }
 .campo > .imp-rapido { margin: 10px 0 16px; }
 .aj-cx { margin-top: 14px; }
+/* Mais: os atalhos mais usados no topo, em quadrados */
+.mais-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.atalho-tile { flex-direction: column; align-items: flex-start; gap: 10px; min-height: 128px; padding: 14px; }
+.atalho-tile .atalho-txt { flex: none; }
+@media (min-width: 1100px) { .mais-top { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.aj-sug { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; margin: -4px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--text); font-size: 14.5px; line-height: 1.45; }
+.aj-sug > svg { flex: none; margin-top: 3px; color: var(--accent-text); }
+.aj-sug > span { flex: 1; min-width: 200px; }
+.aj-sug .btn { min-height: 44px; margin-left: 26px; }
+.aj-sug.muted { background: none; padding: 0; color: var(--text-muted); }
+.aj-sug-alerta .link { display: inline; min-height: 0; padding: 0; }
+.aj-mais > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--accent-text); font-weight: 600; }
+.aj-mais > .campos { margin-top: 8px; }

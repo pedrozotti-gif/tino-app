@@ -172,6 +172,7 @@ const ACOES = {
   'sair-exemplo': () => trocarTudo(modelo(), ''), 'ver-exemplo': () => trocarTudo(exemplo(), ''),
   'comeco-pular': () => { S.D.pronto = true; salvar(); P.largarPlano(); limparPasso(); app.irPara('painel'); app.atualizarMercado(); },
   'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
+  'usar-sugestao': b => { const c = document.getElementById('p-aporte'); if (c) { c.value = String(b.dataset.v).replace('.', ','); c.focus(); toast('Valor colocado. Toque em Salvar para confirmar.'); } },
   'organizar': () => E.abrirOrganizar(), 'extrato-guia': () => X.abrirGuia(), 'extrato-depois': () => X.lembrarDepois(),
   'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
   'q-resp': b => respondeu(b.dataset.q, b.dataset.v),

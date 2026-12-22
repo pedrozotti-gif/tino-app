@@ -1,5 +1,6 @@
 /* O plano: uma pergunta por vez. As mesmas perguntas servem ao primeiro acesso (comeco.js), à tela "Meu plano"
    de quem pulou o começo e ao botão "Mudar" de cada resposta (num diálogo). */
+import { sugestaoGuardar } from '../dia.js';
 import { $, ic, esc, campo, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtP, fmtData, plural, nomeMes, toast } from '../util.js';
 import { S, comPessoas } from '../estado.js';
 import { hojeISO, mesDe, addMes } from '../calculos.js';
@@ -112,7 +113,7 @@ const PERGUNTAS = {
       if (!Object.keys(e).length) R.objetivo = { nome, valor, prazo };
     } },
   /* só em "Meu plano" */
-  valor: { t: () => 'Quanto quer guardar por mês?', s: () => 'O plano se refaz com esse valor.', campos: () => grande(campo({ id: 'q-valor', rotulo: 'Por mês', tipo: 'dinheiro', valor: valorInput(R.valor || plano().valor || null), ph: '0' })), atalhos: () => R.valor ? [['', 'Voltar para o ritmo sugerido']] : [],
+  valor: { t: () => 'Quanto quer guardar por mês?', s: () => { const x = sugestaoGuardar(S.D); return x?.valor ? `Pelos seus gastos de verdade, dá para guardar uns ${fmt0(x.valor)} por mês sem apertar. O plano se refaz com o valor que você puser.` : 'O plano se refaz com esse valor.'; }, campos: () => grande(campo({ id: 'q-valor', rotulo: 'Por mês', tipo: 'dinheiro', valor: valorInput(R.valor || plano().valor || null), ph: '0' })), atalhos: () => R.valor ? [['', 'Voltar para o ritmo sugerido']] : [],
     ler: (v, e) => { const x = v != null ? null : num('q-valor', e); if (!e['q-valor']) R.valor = x; } },
   meses: { t: () => 'De que tamanho quer a reserva?', s: () => 'Em meses de gastos. Mais meses, mais tranquilidade e mais tempo para completar.', ops: [['', 'O Tino escolhe', '3 meses com renda fixa, 6 se varia', 'escudo'], ['3', '3 meses', '', ''], ['6', '6 meses', '', ''], ['9', '9 meses', '', ''], ['12', '12 meses', '', '']], atual: () => String(R.meses || ''), ler: v => { R.meses = +v || null; } },
   dia: { t: () => 'Em que dia você recebe?', s: () => 'O painel lembra de guardar nesse dia, antes de gastar.', campos: () => campo({ id: 'q-dia', rotulo: 'Dia do mês', tipo: 'numero', valor: R.dia ?? '', pre: 'dia' }), atalhos: () => [['', 'Não tenho um dia certo']],
