@@ -178,9 +178,9 @@ function listaRespostas(p) {
   return `<ul class="respostas">${L.map(([id, r, v, fx]) => `<li><div><small>${r}</small><strong>${v}</strong></div>${fx ? `<button type="button" class="link" data-acao="mov" data-classe="${S.D.guia?.reserva || classeReserva().id}" data-tipo="saldo">Atualizar</button>` : `<button type="button" class="link" data-acao="q-mudar" data-q="${id}" aria-label="Mudar: ${r}">Mudar</button>`}</li>`).join('')}</ul>`;
 }
 const corpoPlano = p => `<section class="card cartao-roxo plano-heroi" id="plHeroi" aria-labelledby="hPlano">${heroi(p)}</section>
-    <div class="grid plano-cols"><div class="s7 coluna"><section class="card" id="plOrigem" aria-labelledby="hOrig">${G.origemHtml(p)}</section><section class="card" aria-labelledby="hPassos"><div class="card-cab"><h2 id="hPassos">O seu caminho</h2></div><div id="plEtapas">${listaEtapas(p)}</div></section>
-      <section class="card" aria-labelledby="hOnde"><div class="card-cab"><h2 id="hOnde">Onde deixar esse dinheiro</h2></div>${ondeGuardar()}</section></div>
-      <div class="s5 coluna"><section class="card" aria-labelledby="hResp"><div class="card-cab"><h2 id="hResp">Suas respostas</h2></div><div id="plResp">${listaRespostas(p)}</div></section></div></div>`;
+    <div class="grid plano-cols"><div class="s7 coluna"><section class="card" id="plOrigem" aria-labelledby="hOrig">${G.origemHtml(p)}</section><section class="card" aria-labelledby="hPassos"><div class="card-cab"><h2 id="hPassos">O seu caminho</h2></div><div id="plEtapas">${listaEtapas(p)}</div></section></div>
+      <div class="s5 coluna"><section class="card" aria-labelledby="hResp"><div class="card-cab"><h2 id="hResp">Suas respostas</h2></div><div id="plResp">${listaRespostas(p)}</div></section>
+      <section class="card" aria-labelledby="hOnde"><div class="card-cab"><h2 id="hOnde">Onde deixar esse dinheiro</h2></div>${ondeGuardar()}</section></div></div>`;
 /* trocar o ritmo já salva */
 export function trocarRitmo(v) {
   R = vivas(); R.ritmo = v; R.valor = null; R.novos = {};

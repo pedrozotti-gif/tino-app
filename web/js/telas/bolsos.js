@@ -34,23 +34,27 @@ export function vGuardar() {
     ${desejos.length ? `<ul class="desejos">${desejos.map(itemDesejo).join('')}</ul>` : vazio('coracao', 'Juntando para alguma coisa?', 'Um tênis, um fone, uma viagem. Coloque aqui e veja quanto falta.', '')}
     ${comprados.length ? `<details class="mais"><summary>Já comprados (${comprados.length})</summary><ul class="desejos">${comprados.map(itemDesejo).join('')}</ul></details>` : ''}</section>`;
   const cAno = ano.length ? `<section class="card" aria-labelledby="hAno"><div class="card-cab"><h2 id="hAno">Metas de ${D.metasAno.ano}</h2><button type="button" class="link" data-ir="metasano">Ver ${ic('seta', 16)}</button></div><ul class="metas-mini">${ano.map(m => `<li class="mm-${m.estado}"><span>${esc(m.nome)}</span><strong>${m.curto}</strong></li>`).join('')}</ul></section>` : '';
-  const lista = `<section aria-labelledby="hMais"><h2 class="sr-only" id="hMais">Mais sobre guardar</h2><ul class="atalhos">
+  const ativos = D.desafios.filter(d => !d.fim);
+  const lista = `<section class="g-mais" aria-labelledby="hMais"><h2 id="hMais">Mais sobre guardar</h2><ul class="atalhos atalhos-grade">
     ${atalho('data-ir="plano"', 'bandeira', 'Meu plano', p ? `${fmt0(p.valor)} por mês, em etapas` : 'Monte em 5 perguntas')}
-    ${atalho('data-ir="carteira"', 'carteira', 'Onde está o dinheiro', 'Tudo o que você guardou e investiu')}
-    ${atalho('data-ir="metas"', 'plano', 'Objetivos grandes', 'Casa, carro, faculdade: quanto e quando')}
-    ${atalho('data-ir="metasano"', 'fogo', 'Metas do ano', D.metasAno ? `${plural(D.metasAno.metas.length, 'meta', 'metas')} para ${D.metasAno.ano}` : 'Escolha 3 ou 4 para o ano')}
+    ${atalho('data-ir="onde"', 'escudo', 'Onde guardar', 'Seguro, médio ou arriscado')}
+    ${atalho('data-ir="desafios"', 'raio', 'Desafios de guardar', ativos.length ? `${plural(ativos.length, 'desafio', 'desafios')} em andamento` : '52 semanas, troco do dia...')}
+    ${atalho('data-ir="metas"', 'plano', 'Objetivos grandes', 'Casa, carro, faculdade')}
+    ${ano.length ? '' : atalho('data-ir="metasano"', 'fogo', 'Metas do ano', 'Escolha 3 ou 4 para o ano')}
+    ${C.total > 0 ? '' : atalho('data-ir="carteira"', 'carteira', 'Onde está o dinheiro', 'Tudo o que você guardou')}
     ${D.guia?.divida !== 'nao' || D.dividas.length ? atalho('data-ir="dividas"', 'recibo', 'Dívidas', 'A ordem para pagar') : ''}</ul></section>`;
   /* os gráficos de antes: como o dinheiro cresceu, onde ele está e as conquistas */
   const temMov = D.movimentos.length > 0;
   const cEvo = temMov ? `<section class="card c-evo" aria-labelledby="hEvo"><div class="card-cab"><h2 id="hEvo">Como o seu dinheiro cresceu</h2><button type="button" class="link" data-ir="movimentos">Movimentações ${ic('seta', 16)}</button></div>
     <div class="graf" id="grafEvo"></div><div class="legenda"><span><i style="border-color:var(--accent)"></i>${D.plano.aporteMensal > 0 ? 'Real' : 'Quanto vale'}</span><span><i class="trac" style="border-color:var(--plano)"></i>${D.plano.aporteMensal > 0 ? `Plano: ${fmt0(D.plano.aporteMensal)} por mês` : 'Quanto você colocou'}</span></div></section>` : '';
   const cDiv = C.total > 0 ? `<section class="card c-divisao" aria-labelledby="h-divisao">${CARTOES.divisao.html(C)}</section>` : '';
-  const ativos = D.desafios.filter(d => !d.fim);
-  const cDsf = `<button type="button" class="card vazou" data-ir="desafios"><span class="passo-ic t-roxo">${ic('bandeira', 22)}</span><span class="vz-txt"><strong>Desafios de guardar</strong><small>${ativos.length ? `${plural(ativos.length, 'desafio', 'desafios')} em andamento` : '52 semanas, troco do dia, mês sem delivery...'}</small></span>${ic('seta', 18)}</button>`;
-  const cOnde = `<button type="button" class="card vazou" data-ir="onde"><span class="passo-ic t-menta">${ic('escudo', 22)}</span><span class="vz-txt"><strong>Onde guardar</strong><small>Mais seguro, médio ou arriscado: o que existe em cada nível</small></span>${ic('seta', 18)}</button>`;
   const pc1 = primeiraCompra(), cComeco = pc1 && !D.exemplo && diasEntre(pc1, hojeISO()) <= 30 ? `<section class="card cartao-lilas c-comeco" aria-labelledby="hCom"><span class="vazio-ic">${ic('bandeira', 24)}</span><div><h2 id="hCom">Você começou a investir</h2><p class="muted">O passo mais difícil já foi. Quer contar pros amigos?</p></div><button type="button" class="btn btn-fantasma" data-acao="postar-comeco">${ic('compartilhar', 18)}Postar</button></section>` : '';
   const cConq = `<section class="card c-conquistas" aria-labelledby="h-conquistas">${CARTOES.conquistas.html(C)}</section>`;
-  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha tela-2col entrar">${heroi}${cComeco}${cOnde}${cDes}${cDsf}${mes}${cEvo}${cDiv}${cAno}${cConq}${lista}</div>`;
+  /* esquerda: o que fazer no mês e onde o dinheiro está; direita: desejos e conquistas. Cada coluna empilha, sem buraco entre elas */
+  let esq = [mes, cDiv, cAno].filter(Boolean), dir = [cDes, cConq];
+  if (!esq.length) { esq = [cDes]; dir = [cConq]; }
+  return `${topo('Guardar', 'O que você já tem e o que está juntando')}<div class="tela-pilha guardar-tela entrar">${heroi}${cComeco}
+    <div class="g-cols"><div class="g-col">${esq.join('')}</div><div class="g-col">${dir.join('')}</div></div>${cEvo}${lista}</div>`;
 }
 export function depoisGuardar(animar) { depoisPainel(animar); }
 const NOMES_COR = { roxo: 'Roxo', coral: 'Coral', menta: 'Verde', azul: 'Azul', ambar: 'Amarelo', rosa: 'Rosa' };
