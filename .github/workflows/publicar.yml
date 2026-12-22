@@ -34,7 +34,7 @@ jobs:
       # endereço principal: meutino.pages.dev (Cloudflare Pages). Só roda depois de nuvem/ligar_site.py guardar os segredos
       - name: Publicar em meutino.pages.dev
         if: env.TEM_CF == 'sim'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd   # v3, travada no commit: uma troca na tag não chega ao token
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

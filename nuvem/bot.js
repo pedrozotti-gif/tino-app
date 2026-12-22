@@ -66,8 +66,20 @@ const TECLADO = { keyboard: [[{ text: 'Quanto posso gastar hoje?' }], [{ text: '
 
 export default {
   async fetch(req, envBruto, ctx) {
+    const res = await atender(req, envBruto, ctx);
+    /* só o próprio Tino (o site e o servidor local) pode chamar daqui de dentro de um navegador */
+    const o = req.headers.get('Origin') || '';
+    if (ORIGENS.test(o)) { res.headers.set('Access-Control-Allow-Origin', o); res.headers.set('Vary', 'Origin'); }
+    return res;
+  },
+  async scheduled(ev, envBruto, ctx) { const env = comLoja(envBruto); ctx.waitUntil(manha(env).finally(() => env.KV.limpar?.())); },
+};
+export const ORIGENS = /^(https:\/\/([a-z0-9-]+\.)?meutino\.pages\.dev|https:\/\/pedrozotti-gif\.github\.io|http:\/\/(localhost|127\.0\.0\.1):\d{2,5})$/;
+const MAX_PEDIDO = 2_000_000;
+async function atender(req, envBruto, ctx) {
     const u = new URL(req.url), env = comLoja(envBruto);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors() });
+    if (+(req.headers.get('Content-Length') || 0) > MAX_PEDIDO) return json({ erro: 'Pedido grande demais.' }, 413);
     try {
       if (u.pathname === '/tg' && req.method === 'POST') {
         if (req.headers.get('X-Telegram-Bot-Api-Secret-Token') !== env.SEGREDO) return new Response('não', { status: 403 });
@@ -81,13 +93,11 @@ export default {
       return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
     }
     return new Response('', { status: 404 });
-  },
-  async scheduled(ev, envBruto, ctx) { const env = comLoja(envBruto); ctx.waitUntil(manha(env).finally(() => env.KV.limpar?.())); },
-};
+}
 
 /* ---------- utilidades ---------- */
-const cors = () => ({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' });
-const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', ...cors() } });
+const cors = () => ({ 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' });
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors() } });
 export const hojeBR = (ms = Date.now()) => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);
 const horaBR = (ms = Date.now()) => new Date(ms - 3 * 3600e3).getUTCHours();
 export function reais(v) {
