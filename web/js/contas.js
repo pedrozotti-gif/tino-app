@@ -30,7 +30,9 @@ export function saldoAgora(D, hoje) {
   /* sem a lista ja (saldo antigo), o que foi anotado no próprio dia conta como já incluído */
   const ja = x.ja ? new Set(x.ja) : null, depois = soma(D.lancamentos.filter(l => l.origem !== 'extrato' && l.data <= hoje && (l.data > x.em || (ja && l.data === x.em && !ja.has(l.id)))).map(l => l.valor)), dia = D.plano.diaAporte;
   const recebeu = !!dia && [mesDe(x.em), mesDe(hoje)].some(m => { const d = venceEm(m, dia); return d > x.em && d <= hoje; });
-  return { valor: cent(x.valor - depois), em: x.em, velho: recebeu || diasEntre(x.em, hoje) > 7 };
+  /* o que entrou depois do saldo (Pix de alguém, um extra, um pagamento anotado) soma. O que veio de extrato não: o saldo informado já é a verdade */
+  const entrou = soma((D.entradas || []).filter(e => e.origem !== 'extrato' && e.data <= hoje && (e.data > x.em || (ja && e.data === x.em && !ja.has(e.id)))).map(e => e.valor));
+  return { valor: cent(x.valor - depois + entrou), em: x.em, velho: recebeu || diasEntre(x.em, hoje) > 7 };
 }
 /* daqui até o salário (ou até o fim do mês): contas em aberto, quanto sobra e quanto dá por dia */
 export function ateReceber(D, hoje) {

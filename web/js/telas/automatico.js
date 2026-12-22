@@ -73,23 +73,26 @@ export async function colarArea() {
 export function mexeuColar() {
   const D = S.D, el = $('#clLista'); if (!el) return;
   const r = lerAvisos($('#cl-txt').value, hojeISO(), D.orcamento, D.regrasGasto);
-  ULT = { ...r, itens: avisosNovos(r.itens, D.lancamentos).map(x => ({ ...x, paga: quemPagou(D.racha, x) })) };
+  ULT = { ...r, itens: avisosNovos(r.itens, D.lancamentos).map(x => ({ ...x, paga: quemPagou(D.racha, x), ...(x.tipo === 'entrou' && (D.entradas || []).some(e => Math.abs(e.valor - x.valor) < .005 && Math.abs(diasEntre(e.data, x.data)) <= 1) ? { repetido: true } : {}) })) };
   const linha = (x, i) => x.tipo === 'gasto'
     ? `<li class="${x.repetido ? 'cl-rep' : ''}"><label class="caixa-check"><input type="checkbox" name="cl" value="${i}" ${x.repetido ? '' : 'checked'}><span><strong>${esc(x.desc)}</strong><small>${esc(catDe(x.cat, D.orcamento).nome)} · ${dm(x.data)}${x.repetido ? ' · já estava no Tino' : ''}</small></span><span class="m">${fmt(x.valor)}</span></label></li>`
     : x.paga ? `<li class="cl-entrou"><label class="caixa-check"><input type="checkbox" name="clp" value="${i}" checked><span><strong>${esc(x.paga.pessoa)} pagou ${fmt(x.paga.valor)}</strong><small>Pix que entrou: marcar como pago em Amigos</small></span></label></li>`
-    : `<li class="cl-entrou"><span>${ic('info', 16)}Entrou ${fmt(x.valor)}${x.pessoa ? ` de ${esc(x.pessoa)}` : ''}. Dinheiro que entra não é gasto.</span></li>`;
+    : `<li class="cl-entrou ${x.repetido ? 'cl-rep' : ''}"><label class="caixa-check"><input type="checkbox" name="cle" value="${i}" ${x.repetido ? '' : 'checked'}><span><strong>Entrou ${fmt(x.valor)}${x.pessoa ? ` de ${esc(x.pessoa)}` : ''}</strong><small>${x.repetido ? 'já estava no Tino' : 'Soma no saldo da conta. Não é gasto.'}</small></span></label></li>`;
   const notas = [ULT.secretos ? `${ic('cadeado', 16)}${plural(ULT.secretos, 'aviso com código ou senha foi descartado', 'avisos com código ou senha foram descartados')} e não ficou guardado.` : '',
     ULT.ignorados ? `${ic('info', 16)}${plural(ULT.ignorados, 'aviso não é compra', 'avisos não são compra')} (recusada, estorno ou fatura).` : ''].filter(Boolean);
   el.innerHTML = ULT.itens.length || notas.length ? `${ULT.itens.length ? `<ul>${ULT.itens.map(linha).join('')}</ul>` : '<p class="muted">Não achei nenhum valor com R$ no texto.</p>'}${notas.map(n => `<p class="cl-nota">${n}</p>`).join('')}` : '';
 }
 function salvarColar(f) {
-  const D = S.D, G = $$('input[name=cl]:checked', f).map(i => ULT.itens[+i.value]).filter(Boolean), P = $$('input[name=clp]:checked', f).map(i => ULT.itens[+i.value]?.paga).filter(Boolean);
-  if (!G.length && !P.length) return toast(ULT.itens.length ? 'Marque o que quer anotar.' : 'Cole um aviso com o valor em R$.', 'erro');
+  const D = S.D, G = $$('input[name=cl]:checked', f).map(i => ULT.itens[+i.value]).filter(Boolean), PI = $$('input[name=clp]:checked', f).map(i => ULT.itens[+i.value]).filter(x => x?.paga), P = PI.map(x => x.paga), E = [...PI, ...$$('input[name=cle]:checked', f).map(i => ULT.itens[+i.value]).filter(Boolean)];
+  if (!G.length && !E.length) return toast(ULT.itens.length ? 'Marque o que quer anotar.' : 'Cole um aviso com o valor em R$.', 'erro');
   const h = hojeISO();
-  mudou([G.length ? plural(G.length, 'gasto anotado', 'gastos anotados') : '', P.length ? plural(P.length, 'pagamento marcado', 'pagamentos marcados') : ''].filter(Boolean).join(' e ') + '.', () => {
+  mudou([G.length ? plural(G.length, 'gasto anotado', 'gastos anotados') : '', E.length ? `${fmt(E.reduce((s, x) => s + x.valor, 0))} que entrou` : '', P.length ? plural(P.length, 'pagamento marcado', 'pagamentos marcados') : ''].filter(Boolean).join(', ') + '.', () => {
     G.forEach(x => D.lancamentos.push({ id: novoId(), data: x.data, valor: x.valor, cat: x.cat, desc: x.desc, origem: 'aviso' }));
     D.lancamentos = D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
     P.forEach(p => D.racha.forEach(r => { if (p.ids.includes(r.id)) r.pago = h; }));
+    /* o Pix que entrou soma no saldo da conta (não é renda: é dinheiro de alguém) */
+    E.forEach(x => { D.entradas = [...(D.entradas || []), { id: novoId(), data: x.data, valor: x.valor, desc: String(x.desc || 'Pix recebido').slice(0, 60), ...(x.pessoa ? { tipo: 'pessoa' } : {}) }]; });
+    D.entradas = (D.entradas || []).sort((a, b) => a.data.localeCompare(b.data)).slice(-1000);
   });
 }
 

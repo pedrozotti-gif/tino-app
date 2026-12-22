@@ -17,7 +17,7 @@
      v:<id>  { rev, em, dados }            backup dos aparelhos, cifrado no aparelho (ninguém aqui lê; ver web/js/cofre.js)
    Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
    ===================================================================== */
-import { lerAnotacao, tipoExtra, NOME_EXTRA } from '../web/js/gastos.js';
+import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA } from '../web/js/gastos.js';
 import { poteDoDia, possoComprar } from '../web/js/dia.js';
 
 const MAX_TEXTO = 400, MAX_CAIXA = 300;
@@ -57,6 +57,7 @@ const AJUDA = [
   '',
   'Dinheiro que entrou também:',
   '• recebi 800 cliente',
+  '• recebi pix 50 Ana (racha, devolução)',
   '• recebi 13º 1500 (férias, comissão e bônus também)',
   '',
   'E pode perguntar:',
@@ -187,6 +188,7 @@ function limparFatia(f) {
     guia: f.guia && typeof f.guia === 'object' ? { renda: +f.guia.renda || null, fixas: f.guia.fixas == null ? null : +f.guia.fixas } : null,
     plano: { aporteMensal: +f.plano?.aporteMensal || 0, diaAporte: +f.plano?.diaAporte >= 1 && +f.plano.diaAporte <= 31 ? +f.plano.diaAporte : null },
     caixa: f.caixa && Number.isFinite(+f.caixa.valor) && /^\d{4}-\d{2}-\d{2}$/.test(f.caixa.em) ? { valor: +f.caixa.valor, em: f.caixa.em, ja: lista(f.caixa.ja, 100).map(x => String(x).slice(0, 40)) } : null,
+    entradas: lista(f.entradas, 60).filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.data) && +e.valor > 0 && +e.valor <= 1e8).map(e => ({ id: String(e.id).slice(0, 40), data: e.data, valor: +e.valor })),
     guardadoMes: Object.fromEntries(Object.entries(f.guardadoMes && typeof f.guardadoMes === 'object' ? f.guardadoMes : {}).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number.isFinite(+v)).slice(0, 2).map(([k, v]) => [k, +v])),
     orcamento: lista(f.orcamento, 40).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), limite: +c.limite || null })),
     contas: lista(f.contas, 60).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), valor: +c.valor || 0, dia: +c.dia || 1, cat: String(c.cat || 'contas').slice(0, 30), pagas: c.pagas && typeof c.pagas === 'object' ? c.pagas : {} })),
@@ -198,10 +200,13 @@ function limparFatia(f) {
 /* ---------- os dados de agora: o que o app mandou + o que o bot anotou depois ---------- */
 export function dadosDeAgora(c, x) {
   const f = c?.fatia || {};
-  const D = { perfil: { nome: '' }, guia: null, plano: { aporteMensal: 0 }, caixa: null, orcamento: [], contas: [], lancamentos: [], regrasGasto: {}, ...structuredClone(f) };
+  const D = { perfil: { nome: '' }, guia: null, plano: { aporteMensal: 0 }, caixa: null, orcamento: [], contas: [], lancamentos: [], entradas: [], regrasGasto: {}, ...structuredClone(f) };
   const apagar = new Set((x?.itens || []).filter(i => i.apagar).map(i => i.apagar)), ja = new Set(D.lancamentos.map(l => l.id));
   for (const i of x?.itens || []) if (!i.apagar && !i.entrada && !ja.has(i.id)) D.lancamentos.push({ id: i.id, data: i.data, valor: i.valor, cat: i.cat, desc: i.desc, origem: 'bot' });
-  D.lancamentos = D.lancamentos.filter(l => !apagar.has(l.id));
+  /* "recebi pix 50" anotado aqui e ainda não buscado pelo app: soma no saldo também */
+  const jaE = new Set(D.entradas.map(e => e.id));
+  for (const i of x?.itens || []) if (i.entrada && !apagar.has(i.id) && !jaE.has(i.id)) D.entradas.push({ id: i.id, data: i.data, valor: i.valor });
+  D.lancamentos = D.lancamentos.filter(l => !apagar.has(l.id)); D.entradas = D.entradas.filter(e => !apagar.has(e.id));
   return D;
 }
 const nomeCat = (D, id) => D.orcamento.find(c => c.id === id)?.nome || 'Outros';
@@ -246,10 +251,10 @@ async function anotar(env, chat, id, c, x, texto, hoje) {
   if (x.itens.length >= MAX_CAIXA) return dizer(env, chat, 'Tenho muita coisa guardada esperando o app. Abra o Tino uma vez para ele buscar, e depois continue anotando.');
   /* "recebi 13º 1500": dinheiro que entrou, não gasto. Vai para o app como entrada (extra, se for 13º, férias, comissão ou bônus) */
   if (/^\s*(recebi|ganhei|caiu|entrou)\b/i.test(texto)) {
-    const tipo = tipoExtra(texto), desc = maiuscula(String(a.desc || '').replace(/^(recebi|ganhei|caiu|entrou)\s*/i, '') || (tipo ? NOME_EXTRA[tipo] : 'Dinheiro que entrou')).slice(0, 60);
+    const tipo = tipoEntrada(texto), desc = maiuscula(String(a.desc || '').replace(/^(recebi|ganhei|caiu|entrou)\s*/i, '') || NOME_EXTRA[tipo] || (tipo ? 'Pix recebido' : 'Dinheiro que entrou')).slice(0, 60);
     const ent = { id: 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), entrada: true, data: a.data, valor: a.valor, desc, ...(tipo ? { tipo } : {}), em: Date.now() };
     x.itens.push(ent); x.ultimo = ent.id; await gravar(env, 'x:' + id, x);
-    return dizer(env, chat, `Anotado: entrou ${reais(ent.valor)}${tipo ? ` de ${NOME_EXTRA[tipo].toLowerCase()}` : ''}${ent.data !== hoje ? ` (${dm(ent.data)})` : ''}.${tipo ? ' Extra conta só neste mês, sem mudar a sua renda de sempre.' : ''}`, { reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + ent.id }]] } });
+    return dizer(env, chat, `Anotado: entrou ${reais(ent.valor)}${NOME_EXTRA[tipo] ? ` de ${NOME_EXTRA[tipo].toLowerCase()}` : ''}${ent.data !== hoje ? ` (${dm(ent.data)})` : ''}.${NOME_EXTRA[tipo] ? ' Extra conta só neste mês, sem mudar a sua renda de sempre.' : c.fatia?.caixa ? ' Soma no saldo da conta.' : ''}`, { reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + ent.id }]] } });
   }
   const item = { id: 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: a.data, valor: a.valor, cat: a.cat, desc: maiuscula(a.desc || nomeCat(D, a.cat)).slice(0, 80), em: Date.now() };
   x.itens.push(item); x.ultimo = item.id; await gravar(env, 'x:' + id, x);

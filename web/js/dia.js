@@ -263,9 +263,9 @@ export function possoComprar(D, preco, hoje = hojeISO()) {
 export function mesEmNumeros(D, hoje = hojeISO()) {
   const P = poteDoDia(D, hoje), mes = P.mes, L = D.lancamentos.filter(l => mesDe(l.data) === mes);
   /* o que entrou: o que a pessoa anotou ou, sem nada anotado, a renda do plano. Extra (13º, férias...) soma por cima */
-  const ent = (D.entradas || []).filter(e => mesDe(e.data) === mes), renda = rendaDoMes(D), ex = ent.filter(e => e.tipo), reg = ent.filter(e => !e.tipo), extra = cent(soma(ex.map(e => e.valor)));
+  const ent = (D.entradas || []).filter(e => mesDe(e.data) === mes), renda = rendaDoMes(D), ex = ent.filter(e => e.tipo && e.tipo !== 'pessoa'), reg = ent.filter(e => !e.tipo), extra = cent(soma(ex.map(e => e.valor))), pessoas = cent(soma(ent.filter(e => e.tipo === 'pessoa').map(e => e.valor)));
   const base = reg.length ? { v: cent(soma(reg.map(e => e.valor))), plano: false } : renda > 0 ? { v: renda, plano: true } : null;
-  const entrou = base || extra ? { v: cent((base?.v || 0) + extra), plano: !!base?.plano, base: base?.v || 0, extra, extras: [...new Set(ex.map(e => e.tipo))] } : null;
+  const entrou = base || extra || pessoas ? { v: cent((base?.v || 0) + extra + pessoas), plano: !!base?.plano, base: base?.v || 0, extra, extras: [...new Set(ex.map(e => e.tipo))], ...(pessoas ? { pessoas } : {}) } : null;
   const gastou = cent(soma(L.map(l => l.valor))), fixas = cent(soma(L.filter(l => FIXAS.has(l.cat)).map(l => l.valor)));
   /* o que a pessoa registrou na Carteira ou o que o extrato mostrou indo para investimento: o maior, para não contar duas vezes */
   const guardou = guardadoMes(D, mes), meta = D.plano?.aporteMensal || 0, k = P.conta, ate = k?.recebe ? `até dia ${+k.recebe.slice(8)}` : 'até o fim do mês';

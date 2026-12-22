@@ -64,7 +64,7 @@ export function mexeuAnotar(t) {
 function anotar(f) {
   const a = lerAn(), sel = $('#an-cat').value, e = {};
   /* "recebi 800 cliente": é dinheiro que entrou, vai para o caixa do salário */
-  if (/^\s*(recebi|ganhei|caiu|entrou)\b/i.test($('#an-txt').value) && a.valor > 0 && a.valor <= 1e8 && a.data <= hojeISO()) return registrarEntrada(a.valor, a.desc.replace(/^(recebi|ganhei|caiu|entrou)\s*/i, ''), a.data, G.tipoExtra($('#an-txt').value));
+  if (/^\s*(recebi|ganhei|caiu|entrou)\b/i.test($('#an-txt').value) && a.valor > 0 && a.valor <= 1e8 && a.data <= hojeISO()) return registrarEntrada(a.valor, a.desc.replace(/^(recebi|ganhei|caiu|entrou)\s*/i, ''), a.data, G.tipoEntrada($('#an-txt').value));
   if (!a.valor) e['an-txt'] = 'Faltou o valor. Ex.: 30 mercado'; else if (a.valor > 1e7) e['an-txt'] = 'Confira o valor.'; else if (a.data > hojeISO()) e['an-txt'] = 'Essa data ainda não chegou.';
   if (mostrarErros(f, e)) return;
   const cat = catMexida && sel ? sel : a.cat, c = G.catDe(cat, S.D.orcamento), k = G.chaveDe(a.desc); catMexida = false;

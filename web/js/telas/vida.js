@@ -62,12 +62,12 @@ export function abrirMudarSalario() {
     <div class="dlg-rodape"><button type="submit" class="btn btn-primario">${ic('ok', 18)}Salvar</button></div></form>`);
 }
 export const desligarSalario = () => mudou('Salário desligado. O dia a dia volta a usar a renda do seu plano.', () => { S.D.salario = null; });
-const OPS_ENTRADA = [['', 'Dinheiro de sempre'], ...Object.entries(NOME_EXTRA)];
+const OPS_ENTRADA = [['', 'Dinheiro de sempre'], ['pessoa', 'Pix de alguém (racha, devolução)'], ...Object.entries(NOME_EXTRA)];
 export function abrirEntrada(txt = '', tipo = '') {
   abrirDialogo('Recebi dinheiro', 'Extra (13º, férias, comissão, bônus) conta só no mês em que entrou, sem mudar a sua renda de sempre.', `<form data-form="entrada" novalidate>
     ${campo({ id: 'en-valor', rotulo: 'Quanto entrou', tipo: 'dinheiro', valor: txt })}
     <div class="campo"><label for="en-tipo">O que foi</label><select id="en-tipo">${OPS_ENTRADA.map(([k, n]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-      <div class="imp-rapido" role="group" aria-label="Escolha rápida: o que foi">${OPS_ENTRADA.slice(1, 5).map(([k, n]) => `<button type="button" class="imp-chip" data-imp-chip="en-tipo" data-v="${k}" aria-pressed="${k === tipo}">${esc(n)}</button>`).join('')}</div></div>
+      <div class="imp-rapido" role="group" aria-label="Escolha rápida: o que foi">${OPS_ENTRADA.slice(2, 6).map(([k, n]) => `<button type="button" class="imp-chip" data-imp-chip="en-tipo" data-v="${k}" aria-pressed="${k === tipo}">${esc(n)}</button>`).join('')}</div></div>
     ${campo({ id: 'en-desc', rotulo: 'De onde (opcional)', ph: 'Ex.: cliente, freela, comissão', attrs: 'maxlength="60"' })}
     <div class="dlg-rodape"><button type="submit" class="btn btn-primario">${ic('mais', 18)}Guardar no caixa</button></div></form>`);
 }
@@ -78,8 +78,8 @@ function salvarEntrada(f) {
 }
 /* tipo = um extra (13º, férias...): soma à renda do mês, sem virar a renda de todo mês */
 export function registrarEntrada(v, desc, data, tipo = null) {
-  const t = NOME_EXTRA[tipo] ? tipo : null, d = (desc || (t ? NOME_EXTRA[t] : '')).slice(0, 60);
-  mudou(t ? `${NOME_EXTRA[t]}: ${fmt(v)} anotado em ${nomeMes(mesDe(data))}.` : `${fmt(v)} no caixa.`, () => { S.D.entradas = [...(S.D.entradas || []), { id: novoId(), data, valor: v, desc: d, ...(t ? { tipo: t } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1000); });
+  const t = NOME_EXTRA[tipo] || tipo === 'pessoa' ? tipo : null, d = (desc || (NOME_EXTRA[t] || (t ? 'Pix recebido' : ''))).slice(0, 60);
+  mudou(NOME_EXTRA[t] ? `${NOME_EXTRA[t]}: ${fmt(v)} anotado em ${nomeMes(mesDe(data))}.` : t ? `Entrou ${fmt(v)}. Soma no saldo da conta.` : `${fmt(v)} no caixa.`, () => { S.D.entradas = [...(S.D.entradas || []), { id: novoId(), data, valor: v, desc: d, ...(t ? { tipo: t } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1000); });
 }
 
 /* ======================= você do futuro ======================= */

@@ -18,6 +18,8 @@ export function fatiaParaBot(D, hoje) {
     guia: D.guia ? { renda: rendaDoMes(D) ?? null, fixas: D.guia.fixas ?? null } : null,
     plano: { aporteMensal: D.plano?.aporteMensal || 0, diaAporte: D.plano?.diaAporte || null },
     caixa: D.caixa ? { valor: D.caixa.valor, em: D.caixa.em, ja: (D.caixa.ja || []).slice(0, 100) } : null,
+    /* o que entrou depois do saldo, para o bot somar: só valor e dia */
+    entradas: D.caixa ? (D.entradas || []).filter(e => e.origem !== 'extrato' && e.data >= D.caixa.em).slice(-60).map(e => ({ id: e.id, data: e.data, valor: e.valor })) : [],
     guardadoMes: { [mesDe(hoje)]: guardadoMes(D, mesDe(hoje)) },
     orcamento: D.orcamento.map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
     contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {} })),
@@ -35,7 +37,7 @@ export function mesclarCaixa(D, itens) {
     if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length; D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); apagados += n - D.lancamentos.length - D.entradas.length; continue; }
     if (tem.has(i.id) || !(+i.valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.data)) continue;
     /* "recebi 13º 1500" no Telegram: dinheiro que entrou */
-    if (i.entrada) { if (!(D.entradas || []).some(e => e.id === i.id)) { D.entradas = [...(D.entradas || []), { id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, desc: String(i.desc || '').slice(0, 60), ...(['decimo', 'ferias', 'comissao', 'bonus', 'outro'].includes(i.tipo) ? { tipo: i.tipo } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1000); novos++; } tem.add(i.id); continue; }
+    if (i.entrada) { if (!(D.entradas || []).some(e => e.id === i.id)) { D.entradas = [...(D.entradas || []), { id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, desc: String(i.desc || '').slice(0, 60), ...(['decimo', 'ferias', 'comissao', 'bonus', 'outro', 'pessoa'].includes(i.tipo) ? { tipo: i.tipo } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1000); novos++; } tem.add(i.id); continue; }
     D.lancamentos.push({ id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, cat: cats.has(i.cat) ? i.cat : 'outros', desc: String(i.desc || '').slice(0, 80), origem: 'bot' });
     tem.add(i.id); novos++;
   }

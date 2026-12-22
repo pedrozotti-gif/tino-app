@@ -46,7 +46,7 @@ export function fecharRevisao(I) {
   });
   /* a caixinha só vira guardado se a pessoa conta como reserva */
   if (I.caixa !== 'dia') (I.caixinha || []).forEach(c => gd.push({ id: novoId(), ...c, caixinha: true }));
-  const extras = (I.recebidos || []).filter(r => r.extra).map(r => ({ id: novoId(), data: r.data, valor: r.valor, desc: r.desc.slice(0, 60), tipo: r.extra }));
+  const extras = (I.recebidos || []).filter(r => r.extra).map(r => ({ id: novoId(), data: r.data, valor: r.valor, desc: r.desc.slice(0, 60), tipo: r.extra, origem: 'extrato' }));
   return { lancamentos: L, guardados: gd, regras, extras, caixinha: I.caixinha?.length ? I.caixa : null };
 }
 

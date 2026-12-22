@@ -63,6 +63,8 @@ const CORRETORA_NOME = /corretora|\b[cd]?c?tvm\b|nu ?invest|easynvest|\binvestim
 export const ehCorretora = n => CORRETORA_NOME.test(n) || (MARCA_CORRETORA.test(n) && n.split(' ').length <= 3);
 /* dinheiro que entrou além da renda de sempre. PLR conta como bonificação */
 const EXTRAS = [['decimo', /\b13 ?o?\b.{0,12}sal|decimo|gratificacao natalina|\b13o\b/], ['ferias', /\bferias\b/], ['bonus', /\bplr\b|\bppr\b|participacao (nos |de |em )?lucros|\bbonus\b|bonifica|premiacao|gratifica/], ['comissao', /comiss/]];
+/* "recebi pix 50 ana": dinheiro de alguém (racha, devolução), que soma no saldo mas não é renda */
+export const tipoEntrada = d => tipoExtra(d) || (/\bpix\b/i.test(d) ? 'pessoa' : null);
 export const tipoExtra = d => EXTRAS.find(([, re]) => re.test(limpo(d).replace(/º|°/g, 'o')))?.[0] || null;
 const NAO_GENTE = /\b(salario|folha|pagamento|pagto|vendas?|beneficio|bolsa|auxilio|restituicao|rendimentos?|dividendos?|proventos?)\b|mercado ?pago|pagseguro|picpay|paypal/;
 const ABRE = new Set(['pix', 'compra', 'pagamento', 'pagto', 'pgto', 'pag', 'transferencia', 'transf', 'debito', 'ted', 'doc', 'boleto']), MIUDAS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'no', 'na']);

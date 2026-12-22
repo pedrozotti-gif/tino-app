@@ -260,6 +260,7 @@ document.addEventListener('change', async ev => {
   if (['imp', 'ent', 'trab', 'caixa'].some(k => t.dataset?.[k] !== undefined)) { E.mexeuImportacao(); P.mexeuNaRevisao(); }
   if (t.dataset?.novo) setTimeout(() => { if (t.isConnected) P.salvarNovo(t); });   // espera o foco ir para o próximo campo
   if (t.id === 'an-cat') E.mexeuAnotar(t);
+  if (t.id === 'aj-caixinha') mudou(t.value === 'dia' ? 'Caixinha como dinheiro do dia a dia: não conta mais como guardado.' : 'Caixinha como reserva: conta como guardado.', () => { S.D.caixinha = t.value; });
   if (t.name === 'banco') X.escolherBanco(t.value);
   if (['extrato', 'x-extrato', 'g-extrato'].includes(t.id) && t.files[0]) {
     const f = t.files[0];

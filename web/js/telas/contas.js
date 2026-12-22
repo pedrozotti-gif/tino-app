@@ -117,7 +117,7 @@ function salvarSaldo(f) {
   if (dia != null && !diaOk(dia)) e['sd-dia'] = 'Um dia de 1 a 31.';
   if (mostrarErros(f, e)) return;
   const h = hojeISO();   /* os gastos de hoje já anotados já saíram desse saldo */
-  mudou('Saldo atualizado. O Hoje agora conta com ele.', () => { S.D.caixa = { valor: v, em: h, ja: S.D.lancamentos.filter(l => l.data === h).map(l => l.id) }; S.D.plano.diaAporte = dia; });
+  mudou('Saldo atualizado. O Hoje agora conta com ele.', () => { S.D.caixa = { valor: v, em: h, ja: [...S.D.lancamentos, ...(S.D.entradas || [])].filter(l => l.data === h).map(l => l.id) }; S.D.plano.diaAporte = dia; });
 }
 export function abrirAchadas() {
   const L = B.acharContas(S.D, hojeISO()); if (!L.length) return toast('Não achei contas que se repetem.', 'erro');

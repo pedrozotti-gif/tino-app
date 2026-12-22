@@ -7,7 +7,7 @@ import { TIPOS_DIVIDA } from './dividas.js';
 import { quemRecebeu, descAntiga, chaveDe, reconhecer, ehCorretora, limpo } from './gastos.js';
 
 /* caixinha do banco (no Nubank, a RDB): é dinheiro da conta guardado de lado, não investimento. Igual ao Tino pessoal */
-const TIPOS_EXTRA = ['decimo', 'ferias', 'comissao', 'bonus', 'outro'];
+const TIPOS_EXTRA = ['decimo', 'ferias', 'comissao', 'bonus', 'outro', 'pessoa'];
 const CAIXINHA = /caixinha|cofrinho|\brdb\b|dinheiro (guardado|retirado|resgatado)/i;
 export const Armazem = {
   ler() { const s = localStorage.getItem(CONFIG.chaveDados); return s ? JSON.parse(s) : null; },
@@ -57,7 +57,7 @@ export const modelo = () => ({
   partilhas: [],    // assinaturas divididas: { id, nome, valor, dia, pessoas: [nomes], pagos: { 'AAAA-MM': [nomes] }, criado }
   metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar', valor, ate (mês) ou null, minimo (meses) ou null }] }
   salario: null,    // salário de si mesmo (renda que varia): { valor, desde: 'AAAA-MM', caixa0 (o que já tinha separado) }
-  entradas: [],     // dinheiro que entrou: { id, data, valor, desc, tipo? ('decimo' | 'ferias' | 'comissao' | 'bonus' | 'outro': extra, além da renda de sempre) }
+  entradas: [],     // dinheiro que entrou: { id, data, valor, desc, tipo? ('decimo' | 'ferias' | 'comissao' | 'bonus' | 'outro': extra, além da renda de sempre; 'pessoa': Pix de alguém, como racha ou devolução), origem? ('extrato') }
   caixinha: null,   // como contar a caixinha do banco: 'reserva' (guardado, o padrão) ou 'dia' (dinheiro do dia a dia)
   desafios: [],     // desafios de guardar: { id, tipo: '52' | 'troco' | 'sem', inicio, mult?, cat?, desejo?, feitos? (semanas), guardado? (R$), fim? }
   economias: [],   // o que a pessoa cortou com a ajuda do Tino: { id, desc, valor (por mês), data }
@@ -217,7 +217,7 @@ export function normalizar(x) {
   D.salario = num(x.salario?.valor) > 0 && mesOk(x.salario.desde) ? { valor: Math.min(1e7, +x.salario.valor), desde: x.salario.desde, caixa0: faixa(num(x.salario.caixa0), -1e9, 1e9) ?? 0 } : null;
   const ven = new Set();
   D.caixinha = ['reserva', 'dia'].includes(x.caixinha) ? x.caixinha : null;
-  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-1000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60), ...(TIPOS_EXTRA.includes(e.tipo) ? { tipo: e.tipo } : {}) })).sort((a, b) => a.data.localeCompare(b.data));
+  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-1000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60), ...(TIPOS_EXTRA.includes(e.tipo) ? { tipo: e.tipo } : {}), ...(e.origem === 'extrato' ? { origem: 'extrato' } : {}) })).sort((a, b) => a.data.localeCompare(b.data));
   const vdf = new Set();
   D.desafios = lista(x.desafios).filter(d => idOk(d.id) && !vdf.has(d.id) && vdf.add(d.id) && ['52', 'troco', 'sem'].includes(d.tipo) && dataOk(d.inicio)).slice(-20).map(d => ({
     id: d.id, tipo: d.tipo, inicio: d.inicio, ...(d.tipo === '52' ? { mult: [1, 2, 5, 10].includes(+d.mult) ? +d.mult : 1, feitos: [...new Set((Array.isArray(d.feitos) ? d.feitos : []).map(Number).filter(k => Number.isInteger(k) && k >= 1 && k <= 52))] } : {}),
