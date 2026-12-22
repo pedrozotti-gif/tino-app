@@ -301,6 +301,8 @@ if (lerPref('privado')) document.body.classList.add('privado');
 if (lerPref('menu') === 'fechado') document.body.classList.add('menu-fechado');
 $('#marca').innerHTML = simbolo('l') + palavra;
 T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
+/* tino/#exemplo abre com dados inventados (demonstração e testes), como o antigo botão da tela inicial */
+if (location.hash === '#exemplo' && !S.D.pronto) trocarTudo(exemplo(), '');
 if (S.movidas) toast(`${S.movidas === 1 ? 'Um envio para corretora que estava como gasto agora conta' : `${S.movidas} envios para corretora que estavam como gasto agora contam`} como investido.`);
 /* voltou para o app num outro dia: lança as contas que venceram */
 /* o que foi anotado pelo Telegram chega ao abrir, ao voltar para o app e a cada 2 minutos com ele aberto */

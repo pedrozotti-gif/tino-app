@@ -120,7 +120,7 @@ input[type="date"], input[type="file"] { font: inherit; } select:disabled { opac
 
 /* ---------- primeiro acesso ---------- */
 body.no-comeco .sidebar { display: none; } body.no-comeco .app { grid-template-columns: minmax(0, 1fr); } body.no-comeco main { max-width: 1140px; }
-.comeco { display: flex; flex-direction: column; min-height: calc(100dvh - 100px); } .comeco .aviso-legal { margin-top: auto; padding-top: var(--space-8); }
+.comeco { display: flex; flex-direction: column; min-height: calc(100dvh - 100px); } .comeco-rodape { margin-top: auto; padding-top: var(--space-8); display: grid; gap: 4px; justify-items: start; } .comeco-rodape .aviso-legal { margin: 0; } .comeco-rodape .link { min-height: 44px; display: inline-flex; align-items: center; font-size: 13.5px; }
 .comeco-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); min-height: 44px; } .comeco .marca { display: flex; }
 .por-mes { font: 500 18px/1.2 var(--font-sans); letter-spacing: 0; }
 
@@ -338,7 +338,7 @@ body.no-comeco { background: radial-gradient(900px 620px at 8% -8%, rgba(139, 92
 .pote { padding: 28px 26px; border-radius: 26px; margin: 8px; color: #fff; background: radial-gradient(420px 300px at 80% 0%, rgba(191, 162, 255, .24), transparent 70%), var(--roxo-cartao); }
 /* o painel roxo tem altura limitada e acompanha a rolagem: lista longa não deixa roxo vazio */
 .pote { align-self: start; position: sticky; top: 24px; height: calc(100% - 16px); max-height: min(600px, 100dvh - 48px); overflow: hidden auto; scrollbar-width: none; display: flex; flex-direction: column; } .pote-in { display: flex; flex-direction: column; gap: 22px; margin: auto 0; }
-.cofre { display: block; width: 100%; max-width: 312px; margin: 0 auto; flex: none; } .cf-sombra { fill: rgba(20, 5, 60, .34); }
+.cofre { display: block; width: 100%; max-width: 340px; margin: 0 auto; flex: none; } .cf-sombra { fill: rgba(20, 5, 60, .34); }
 .mo-f, .mo-b { transition: fill 420ms calc(var(--i, 0) * 22ms); } .mo-f { fill: var(--mf); } .mo-b { fill: var(--mb); } .mo-a { fill: none; stroke: var(--mb); stroke-width: 1.3; } .mo-c { fill: none; stroke: var(--mt); stroke-width: 1.9; stroke-linecap: round; }
 .mo-e { --mf: #CDB8FF; --mb: #8F6BE8; --mt: #5B2FC4; } .mo-j { --mf: #FF9DBB; --mb: #D9547F; --mt: #A32B55; } .mo-r { --mf: #FFD166; --mb: #D98E1B; --mt: #8A5200; }
 .moe { transition: transform 620ms cubic-bezier(.3, 1.3, .5, 1) calc(var(--i, 0) * 28ms), opacity 220ms calc(var(--i, 0) * 28ms); } .mo-fora { --mf: #FFD166; --mb: #D98E1B; --mt: #8A5200; opacity: 0; transform: translateY(-90px); }
@@ -366,7 +366,7 @@ body.no-comeco { background: radial-gradient(900px 620px at 8% -8%, rgba(139, 92
 @media (max-width: 1240px) { .q-dentro .palco { grid-template-columns: minmax(0, 1fr); } .q-dentro .pote { display: none; } }
 @media (max-width: 940px) {
   .palco { grid-template-columns: minmax(0, 1fr); border-radius: 26px; } .palco .q-tela { padding: 18px 20px 26px; min-height: 0; max-width: 620px; } .palco .q-prog { padding-bottom: 20px; margin-bottom: 0; }
-  .pote { order: -1; padding: 12px 18px; border-radius: 20px; position: static; height: auto; max-height: none; align-self: stretch; } .pote-in { flex-direction: row; align-items: center; gap: 16px; margin: 0; min-height: 92px; } .cofre { width: 104px; margin: 0; } .pote-txt { flex: 1; min-width: 0; } .pote-txt h2 { font-size: 15px; margin-bottom: 4px; } .pote-txt ul { gap: 4px; } .pote-txt li { font-size: 13.5px; } .pote-txt li strong { font-size: 14.5px; } .pote-notas { display: none; } .pote-vazio { font-size: 13.5px; }
+  .pote { order: -1; padding: 12px 18px; border-radius: 20px; position: static; height: auto; max-height: none; align-self: stretch; } .pote-in { flex-direction: row; align-items: center; gap: 16px; margin: 0; min-height: 124px; } .cofre { width: 136px; margin: 0; } .pote-txt { flex: 1; min-width: 0; } .pote-txt h2 { font-size: 15px; margin-bottom: 4px; } .pote-txt ul { gap: 4px; } .pote-txt li { font-size: 13.5px; } .pote-txt li strong { font-size: 14.5px; } .pote-notas { display: none; } .pote-vazio { font-size: 13.5px; }
 }
 @media (max-width: 1100px) { .bento.livre > .card.c-relatorio { grid-template-columns: minmax(0, 1fr); } .rel-corpo { padding: 20px 24px 22px; } .pote-rel .pote-in { flex-direction: row; align-items: center; gap: 24px; } .pote-rel { height: auto; align-self: stretch; } .pote-rel .cofre { width: 150px; margin: 0; } .pote-rel .pote-txt { flex: 1; min-width: 0; } }
 @media (max-width: 640px) { .rel-dois { grid-template-columns: minmax(0, 1fr); gap: 24px; } .rel-corpo { padding: 16px 18px 18px; } .pote-rel .cofre { width: 100px; } .pote-rel .pote-in { gap: 14px; } .c-relatorio .pote-rel h3 { font-size: 15px; } }
@@ -1033,8 +1033,10 @@ body::after { top: 0; left: 0; right: 0; height: 460px;
 .pos { color: var(--positive); }
 
 .sempre { margin-bottom: 12px; } .sempre-t { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
-.sempre-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
-.sempre-chips .chip { flex: none; min-height: 44px; border-style: solid; }
+.sempre-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sempre-chips .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; min-height: 44px; border-style: solid; }
+.sempre-nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sempre-chips .chip .m { flex: none; }
 .sempre-chips .chip .m { color: var(--text-2); font-size: 13px; }
 
 .pc-horas { margin-top: 12px; } .pc-horas summary { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 44px; font-size: 14px; color: var(--text-2); }
@@ -1208,3 +1210,7 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
 .aj-sug-alerta .link { display: inline; min-height: 0; padding: 0; }
 .aj-mais > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--accent-text); font-weight: 600; }
 .aj-mais > .campos { margin-top: 8px; }
+/* Meus gastos no celular: o valor da categoria não quebra (a etiqueta desce se faltar espaço) e as abas cabem numa linha */
+.b-gastos .cab-b > .m { flex: none; white-space: nowrap; }
+.b-gastos .cab-b > span:first-child { min-width: 0; }
+@media (max-width: 420px) { .abas button { font-size: 13px; padding: 0 6px; line-height: 1.2; } }

@@ -41,9 +41,11 @@ const formAnotar = () => `<form data-form="anotar" class="anotar" novalidate>${c
     ${seletor({ id: 'an-cat', rotulo: 'Categoria', opcoes: [['', 'O Tino reconhece'], ...optsCat()] })}<p class="an-previa" id="anPrevia" role="status"></p><button type="submit" class="btn btn-primario">${ic('mais', 18)}Anotar</button><button type="button" class="link an-colar" data-acao="colar">${ic('copiar', 16)}Tem o aviso do banco? Cole aqui</button></form>`;
 /* os de sempre: um toque anota (valor fixo) ou preenche o nome (valor que varia) */
 let SEMPRE = [];
+/* nome curto no botão: "Pix para Maria Clara Casagrande" vira "Pix Maria Clara" (o nome inteiro fica no aria-label e no gasto) */
+export const nomeCurto = d => { const m = String(d).match(/^pix\s+(?:enviado\s+)?(?:para|p\/)\s+(.+)$/i); return m ? `Pix ${m[1].split(/\s+/).slice(0, 2).join(' ')}` : String(d); };
 function chipsSempre() {
   SEMPRE = deSempre(S.D, hojeISO()); if (!SEMPRE.length) return '';
-  return `<div class="sempre" role="group" aria-labelledby="sempreT"><p class="sempre-t" id="sempreT">${ic('raio', 14)}Os de sempre</p><div class="sempre-chips">${SEMPRE.map((x, i) => `<button type="button" class="chip" data-acao="sempre" data-i="${i}" aria-label="${x.valor ? `Anotar ${esc(x.desc)}, ${fmt(x.valor)}` : `Escrever ${esc(x.desc)}`}">${esc(x.desc)}${x.valor ? ` <span class="m">${fmt(x.valor)}</span>` : ''}</button>`).join('')}</div></div>`;
+  return `<div class="sempre" role="group" aria-labelledby="sempreT"><p class="sempre-t" id="sempreT">${ic('raio', 14)}Os de sempre</p><div class="sempre-chips">${SEMPRE.map((x, i) => `<button type="button" class="chip" data-acao="sempre" data-i="${i}" aria-label="${x.valor ? `Anotar ${esc(x.desc)}, ${fmt(x.valor)}` : `Escrever ${esc(x.desc)}`}"><span class="sempre-nome">${esc(nomeCurto(x.desc))}</span>${x.valor ? `<span class="m">${fmt(x.valor)}</span>` : ''}</button>`).join('')}</div></div>`;
 }
 export function usarSempre(i) {
   const x = SEMPRE[+i]; if (!x) return;
