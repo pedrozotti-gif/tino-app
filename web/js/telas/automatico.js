@@ -7,6 +7,8 @@ import { catDe } from '../gastos.js';
 import { contasDevidas, lerAvisos, avisosNovos, quemPagou, agenda, itensAgenda } from '../automatico.js';
 import { app, topo, abrirDialogo, mudou, mascote } from '../nucleo.js';
 import * as BOT from '../bot.js';
+import * as AT from '../atalho.js';
+import { CONFIG } from '../config.js';
 
 const MAX_LANC = 3000;
 const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d + n), p = v => String(v).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`; };
@@ -119,6 +121,7 @@ export function vAuto() {
   const conta = c => `<li><div><strong>${esc(c.nome)}</strong><small>${fmt0(c.valor)} · todo dia ${c.dia}</small></div><button type="button" class="chip${c.auto ? ' on' : ''}" aria-pressed="${!!c.auto}" data-acao="conta-auto" data-id="${c.id}"><span class="sr-only">${esc(c.nome)}: </span>${c.auto ? `${ic('ok', 16)}Sozinha` : 'Só lembrar'}</button></li>`;
   const passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
   return `${topo('Automático', 'O que o Tino faz sozinho por você', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
+    ${secaoAtalho(ios)}
     ${secaoBot()}
     <section class="card au" aria-labelledby="hAu1"><div class="au-cab"><span class="acao-ic t-coral">${ic('calendario', 22)}</span><div><h2 id="hAu1">Contas que entram sozinhas</h2><p class="muted">No dia do vencimento, o Tino lança o gasto e pergunta na tela Hoje se caiu certo.</p></div></div>
       ${D.contas.length ? `<ul class="au-contas">${D.contas.map(conta).join('')}</ul>` : `<p class="muted">Você ainda não cadastrou contas fixas.</p><button type="button" class="btn" data-ir="contas">${ic('mais', 18)}Cadastrar contas</button>`}</section>
@@ -133,7 +136,7 @@ export function vAuto() {
         <p class="muted au-obs">${ic('info', 16)}O link abre o Tino no Safari. Se você instalou o Tino na tela de início, use os dois pelo mesmo lugar para os gastos ficarem juntos.</p></details></section>
     <section class="card au" aria-labelledby="hAu4"><div class="au-cab"><span class="acao-ic t-menta">${ic('sino', 22)}</span><div><h2 id="hAu4">Lembretes na agenda</h2><p class="muted">A agenda do celular avisa na véspera, mesmo com o Tino fechado: contas, dia de guardar e cobranças dos amigos.</p></div></div>
       <button type="button" class="btn btn-primario" data-acao="agenda-baixar" ${nA ? '' : 'aria-disabled="true"'}>${ic('baixar', 18)}${nA ? `Pôr ${plural(nA, 'lembrete', 'lembretes')} na agenda` : 'Nada para pôr na agenda ainda'}</button>
-      <p class="muted au-obs">${ios ? 'No iPhone, abra o arquivo e toque em <b>Adicionar tudo</b>.' : 'No celular, abra o arquivo com o app de agenda. No Google Agenda pelo computador: Configurações, Importar.'} Mudou alguma conta? Baixe de novo.</p></section>
+      <p class="muted au-obs">${ic('info', 16)}<span>${ios ? 'No iPhone, abra o arquivo e toque em <b>Adicionar tudo</b>.' : 'No celular, abra o arquivo com o app de agenda. No Google Agenda pelo computador: Configurações, Importar.'} Mudou alguma conta? Baixe de novo.</span></p></section>
   </div>`;
 }
 
@@ -162,7 +165,62 @@ function secaoBot() {
 }
 function juntar(r) {
   if (!r) return;
-  if (r.novos || r.apagados) { salvar(); toast(r.novos ? `${plural(r.novos, 'gasto chegou', 'gastos chegaram')} do Telegram.` : 'Gasto desfeito no Telegram.', 'ok'); }
+  const tg = (r.novos || 0) - (r.atalho || 0);
+  if (r.novos || r.apagados) { salvar(); toast(tg > 0 ? `${plural(r.novos, 'gasto chegou', 'gastos chegaram')} do Telegram${r.atalho ? ' e do atalho' : ''}.` : r.atalho ? `${plural(r.atalho, 'gasto chegou', 'gastos chegaram')} pelo atalho.` : 'Gasto desfeito no Telegram.', 'ok'); }
+}
+
+/* ---------- o atalho do iPhone (Central de Controle) ---------- */
+let AT_OCUPADO = false;
+function secaoAtalho(ios) {
+  if (NUVEM === undefined) BOT.nuvem().then(n => { NUVEM = n; if (n && naTelaAtalho()) app.redesenhar(); });
+  const at = AT.estadoAtalho(), passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
+  const cab = st => `<div class="au-cab"><span class="acao-ic t-roxo">${ic('raio', 22)}</span><div><h2 id="hAuAt">Anotar pela Central de Controle</h2>${st}<p class="muted">Gastou? Abra a Central de Controle do iPhone, toque no Tino, digite o valor e escolha a categoria. Sem abrir o app.</p></div></div>`;
+  const abre = `<section class="card au au-atalho" aria-labelledby="hAuAt">`;
+  if (!NUVEM || !CONFIG.linkAtalho) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
+  if (!ios && !at.chave) return `${abre}${cab('')}<p class="muted au-obs">${ic('info', 16)}Funciona no iPhone (app Atalhos). Abra o Tino no iPhone para ligar. No Android, segure o ícone do Tino e toque em <b>Anotar gasto</b>.</p></section>`;
+  if (!at.chave) return `${abre}${cab('')}
+      <div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="at-ligar" ${AT_OCUPADO ? 'disabled aria-busy="true"' : ''}>${ic('raio', 18)}${AT_OCUPADO ? 'Ligando…' : 'Ligar o atalho'}</button></div>
+      <p class="muted au-obs">${ic('cadeado', 16)}Sem Telegram e sem cadastro. Na nuvem ficam só os nomes das suas categorias e o gasto até o Tino abrir e buscar.</p></section>`;
+  return `${abre}${cab(`<span class="au-tag on">${ic('ok', 14)}Ligado</span>`)}
+      <ol class="au-passos">${passo(1, 'Toque em <b>Instalar atalho</b>. A sua chave já vai copiada.')}${passo(2, 'No app Atalhos, quando ele pedir, <b>cole a chave</b> e toque em <b>Adicionar atalho</b>.')}${passo(3, 'Abra a <b>Central de Controle</b> (deslize do canto de cima à direita), toque em <b>+</b>, <b>Adicionar um controle</b>, procure <b>Atalhos</b> e escolha <b>Anotar no Tino</b>.')}</ol>
+      <div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="at-instalar">${ic('baixar', 18)}Instalar atalho</button>
+      <button type="button" class="btn" data-acao="at-copiar">${ic('copiar', 18)}Copiar a chave</button>
+      <button type="button" class="btn" data-acao="at-sync">${ic('atualizar', 18)}Buscar agora</button></div>
+      <details class="au-det"><summary>${ic('celular', 16)}Também no Botão de Ação e na Tela Bloqueada</summary>
+        <ol class="au-passos">${passo(1, '<b>Botão de Ação</b> (iPhone 15 Pro ou mais novo): Ajustes, Botão de Ação, Atalho, escolha <b>Anotar no Tino</b>.')}${passo(2, '<b>Tela Bloqueada</b>: segure a tela bloqueada, Personalizar, toque num dos botões de baixo, procure <b>Atalhos</b> e escolha <b>Anotar no Tino</b>.')}</ol></details>
+      <p class="muted au-obs">${ic('cadeado', 16)}A chave do atalho só anota gastos: não lê nada do seu Tino. Os gastos esperam na nuvem até 30 dias, até o app abrir. Alguém viu a sua chave? Troque.</p>
+      <div class="au-botoes"><button type="button" class="btn btn-fantasma" data-acao="at-trocar" ${AT_OCUPADO ? 'disabled' : ''}>Trocar a chave</button>
+      <button type="button" class="btn btn-fantasma" data-acao="at-desligar">Desligar</button></div></section>`;
+}
+const naTelaAtalho = () => !!document.getElementById('hAuAt');
+export async function atLigar(troca = false) {
+  AT_OCUPADO = true; app.redesenhar();
+  try { await AT.ligarAtalho(S.D); toast(troca ? 'Chave trocada. Instale o atalho de novo: a antiga parou de funcionar.' : 'Pronto. Agora toque em Instalar atalho.', 'ok'); }
+  catch { toast('Não consegui falar com a nuvem. Confira a internet e tente de novo.', 'erro'); }
+  AT_OCUPADO = false; if (naTelaAtalho()) app.redesenhar();
+}
+/* copiar e abrir no mesmo toque (o iPhone só deixa copiar logo depois do toque) */
+export function atInstalar() {
+  const at = AT.estadoAtalho(); if (!at.chave || !CONFIG.linkAtalho) return;
+  navigator.clipboard?.writeText(at.chave).catch(() => {});
+  location.href = CONFIG.linkAtalho;
+}
+export function atCopiar() {
+  const at = AT.estadoAtalho(); if (!at.chave) return;
+  navigator.clipboard?.writeText(at.chave).then(() => toast('Chave copiada. Cole no app Atalhos.', 'ok'), () => toast(at.chave));
+}
+export async function atSync(manual = true) {
+  try {
+    await AT.atualizarCats(S.D).catch(() => {});
+    const r = await AT.puxarAtalho(S.D);
+    if (r?.novos) { juntar({ novos: r.novos, atalho: r.novos }); app.redesenhar(); }
+    else if (manual) toast('Nada novo do atalho por enquanto.');
+    return r;
+  } catch { if (manual) toast('Não consegui falar com a nuvem. Confira a internet e tente de novo.', 'erro'); return null; }
+}
+export async function atDesligar() {
+  try { await AT.desligarAtalho(); } catch { /* o app esquece a chave mesmo sem internet */ }
+  toast('O atalho foi desligado. Ele para de anotar.'); app.redesenhar();
 }
 export function tgLigar() {
   ESPERA = true;

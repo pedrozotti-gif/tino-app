@@ -15,6 +15,7 @@
      t:<chat> id                           de qual conta é esse chat
      k:<código> id                         link de ligar, vale 1 hora
      v:<id>  { rev, em, dados }            backup dos aparelhos, cifrado no aparelho (ninguém aqui lê; ver web/js/cofre.js)
+     a:<idAtalho> { dono, cats, em }       atalho do iPhone (Central de Controle): a chave dele só ANOTA, na caixa x:<dono>
    Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
    ===================================================================== */
 import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA } from '../web/js/gastos.js';
@@ -23,7 +24,7 @@ import { saldoAgora } from '../web/js/contas.js';
 
 const MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
-const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3] }, BALDES = new Map();
+const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3] }, BALDES = new Map();
 export function passouLimite(tipo, quem, agora = Date.now()) {
   const [max, janela] = LIMITES[tipo], k = tipo + ':' + quem, l = (BALDES.get(k) || []).filter(t => agora - t < janela);
   l.push(agora); BALDES.set(k, l);
@@ -100,6 +101,7 @@ async function atender(req, envBruto, ctx) {
       }
       if (u.pathname.startsWith('/app/') && req.method === 'POST') return await doApp(req, env, u.pathname.slice(5));
       if (u.pathname.startsWith('/cofre/') && req.method === 'POST') return await doCofre(req, env, u.pathname.slice(7));
+      if (u.pathname.startsWith('/atalho/') && req.method === 'POST') return await doAtalho(req, env, u.pathname.slice(8));
     } catch (e) {
       return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
     }
@@ -117,7 +119,7 @@ export function reais(v) {
 }
 const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
 const dm = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
-async function idDaChave(chave) {
+export async function idDaChave(chave) {
   if (!/^[a-f0-9]{64}$/.test(chave || '')) return null;
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(chave));
   return [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -144,6 +146,29 @@ async function doApp(req, env, rota) {
     await env.KV.put('k:' + cod, id, { expirationTtl: 3600 });
     return json({ bot: env.BOT });
   }
+  /* o atalho do iPhone: o app diz qual é a chave dele (só o resumo) e quais são as categorias */
+  if (rota === 'atalho') {
+    if (typeof corpo.apagar === 'string') {
+      const a = await ler(env, 'a:' + corpo.apagar);
+      if (a?.dono === id) await env.KV.delete('a:' + corpo.apagar);
+      return json({ ok: true });
+    }
+    if (!/^[a-f0-9]{32}$/.test(corpo.chaveId || '')) return json({ erro: 'Chave do atalho inválida.' }, 400);
+    const dela = await ler(env, 'a:' + corpo.chaveId);
+    if (dela && dela.dono !== id) return json({ erro: 'Essa chave já é de outro aparelho.' }, 409);
+    if (typeof corpo.antigo === 'string' && corpo.antigo !== corpo.chaveId) {
+      const velho = await ler(env, 'a:' + corpo.antigo);
+      if (velho?.dono === id) await env.KV.delete('a:' + corpo.antigo);
+    }
+    await gravar(env, 'a:' + corpo.chaveId, { dono: id, cats: limparCats(corpo.cats), em: Date.now() });
+    return json({ ok: true });
+  }
+  /* quem não ligou o Telegram: só busca o que o atalho anotou, sem mandar dado nenhum */
+  if (rota === 'caixa') {
+    const x = (await ler(env, 'x:' + id)) || { itens: [] }, vistos = new Set(Array.isArray(corpo.vistos) ? corpo.vistos : []);
+    if (vistos.size && x.itens.some(i => vistos.has(i.id))) { x.itens = x.itens.filter(i => !vistos.has(i.id)); await gravar(env, 'x:' + id, x); }
+    return json({ caixa: x.itens });
+  }
   const c = (await ler(env, 'c:' + id)) || { chat: null, avisos: true };
   if (rota === 'sync') {
     if (corpo.fatia && typeof corpo.fatia === 'object') { c.fatia = limparFatia(corpo.fatia); c.em = Date.now(); await gravar(env, 'c:' + id, c); }
@@ -158,6 +183,49 @@ async function doApp(req, env, rota) {
     }
     await env.KV.delete('c:' + id); await env.KV.delete('x:' + id);
     return json({ ligado: false });
+  }
+  return json({ erro: 'Não conheço esse pedido.' }, 404);
+}
+/* ---------- o atalho do iPhone (Central de Controle, Botão de Ação, Tela Bloqueada) ----------
+   Vem do app Atalhos, não de um navegador. A chave dele só anota: não lê nada e não mexe em mais nada. */
+const limparCats = cats => (Array.isArray(cats) ? cats : []).filter(c => c && (typeof c.id === 'string' || typeof c.id === 'number') && typeof c.nome === 'string' && c.nome.trim())
+  .slice(0, 40).map(c => ({ id: String(c.id).slice(0, 30), nome: c.nome.trim().slice(0, 40) }));
+const semAcentoMin = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+/* "30,50", "R$ 1.234,56", 12.5 ou 30 -> número em reais; fora de R$ 0,01 a R$ 99.999,99 -> null */
+export function lerValor(v) {
+  let n;
+  if (typeof v === 'number') n = v;
+  else {
+    let t = String(v ?? '').replace(/[^\d.,]/g, '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');   /* 1.500 = mil e quinhentos */
+    n = t ? Number(t) : NaN;
+  }
+  if (!Number.isFinite(n)) return null;
+  n = Math.round(n * 100) / 100;
+  return n >= 0.01 && n <= 99999.99 ? n : null;
+}
+const ATALHO_SEM_CHAVE = 'Chave do atalho inválida. Abra o Tino e toque em Instalar atalho de novo.';
+const TRINTA_DIAS = 30 * 864e5;
+async function doAtalho(req, env, rota) {
+  const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
+  if (!id) return json({ erro: ATALHO_SEM_CHAVE }, 401);
+  if (passouLimite('atalho', id)) return json({ erro: 'Muitos gastos seguidos. Espere um minutinho.' }, 429);
+  const a = await ler(env, 'a:' + id);
+  if (!a?.dono) return json({ erro: ATALHO_SEM_CHAVE }, 401);
+  if (rota === 'categorias') return json({ cats: (a.cats || []).map(c => c.nome) });
+  if (rota === 'anotar') {
+    const corpo = await req.json().catch(() => ({})), valor = lerValor(corpo.valor);
+    if (valor == null) return json({ erro: 'Não entendi o valor. Digite só o número, por exemplo 30,50.' }, 400);
+    const pedido = semAcentoMin(corpo.cat), cats = a.cats || [];
+    const cat = cats.find(c => semAcentoMin(c.nome) === pedido || semAcentoMin(c.id) === pedido) || cats.find(c => c.id === 'outros') || { id: 'outros', nome: 'Outros' };
+    const x = (await ler(env, 'x:' + a.dono)) || { itens: [] }, agora = Date.now();
+    x.itens = x.itens.filter(i => !(i.em && agora - i.em > TRINTA_DIAS));
+    if (x.itens.length >= MAX_CAIXA) return json({ erro: 'Tem muita coisa esperando. Abra o Tino uma vez para ele buscar, e depois continue anotando.' }, 429);
+    const item = { id: 'at' + agora.toString(36) + Math.random().toString(36).slice(2, 6), data: hojeBR(agora), valor, cat: cat.id,
+      desc: String(corpo.desc ?? '').trim().slice(0, 80), origem: 'atalho', em: agora };
+    x.itens.push(item); await gravar(env, 'x:' + a.dono, x);
+    return json({ ok: true, texto: `Anotado: ${reais(valor)} em ${cat.nome}` });
   }
   return json({ erro: 'Não conheço esse pedido.' }, 404);
 }

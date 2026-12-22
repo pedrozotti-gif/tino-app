@@ -30,7 +30,7 @@ export function fatiaParaBot(D, hoje) {
 /* junta o que veio do Telegram. Devolve os ids que o app já tem (para o bot apagar da caixa) e se algo mudou */
 export function mesclarCaixa(D, itens) {
   const tem = new Set(D.lancamentos.map(l => l.id)), vistos = [], cats = new Set(D.orcamento.map(c => c.id));
-  let novos = 0, apagados = 0;
+  let novos = 0, apagados = 0, atalho = 0;
   for (const i of itens || []) {
     if (typeof i?.id !== 'string') continue;
     vistos.push(i.id);
@@ -38,11 +38,11 @@ export function mesclarCaixa(D, itens) {
     if (tem.has(i.id) || !(+i.valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.data)) continue;
     /* "recebi 13º 1500" no Telegram: dinheiro que entrou */
     if (i.entrada) { if (!(D.entradas || []).some(e => e.id === i.id)) { D.entradas = [...(D.entradas || []), { id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, desc: String(i.desc || '').slice(0, 60), ...(['decimo', 'ferias', 'comissao', 'bonus', 'outro', 'pessoa'].includes(i.tipo) ? { tipo: i.tipo } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1000); novos++; } tem.add(i.id); continue; }
-    D.lancamentos.push({ id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, cat: cats.has(i.cat) ? i.cat : 'outros', desc: String(i.desc || '').slice(0, 80), origem: 'bot' });
-    tem.add(i.id); novos++;
+    D.lancamentos.push({ id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, cat: cats.has(i.cat) ? i.cat : 'outros', desc: String(i.desc || '').slice(0, 80), origem: i.origem === 'atalho' ? 'atalho' : 'bot' });
+    tem.add(i.id); novos++; if (i.origem === 'atalho') atalho++;
   }
   if (novos) D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
-  return { vistos, novos, apagados };
+  return { vistos, novos, apagados, atalho };
 }
 
 /* ---------- o estado do bot neste navegador ---------- */
@@ -79,7 +79,8 @@ export async function ligar(D, hoje) {
 }
 /* devolve { ligado, novos, apagados } ou null quando não há bot */
 export async function sincronizar(D, hoje) {
-  const b = estadoBot(); if (!b.chave || !(await nuvem())) return null;
+  /* só depois do toque em "Ligar no Telegram": abrir a tela cria a chave (para o link ficar pronto), mas não manda nada */
+  const b = estadoBot(); if (!b.chave || !(b.ligado || b.pedido) || !(await nuvem())) return null;
   /* o KV grátis aceita poucas gravações por dia: a fatia só vai quando mudou */
   const fatia = JSON.stringify(fatiaParaBot(D, hoje)), marca = resumo(fatia), mandar = marca !== b.enviado;
   let r = await pedir('sync', mandar ? { fatia: JSON.parse(fatia) } : {});

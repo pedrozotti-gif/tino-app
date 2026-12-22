@@ -9,7 +9,7 @@ import { poteDoDia } from './dia.js';
 
 const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(Date.UTC(a, m - 1, d + n)); return x.toISOString().slice(0, 10); };
 const cent = v => Math.round(v * 100) / 100;
-const DA_PESSOA = new Set(['mao', 'bot', 'aviso']);
+const DA_PESSOA = new Set(['mao', 'bot', 'atalho', 'aviso']);
 
 /* até `max` gastos que se repetem nos últimos 60 dias. valor: o mesmo nas vezes (1 toque) ou null (varia: só preenche o nome) */
 export function deSempre(D, hoje, max = 6) {
