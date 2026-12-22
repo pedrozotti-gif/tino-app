@@ -20,7 +20,7 @@ export function rotuloFechar() {
 }
 function novo(mes) {
   const D = S.D, r = registroDe(D, mes), ant = D.meses.filter(m => m.mes < mes).at(-1);
-  return { mes, editando: !!r, pendente: !!r?.pendente, renda: r ? r.renda : D.guia?.renda ?? ant?.renda ?? null, extra: r?.extra || null, divida: r?.divida || null, gastos: r && Object.keys(r.gastos).length ? { ...r.gastos } : somaPorCategoria(D, mes), nota: r?.nota || '', novos: {}, qtds: {}, saldos: {} };
+  return { mes, editando: !!r, pendente: !!r?.pendente, renda: r ? r.renda : D.guia?.renda ?? ant?.renda ?? null, extra: r?.extra || Math.round(100 * soma((D.entradas || []).filter(e => e.tipo && mesDe(e.data) === mes).map(e => e.valor))) / 100 || null, divida: r?.divida || null, gastos: r && Object.keys(r.gastos).length ? { ...r.gastos } : somaPorCategoria(D, mes), nota: r?.nota || '', novos: {}, qtds: {}, saldos: {} };
 }
 export const largarFechar = () => { R = null; passo = 1; };
 export function vFechar(arg) {

@@ -21,12 +21,22 @@ export async function lerArquivo(arquivo, cats, I = null) {
   const x = G.lerExtrato(await textoDoArquivo(arquivo), hojeISO()), ex = l => ({ ...l, origem: 'extrato' });
   const ja = [...S.D.lancamentos, ...S.D.guardados.map(ex), ...(I?.novos || []).map(ex)], { novos, repetidos } = G.prepararImportacao(x.gastos, ja, cats, S.D.regrasGasto);
   const fora = { ...I?.fora }; Object.entries(x.fora).forEach(([k, n]) => { fora[k] = (fora[k] || 0) + n; });
-  return { novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos: [...(I?.recebidos || []), ...G.soNovos(x.recebidos, I?.recebidos || [])],
+  const recebidos = [...(I?.recebidos || []), ...G.soNovos(x.recebidos, I?.recebidos || [])];
+  /* o que parece extra (13º, férias...) ou é bem maior que o salário de sempre vira pergunta. O que a pessoa já respondeu fica */
+  G.entradasParaPerguntar(recebidos).forEach(({ i, sugestao }) => { const r = recebidos[i]; if (r.perguntar) return; r.perguntar = true; r.extra = sugestao === 'renda' ? null : sugestao; });
+  return { novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
+    caixinha: [...(I?.caixinha || []), ...G.soNovos(x.caixinha, [...S.D.guardados, ...(I?.caixinha || [])])], caixa: I?.caixa || S.D.caixinha || 'reserva', comeco: !!I?.comeco,
     fora, repetidos: (I?.repetidos || 0) + repetidos, de: I && I.de < x.de ? I.de : x.de, ate: I && I.ate > x.ate ? I.ate : x.ate, mapa: I?.mapa || {} };
 }
 const chave = n => G.chaveDe(n.desc) || G.limpo(n.desc), catFinal = (I, n) => !n.certo && (I.mapa[chave(n)] || G.regraDe(chave(n), I.mapa)) || n.cat;
 /* o que a pessoa escolheu na tela passa para a revisão, para não se perder ao abrir outro arquivo */
-export function lerEscolhas(I) { $$('[data-imp]').forEach(s => { I.mapa[s.dataset.imp] = s.value; }); return I; }
+export function lerEscolhas(I) {
+  $$('[data-imp]').forEach(s => { I.mapa[s.dataset.imp] = s.value; });
+  $$('[data-ent]').forEach(s => { const r = I.recebidos?.[+s.dataset.ent]; if (r) r.extra = s.value === 'renda' ? null : s.value; });
+  $$('[data-trab]').forEach(s => { (I.recebidos || []).filter(r => r.pessoa && r.desc === s.dataset.trab).forEach(r => { r.trabalho = s.value === 'sim'; }); });
+  const c = $('[data-caixa]'); if (c) I.caixa = c.value;
+  return I;
+}
 /* { lancamentos, guardados, regras } prontos para gravar. 'nada' = não é gasto: fica guardado só para não ser perguntado de novo */
 export function fecharRevisao(I) {
   const L = [], gd = I.guardado.map(g => ({ id: novoId(), ...g })), regras = {};
@@ -34,21 +44,24 @@ export function fecharRevisao(I) {
     const cat = catFinal(I, n), k = chave(n); if (!n.certo && cat !== 'nada') regras[k] = cat;
     if (cat === 'meu' || cat === 'nada') gd.push({ id: novoId(), data: n.data, valor: n.valor, desc: n.desc, ...(cat === 'nada' ? { nada: true } : {}) }); else L.push({ id: n.id || novoId(), data: n.data, valor: n.valor, cat, desc: n.desc, origem: 'extrato' });
   });
-  return { lancamentos: L, guardados: gd, regras };
+  /* a caixinha só vira guardado se a pessoa conta como reserva */
+  if (I.caixa !== 'dia') (I.caixinha || []).forEach(c => gd.push({ id: novoId(), ...c, caixinha: true }));
+  const extras = (I.recebidos || []).filter(r => r.extra).map(r => ({ id: novoId(), data: r.data, valor: r.valor, desc: r.desc.slice(0, 60), tipo: r.extra }));
+  return { lancamentos: L, guardados: gd, regras, extras, caixinha: I.caixinha?.length ? I.caixa : null };
 }
 
 /* ---------- a tela ---------- */
 const FORA = {
   fatura: n => `${plural(n, 'pagamento de fatura ficou', 'pagamentos de fatura ficaram')} de fora, para não contar duas vezes. Traga também a fatura do cartão para ver essas compras.`,
   voltou: n => `${plural(n, 'valor que entrou e voltou ficou', 'valores que entraram e voltaram ficaram')} de fora, como estorno ou Pix devolvido.`,
-  caixinha: n => `${plural(n, 'ida e volta da caixinha ficou', 'idas e voltas da caixinha ficaram')} de fora: é dinheiro seu na conta, não gasto nem investimento.`,
+  caixinha: n => `${plural(n, 'ida e volta da caixinha não conta', 'idas e voltas da caixinha não contam')} como gasto.`,
   proprias: n => `${plural(n, 'transferência entre as suas contas ficou', 'transferências entre as suas contas ficaram')} de fora.`,
   futuro: n => `${plural(n, 'lançamento futuro ficou', 'lançamentos futuros ficaram')} de fora.`,
 };
 const somaV = l => soma(l.map(x => x.valor)), liquido = v => v < -.5 ? ['Tirou do guardado', -v] : ['Guardou ou investiu', Math.max(0, v)];
 function fichas(I) {
-  const meus = I.novos.filter(n => catFinal(I, n) === 'meu'), gastos = I.novos.filter(n => !['meu', 'nada'].includes(catFinal(I, n))), [rot, v] = liquido(somaV(I.guardado) + somaV(meus)), f = (c, t, x) => `<div class="ficha ${c}"><dt>${t}</dt><dd class="m">${fmt0(x)}</dd></div>`;
-  return `${f('f-gasto', 'Gastou', somaV(gastos))}${v || I.guardado.length ? f('f-guarda', rot, v) : ''}${I.recebidos?.length ? f('f-entra', 'Entrou', somaV(I.recebidos)) : ''}`;
+  const meus = I.novos.filter(n => catFinal(I, n) === 'meu'), gastos = I.novos.filter(n => !['meu', 'nada'].includes(catFinal(I, n))), [rot, v] = liquido(somaV(I.guardado) + somaV(meus) + (I.caixa !== 'dia' ? somaV(I.caixinha || []) : 0)), f = (c, t, x) => `<div class="ficha ${c}"><dt>${t}</dt><dd class="m">${fmt0(x)}</dd></div>`;
+  return `${f('f-gasto', 'Gastou', somaV(gastos))}${v || I.guardado.length || (I.caixinha?.length && I.caixa !== 'dia') ? f('f-guarda', rot, v) : ''}${I.recebidos?.length ? f('f-entra', 'Entrou', somaV(I.recebidos)) : ''}`;
 }
 /* uma pergunta por pessoa ou loja. Os nomes vêm do arquivo: sempre como texto */
 function duvida(d, i, I, cats) {
@@ -61,6 +74,43 @@ function duvida(d, i, I, cats) {
     <div class="imp-rapido" role="group" aria-label="Escolha rápida: ${esc(nome)}">${rapidos.map(([id, n]) => `<button type="button" class="imp-chip" data-imp-chip="imp-${i}" data-v="${id}" aria-pressed="${id === v}">${esc(n)}</button>`).join('')}</div></li>`;
 }
 const RAPIDOS = ['delivery', 'comida', 'transporte', 'compras', 'lazer'];
+/* uma lista com botões grandes para as escolhas mais comuns (o mesmo jeito das perguntas de gasto) */
+const escolha = (id, attr, ops, v, rot, rapidos = ops) => `<select id="${id}" ${attr}>${ops.map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <div class="imp-rapido" role="group" aria-label="Escolha rápida: ${esc(rot)}">${rapidos.map(([k, n]) => `<button type="button" class="imp-chip" data-imp-chip="${id}" data-v="${k}" aria-pressed="${k === v}">${esc(n)}</button>`).join('')}</div>`;
+const OPS_ENT = [['renda', 'Renda de sempre'], ...Object.entries(G.NOME_EXTRA)];
+/* dinheiro que entrou e pode ser extra: 13º, férias, comissão, bônus */
+function entradasHtml(I) {
+  const L = (I.recebidos || []).map((r, i) => ({ r, i })).filter(({ r }) => r.perguntar); if (!L.length) return '';
+  return `<section class="imp-bloco"><h3>Isso foi um extra?</h3><p class="muted pequeno">Extra é o que não cai todo mês, como 13º, férias ou bônus. Ele conta no mês em que entrou, sem mudar a sua renda de sempre.</p><ul class="imp-duv">${L.map(({ r, i }) =>
+    `<li><label for="ent-${i}"><strong>${esc(r.desc)}</strong><small><span class="m">${fmt(r.valor)}</span>, em ${fmtData(r.data)}</small></label>${escolha(`ent-${i}`, `data-ent="${i}"`, OPS_ENT, r.extra || 'renda', r.desc, OPS_ENT.slice(0, 4))}</li>`).join('')}</ul></section>`;
+}
+/* no começo: Pix que entrou de pessoas pode ser pagamento de freela. Se for, entra na renda */
+function trabalhoHtml(I) {
+  if (!I.comeco) return '';
+  const G2 = {}; (I.recebidos || []).filter(r => r.pessoa).forEach(r => { (G2[r.desc] ||= { desc: r.desc, v: 0, n: 0, sim: !!r.trabalho }).v += r.valor; G2[r.desc].n++; });
+  const L = Object.values(G2).sort((a, b) => b.v - a.v).slice(0, 8); if (!L.length) return '';
+  const ops = [['nao', 'Não'], ['sim', 'Sim, foi trabalho']];
+  return `<section class="imp-bloco"><h3>Algum desses Pix foi pagamento pelo seu trabalho?</h3><p class="muted pequeno">Freela, bico, venda: se foi, ele entra na sua renda. Presente, racha e devolução não entram.</p><ul class="imp-duv">${L.map((p, k) =>
+    `<li><label for="trab-${k}"><strong>${esc(p.desc.replace(/^Pix de /, ''))}</strong><small>Pix de <span class="m">${fmt(p.v)}</span>${p.n > 1 ? `, em ${p.n} vezes` : ''}</small></label>${escolha(`trab-${k}`, `data-trab="${esc(p.desc)}"`, ops, p.sim ? 'sim' : 'nao', p.desc)}</li>`).join('')}</ul></section>`;
+}
+/* a caixinha do banco: conta como reserva guardada (o padrão) ou como dinheiro do dia a dia */
+function caixinhaHtml(I) {
+  if (!I.caixinha?.length) return '';
+  const v = somaV(I.caixinha), ops = [['reserva', 'Reserva guardada'], ['dia', 'Dinheiro do dia a dia']];
+  return `<section class="imp-bloco"><h3>E a caixinha?</h3><ul class="imp-duv"><li><label for="imp-caixa"><strong>${v < -.5 ? `Você tirou ${fmt(-v)} da caixinha` : `Você colocou ${fmt(Math.max(0, v))} na caixinha`}</strong><small>Reserva guardada conta como dinheiro guardado no mês. Dia a dia fica como dinheiro da conta.</small></label>${escolha('imp-caixa', 'data-caixa', ops, I.caixa || 'reserva', 'caixinha')}</li></ul></section>`;
+}
+/* a conta aberta: de onde saiu cada número de cima */
+function comoHtml(I) {
+  const cat = n => catFinal(I, n), gastos = I.novos.filter(n => !['meu', 'nada'].includes(cat(n))), pix = gastos.filter(n => cat(n) === 'pessoas'), meus = I.novos.filter(n => cat(n) === 'meu');
+  const inv = somaV(I.guardado) + somaV(meus), cx = somaV(I.caixinha || []), ent = I.recebidos || [], ex = ent.filter(r => r.extra);
+  const L = [
+    `<strong>Gastou ${fmt(somaV(gastos))}</strong>: ${plural(gastos.length, 'gasto', 'gastos')} do extrato.${pix.length ? ` Inclui ${fmt(somaV(pix))} de Pix para pessoas, que contam como gasto. Se algum foi para você mesmo, troque na pergunta.` : ''}`,
+    ...(I.guardado.length || meus.length ? [`<strong>${inv < -.5 ? `Tirou ${fmt(-inv)} do investido` : `Investiu ${fmt(inv)}`}</strong>: aplicações, corretora e contas suas. Isso não é gasto.`] : []),
+    ...(I.caixinha?.length ? [`<strong>Caixinha: ${cx < -.5 ? `tirou ${fmt(-cx)}` : `guardou ${fmt(Math.max(0, cx))}`}</strong>. ${I.caixa === 'dia' ? 'Fica como dinheiro do dia a dia.' : 'Conta como reserva guardada.'}`] : []),
+    ...(ent.length ? [`<strong>Entrou ${fmt(somaV(ent))}</strong>.${ex.length ? ` Desse total, ${fmt(somaV(ex))} foi extra (${[...new Set(ex.map(r => G.NOME_EXTRA[r.extra].toLowerCase()))].join(', ')}): conta só no mês em que entrou.` : ''}${ent.some(r => r.pessoa && !r.trabalho) ? ' Pix de pessoas não conta como renda.' : ''}`] : []),
+  ];
+  return `<details class="imp-como"><summary>Como o Tino chegou nesses números</summary><ul>${L.map(l => `<li>${l}</li>`).join('')}</ul></details>`;
+}
 /* botão rápido: troca a lista e avisa a tela (o mesmo caminho de quem escolhe na lista) */
 document.addEventListener('click', e => {
   const b = e.target.closest?.('[data-imp-chip]'); if (!b) return;
@@ -68,19 +118,23 @@ document.addEventListener('click', e => {
   s.value = b.dataset.v; s.dispatchEvent(new Event('change', { bubbles: true }));
 });
 document.addEventListener('change', e => {
-  const s = e.target; if (s?.dataset?.imp === undefined) return;
+  const s = e.target; if (s?.tagName !== 'SELECT' || !s.id) return;
   document.querySelectorAll(`[data-imp-chip="${s.id}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.value)));
 });
 export function revisaoHtml(I, cats, soDuvidas = false) {
   const dv = G.duvidas(I.novos), por = {}; I.novos.filter(n => n.certo && !['meu', 'nada'].includes(n.cat)).forEach(n => { const c = G.catDe(n.cat, cats); (por[c.id] ||= { c, v: 0, nomes: new Set() }).v += n.valor; por[c.id].nomes.add(n.desc); });
   const linhas = Object.values(por).sort((a, b) => b.v - a.v), curto = diasEntre(I.de, I.ate) < 25;
   const notas = [...(curto ? [`Este extrato cobre de ${fmtData(I.de)} a ${fmtData(I.ate)}. Com 3 meses, a média fica mais certa.`] : []), ...Object.entries(I.fora).filter(([k]) => FORA[k]).map(([k, n]) => FORA[k](n)), ...(I.repetidos ? [`${plural(I.repetidos, 'gasto já estava', 'gastos já estavam')} no Tino e não ${I.repetidos === 1 ? 'entra' : 'entram'} de novo.`] : [])];
-  return `${soDuvidas ? '' : `<dl class="fichas" id="impFichas">${fichas(I)}</dl>`}
+  return `${soDuvidas ? '' : `<dl class="fichas" id="impFichas">${fichas(I)}</dl><div id="impComo">${comoHtml(I)}</div>`}
     ${dv.length ? `<section class="imp-bloco"><h3>${soDuvidas ? 'O que foi cada um?' : `Me ajude com ${plural(dv.length, 'nome', 'nomes')}`}</h3><p class="muted pequeno">O banco só mostra quem recebeu. Diga o que foi e o Tino lembra nas próximas vezes.</p><ul class="imp-duv">${dv.map((d, i) => duvida(d, i, I, cats)).join('')}</ul></section>` : ''}
+    ${soDuvidas ? '' : entradasHtml(I) + trabalhoHtml(I) + caixinhaHtml(I)}
     ${!soDuvidas && linhas.length ? `<section class="imp-bloco"><h3>Já reconheci</h3><ul class="imp-ok">${linhas.map(({ c, v, nomes }) => `<li><i class="bola" style="background:var(--${c.cor})"></i><div><strong>${esc(c.nome)}</strong><small>${esc([...nomes].slice(0, 3).join(', '))}${nomes.size > 3 ? ` e mais ${nomes.size - 3}` : ''}</small></div><strong class="m">${fmt(v)}</strong></li>`).join('')}</ul></section>` : ''}
     ${!soDuvidas && notas.length ? `<ul class="imp-notas">${notas.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}`;
 }
 /* trocou uma escolha: os totais de cima acompanham */
-export function mexeuRevisao(I) { if (!I) return; lerEscolhas(I); const f = $('#impFichas'); if (f) f.innerHTML = fichas(I); }
+export function mexeuRevisao(I) {
+  if (!I) return; lerEscolhas(I); const f = $('#impFichas'), c = $('#impComo'); if (f) f.innerHTML = fichas(I);
+  if (c) { const aberto = !!c.querySelector('details')?.open; c.innerHTML = comoHtml(I); if (aberto) c.querySelector('details').open = true; }
+}
 export const rotuloGuardado = liquido;
 export const seloLocal = () => `<p class="selo-local">${ic('cadeado', 16)}<span>O arquivo é lido aqui, no seu aparelho. Ele não é enviado a ninguém.</span></p>`;

@@ -10,7 +10,7 @@ import { ordemDePagar } from '../dividas.js';
 import { ABAS_PLANO } from './dividas.js';
 import { abas, termo, topo, minhaCarteira, abrirDialogo, mudou } from '../nucleo.js';
 import { respostasVivas, gravarGuia, classeReserva } from '../guia.js';
-import { itensDe, rendaDoExtrato, mediaMensal } from '../gastos.js';
+import { itensDe, rendaDoExtrato, mediaMensal, NOME_EXTRA } from '../gastos.js';
 import * as G from './gastosplano.js';
 import { guiaBancos, ACEITA } from './extrato.js';
 import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, seloLocal } from './importacao.js';
@@ -74,7 +74,7 @@ const plano = () => montarPlano({ ...R, itens: itensDe(R, R.cats) }, mesDe(hojeI
 
 /* ---------- as perguntas ----------
    t título, s explicação, ops (cartões: [valor, nome, detalhe, ícone]) ou campos(), atalhos: [valor, texto], ler(valor do atalho) */
-const largarExtrato = () => { if (R.rev) R.gastos = null; R.rev = R.vista = null; R.lancamentos = []; R.guardados = []; R.regras = {}; };
+const largarExtrato = () => { if (R.rev) R.gastos = null; R.rev = R.vista = null; R.lancamentos = []; R.guardados = []; R.regras = {}; R.extras = []; R.caixinha = null; };
 const num = (id, erros, { vazio = 'Coloque um valor, mesmo que aproximado.', zero = false } = {}) => {
   const s = $('#' + id).value.trim(), v = parseValor(s);
   if (!s || (!v && !zero && v === 0)) erros[id] = vazio; else if (isNaN(v) || v < 0) erros[id] = 'Use só números.'; else if (v > 1e8) erros[id] = 'Confira o valor.';
@@ -90,7 +90,7 @@ const PERGUNTAS = {
     campos: () => R.rev ? `${revisaoHtml(R.rev, R.cats)}<label class="btn arq imp-mais">${ic('mais', 18)}Trazer outro arquivo, como o do cartão<input type="file" id="g-extrato" ${ACEITA}></label>` : `${guiaBancos()}<label class="solta">${ic('subir', 26)}<strong>Já baixei, abrir o arquivo</strong><small>OFX ou CSV</small><input type="file" id="g-extrato" ${ACEITA}></label>${seloLocal()}`,
     atalhos: () => [['mao', R.rev ? 'Descartar e responder do meu jeito' : 'Responder sem o extrato']],
     ler: v => { if (v === 'mao') { R.caminho = 'mao'; largarExtrato(); return; } G.usarRevisao(R, lerEscolhas(R.rev), false); R.vista = rendaDoExtrato(R.rev.recebidos); if (R.vista && !feitas.has('renda')) R.renda = R.vista.valor; } },
-  renda: { t: () => 'Quanto dinheiro entra por mês?', s: () => R.vista ? `No extrato caíram <strong class="m">${fmt0(R.vista.valor)}</strong> por mês, ${R.vista.varios ? 'a maior parte ' : ''}de ${esc(R.vista.de)}. Se não for isso, corrija.` : 'Estágio, salário, mesada, freela: tudo o que cai pra você, somado. Se muda todo mês, coloque um mês fraco.', campos: () => grande(campo({ id: 'q-renda', rotulo: 'Por mês', tipo: 'dinheiro', valor: valorInput(R.renda), ph: '0', attrs: 'maxlength="14"' })),
+  renda: { t: () => 'Quanto dinheiro entra por mês?', s: () => R.vista ? `No extrato caíram <strong class="m">${fmt0(R.vista.valor)}</strong> por mês, ${R.vista.varios ? 'a maior parte ' : ''}de ${esc(R.vista.de)}.${R.vista.extras ? ` Fora isso, entraram <strong class="m">${fmt0(R.vista.extras.total)}</strong> de extra (${R.vista.extras.tipos.map(t => NOME_EXTRA[t].toLowerCase()).join(', ')}), que contam só no mês em que caíram.` : ''} Se não for isso, corrija.` : 'Estágio, salário, mesada, freela: tudo o que cai pra você, somado. Se muda todo mês, coloque um mês fraco.', campos: () => grande(campo({ id: 'q-renda', rotulo: 'Por mês', tipo: 'dinheiro', valor: valorInput(R.renda), ph: '0', attrs: 'maxlength="14"' })),
     ler: (v, e) => { const x = num('q-renda', e); if (!e['q-renda']) { R.renda = x; if (R.sobra > x) { R.sobra = null; return 'A sobra voltou a ser estimada, porque era maior do que o ganho.'; } } } },
   tipo: { t: () => 'Esse valor é igual todo mês?', s: () => 'Quem ganha diferente todo mês precisa de uma reserva maior.', ops: [['fixa', 'É igual todo mês', 'estágio, salário, mesada', 'fechar'], ['varia', 'Muda de mês pra mês', 'freela, bico, comissão', 'tendencia']], atual: () => R.tipo, ler: v => { R.tipo = v; } },
   gastos: { t: () => R.tudo ? 'Para onde vai o seu dinheiro?' : G.PAGS[R.pg].t, s: () => R.tudo ? 'Coloque quanto gasta por mês em cada coisa. Um valor aproximado já serve.' : R.rev && R.pg === G.ULTIMA ? 'É a média por mês do seu extrato. Mude o que quiser.' : G.PAGS[R.pg].s, campos: () => G.camposGastos(R), atalhos: () => R.tudo || !R.pg || (R.pg === G.ULTIMA && !Object.keys(R.gastos || {}).length) ? [['estimar', 'Não sei agora, estime por mim']] : [], largo: true,
@@ -203,8 +203,8 @@ export const gastosPergunta = {
   /* na tela do extrato, o arquivo abre a revisão. Na lista inteira, preenche os campos. Devolve { msg } ou { redesenha } */
   extrato: async f => {
     if (R.tudo) return { msg: await G.preencherComExtrato(R, f) };
-    comPessoas(R.cats); const n = await lerArquivo(f, R.cats, R.rev && lerEscolhas(R.rev)); if (!n.novos.length && !n.guardado.length) throw new Error(n.repetidos ? 'Tudo o que está nesse arquivo já está no Tino.' : 'Não há gastos nesse arquivo, só entradas e transferências.');
-    R.rev = n; return { redesenha: true };
+    comPessoas(R.cats); const n = await lerArquivo(f, R.cats, R.rev && lerEscolhas(R.rev)); if (!n.novos.length && !n.guardado.length && !n.caixinha.length) throw new Error(n.repetidos ? 'Tudo o que está nesse arquivo já está no Tino.' : 'Não há gastos nesse arquivo, só entradas e transferências.');
+    n.comeco = true; R.rev = n; return { redesenha: true };
   },
 };
 export function usarPlano(primeiroAcesso) {

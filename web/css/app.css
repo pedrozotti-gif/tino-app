@@ -1191,3 +1191,6 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
 @media (prefers-reduced-motion: reduce) { .tipo summary > svg, .of-det summary > svg { transition: none; } }
 .tipo summary { text-align: left; } .tipo .tipo-cab { align-items: flex-start; justify-content: flex-start; flex-wrap: nowrap; }
 .fo-pe { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 4px; } .fo-pe .aviso-edu { margin: 0; } .fo-pe .link { min-height: 44px; }
+/* "Como o Tino chegou nesses números", na revisão do extrato */
+.imp-como { margin: calc(-1 * var(--space-3)) 0 var(--space-5); font-size: 14px; color: var(--text-2); } .imp-como summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--text); } .imp-como ul { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 8px; } .imp-como strong { color: var(--text); font-weight: 600; }
+.campo > .imp-rapido { margin: 10px 0 16px; }

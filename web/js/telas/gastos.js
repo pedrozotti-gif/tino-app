@@ -64,7 +64,7 @@ export function mexeuAnotar(t) {
 function anotar(f) {
   const a = lerAn(), sel = $('#an-cat').value, e = {};
   /* "recebi 800 cliente": é dinheiro que entrou, vai para o caixa do salário */
-  if (/^\s*(recebi|ganhei|caiu|entrou)\b/i.test($('#an-txt').value) && a.valor > 0 && a.valor <= 1e8 && a.data <= hojeISO()) return registrarEntrada(a.valor, a.desc.replace(/^(recebi|ganhei|caiu|entrou)\s*/i, ''), a.data);
+  if (/^\s*(recebi|ganhei|caiu|entrou)\b/i.test($('#an-txt').value) && a.valor > 0 && a.valor <= 1e8 && a.data <= hojeISO()) return registrarEntrada(a.valor, a.desc.replace(/^(recebi|ganhei|caiu|entrou)\s*/i, ''), a.data, G.tipoExtra($('#an-txt').value));
   if (!a.valor) e['an-txt'] = 'Faltou o valor. Ex.: 30 mercado'; else if (a.valor > 1e7) e['an-txt'] = 'Confira o valor.'; else if (a.data > hojeISO()) e['an-txt'] = 'Essa data ainda não chegou.';
   if (mostrarErros(f, e)) return;
   const cat = catMexida && sel ? sel : a.cat, c = G.catDe(cat, S.D.orcamento), k = G.chaveDe(a.desc); catMexida = false;
@@ -127,8 +127,9 @@ let IMP = null;
 const pe = t => `<div class="dlg-rodape"><button type="button" class="btn btn-ghost" data-acao="fechar-dialogo">Cancelar</button><button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
 export async function abrirImportacao(arquivo) {
   const cats = comPessoas(S.D.orcamento.map(c => ({ ...c }))), I = await lerArquivo(arquivo, cats);
-  if (!I.novos.length && !I.guardado.length && I.repetidos) return mudou('Todos os gastos desse arquivo já estão no Tino.', () => Object.assign(S.D.extrato, { em: hojeISO(), depois: null }));
-  if (!I.novos.length && !I.guardado.length) return toast('Não há gastos nesse arquivo, só entradas e transferências.', 'erro');
+  const outros = I.guardado.length || I.caixinha.length || I.recebidos.some(r => r.extra);
+  if (!I.novos.length && !outros && I.repetidos) return mudou('Todos os gastos desse arquivo já estão no Tino.', () => Object.assign(S.D.extrato, { em: hojeISO(), depois: null }));
+  if (!I.novos.length && !outros) return toast('Não há gastos nesse arquivo, só entradas e transferências.', 'erro');
   IMP = I; abrirDialogo(I.novos.length ? `Achei ${plural(I.novos.length, 'gasto', 'gastos')}` : 'Nenhum gasto novo', `De ${fmtData(I.de)} a ${fmtData(I.ate)}.`, `<form data-form="importar" novalidate>${revisaoHtml(I, cats)}${pe('Guardar')}`, true);
 }
 /* o que já entrou e ficou sem resposta: a mesma revisão, só com as perguntas */
@@ -140,12 +141,14 @@ export function abrirOrganizar() {
 export const mexeuImportacao = () => mexeuRevisao(IMP);
 function guardarImportacao() {
   if (!IMP) return;
-  const I = lerEscolhas(IMP), { lancamentos, guardados, regras } = fecharRevisao(I), org = I.existentes; IMP = null;
+  const I = lerEscolhas(IMP), { lancamentos, guardados, regras, extras, caixinha } = fecharRevisao(I), org = I.existentes; IMP = null;
   mudou(org ? 'Gastos organizados.' : lancamentos.length ? `${plural(lancamentos.length, 'gasto guardado', 'gastos guardados')}.` : 'Extrato guardado.', () => {
     const D = S.D; if (!org) Object.assign(D.extrato, { em: hojeISO(), depois: null });
     if (lancamentos.some(l => l.cat === 'pessoas')) comPessoas(D.orcamento);
     Object.assign(D.regrasGasto, regras); D.lancamentos = emOrdem([...D.lancamentos.filter(l => !org?.has(l.id)), ...lancamentos]).slice(-MAX_LANC); D.guardados = emOrdem([...D.guardados, ...guardados]).slice(-MAX_LANC);
     G.aplicarRegras(D, regras);   // o mesmo lugar em gastos antigos, ainda sem categoria, muda junto
+    if (caixinha) D.caixinha = caixinha;
+    if (extras.length) D.entradas = emOrdem([...(D.entradas || []), ...G.soNovos(extras, D.entradas || [])]).slice(-1000);   // 13º, férias... entram no mês certo
   });
 }
 

@@ -13,7 +13,7 @@ import { rotuloFechar } from './fechar.js';
 import { avisos } from './painel.js';
 import { listaSugestoes } from './sugestoes.js';
 import { contasDoMes } from '../contas.js';
-import { porOrganizar } from '../gastos.js';
+import { porOrganizar, NOME_EXTRA } from '../gastos.js';
 import { mostraPrimeiros } from './primeiros.js';
 import { textoLembrete } from './extrato.js';
 import { poteDoDia, retrospectiva, fixasDoMes, mesEmNumeros } from '../dia.js';
@@ -161,7 +161,7 @@ export function cartaoMes(D, h, comConta = true) {
   const linha = ([t, v, c]) => `<li class="${c === 'soma' ? 'cc-soma' : ''}"><span>${t}</span><strong class="m">${v == null ? '' : v < 0 ? '− ' + fmt0(-v) : fmt0(v)}</strong></li>`;
   return `<section class="card mes4" aria-labelledby="hMes4"><div class="card-cab"><h2 id="hMes4">${n} até agora</h2><span class="m4-acoes"><button type="button" class="btn btn-p btn-fantasma" data-acao="postar-mes">${ic('compartilhar', 16)}Postar</button><button type="button" class="link" data-ir="gastos">Ver os gastos</button></span></div>
     <dl class="m4">
-      ${item('Entrou', M.entrou ? fmt0(M.entrou.v) : '—', M.entrou ? (M.entrou.plano ? 'pelo seu plano' : 'o que você anotou') : `<button type="button" class="link" data-acao="entrada-nova">Anotar</button>`, 'm4-ent')}
+      ${item('Entrou', M.entrou ? fmt0(M.entrou.v) : '—', `${M.entrou ? (M.entrou.extra ? `com ${fmt0(M.entrou.extra)} de ${M.entrou.extras.map(t => NOME_EXTRA[t].toLowerCase()).join(' e ')}` : M.entrou.plano ? 'pelo seu plano' : 'o que você anotou') : ''}${M.entrou ? '<br>' : ''}<button type="button" class="link" data-acao="entrada-nova" ${M.entrou ? 'data-tipo="outro"' : ''}>${M.entrou ? 'Recebi um extra' : 'Anotar'}</button>`, 'm4-ent')}
       ${item('Gastou', fmt0(M.gastou), M.fixas > .5 ? `${fmt0(M.fixas)} em contas do mês` : 'tudo o que anotou', 'm4-gas')}
       ${item('Guardou', fmt0(M.guardou), M.meta ? `de ${fmt0(M.meta)} do plano` : 'neste mês', 'm4-gua')}
       ${item(M.P.modo === 'saldo' ? 'Livre na conta' : 'Sobra do combinado', M.pode == null ? '—' : fmt0(Math.max(0, M.pode)), M.pode == null ? 'monte o plano' : M.pode < -.5 ? (M.P.modo === 'saldo' ? `faltam ${fmt0(-M.pode)}` : `passou ${fmt0(-M.pode)} do plano`) : `${fmt0(M.porDia)} por dia ${M.P.conta?.recebe ? `até dia ${+M.P.conta.recebe.slice(8)}` : `até dia ${dfim}`}`, 'm4-pode')}

@@ -4,9 +4,10 @@ import { CONFIG } from './config.js';
 import { hojeISO, addMes, mesDe } from './calculos.js';
 import { TIPOS_RENDA, DIVIDAS, RITMOS } from './plano.js';
 import { TIPOS_DIVIDA } from './dividas.js';
-import { quemRecebeu, descAntiga, chaveDe, reconhecer } from './gastos.js';
+import { quemRecebeu, descAntiga, chaveDe, reconhecer, ehCorretora, limpo } from './gastos.js';
 
 /* caixinha do banco (no Nubank, a RDB): é dinheiro da conta guardado de lado, não investimento. Igual ao Tino pessoal */
+const TIPOS_EXTRA = ['decimo', 'ferias', 'comissao', 'bonus', 'outro'];
 const CAIXINHA = /caixinha|cofrinho|\brdb\b|dinheiro (guardado|retirado|resgatado)/i;
 export const Armazem = {
   ler() { const s = localStorage.getItem(CONFIG.chaveDados); return s ? JSON.parse(s) : null; },
@@ -56,7 +57,8 @@ export const modelo = () => ({
   partilhas: [],    // assinaturas divididas: { id, nome, valor, dia, pessoas: [nomes], pagos: { 'AAAA-MM': [nomes] }, criado }
   metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar', valor, ate (mês) ou null, minimo (meses) ou null }] }
   salario: null,    // salário de si mesmo (renda que varia): { valor, desde: 'AAAA-MM', caixa0 (o que já tinha separado) }
-  entradas: [],     // dinheiro que entrou: { id, data, valor, desc }
+  entradas: [],     // dinheiro que entrou: { id, data, valor, desc, tipo? ('decimo' | 'ferias' | 'comissao' | 'bonus' | 'outro': extra, além da renda de sempre) }
+  caixinha: null,   // como contar a caixinha do banco: 'reserva' (guardado, o padrão) ou 'dia' (dinheiro do dia a dia)
   desafios: [],     // desafios de guardar: { id, tipo: '52' | 'troco' | 'sem', inicio, mult?, cat?, desejo?, feitos? (semanas), guardado? (R$), fim? }
   economias: [],   // o que a pessoa cortou com a ajuda do Tino: { id, desc, valor (por mês), data }
   vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
@@ -79,7 +81,9 @@ const NOVOS = new Set(['vivo', 'contas', 'sugestoes']);   // cartões criados de
 const faixa = (v, a, b) => v == null ? null : Math.min(b, Math.max(a, v));
 export const codigoOk = c => /^[A-Z]{4}\d{1,2}[A-Z]?$/.test(c);
 
+let movidas = 0;   // quantos envios para corretora a última leitura passou de gasto para guardado
 export function normalizar(x) {
+  movidas = 0;
   if (!x || typeof x !== 'object' || Array.isArray(x) || x.versao !== 1) throw new Error('Este arquivo não é uma cópia do Tino.');
   const D = modelo(), p = x.plano || {};
   D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil.nome = txt(x.perfil?.nome, 40); D.perfil.pix = txt(x.perfil?.pix, 80); D.perfil.horas = faixa(num(x.perfil?.horas), 1, 100);
@@ -142,7 +146,16 @@ export function normalizar(x) {
   D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && num(l.valor) > 0 && +l.valor <= 1e8)
     .map(l => ({ id: l.id, data: l.data, valor: +l.valor, cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso', 'bot', 'estimativa'].includes(l.origem) ? l.origem : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   D.regrasGasto = Object.fromEntries(Object.entries(x.regrasGasto && typeof x.regrasGasto === 'object' ? x.regrasGasto : {}).filter(([k, v]) => chaveOk(k) && idOk(v)).slice(-500));
-  D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && !CAIXINHA.test(txt(l.desc, 80)) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+  D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && (l.caixinha === true || !CAIXINHA.test(txt(l.desc, 80))) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}), ...(l.caixinha === true ? { caixinha: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+  /* versão 0.9: envio para corretora que entrou como gasto ("Pix para Clear Corretora") é a pessoa investindo. Passa para o guardado */
+  const inv = D.lancamentos.filter(l => l.origem === 'extrato' && ['outros', 'pessoas'].includes(l.cat) && ehCorretora(limpo(l.desc.replace(/^Pix para /, ''))));
+  if (inv.length) {
+    const ids = new Set(inv.map(l => l.id));
+    D.lancamentos = D.lancamentos.filter(l => !ids.has(l.id));
+    D.guardados = [...D.guardados, ...inv.map(l => ({ id: l.id, data: l.data, valor: l.valor, desc: l.desc.replace(/^Pix para /, '') }))].sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+    inv.forEach(l => { const k = chaveDe(l.desc); if (k && ['outros', 'pessoas'].includes(D.regrasGasto[k])) delete D.regrasGasto[k]; });
+    movidas = inv.length;
+  }
   /* extrato importado antes da versão 0.4: tira CPF e conta do texto e tenta reconhecer de novo o que ficou em "Outros" */
   D.lancamentos.filter(l => l.origem === 'extrato' && descAntiga(l.desc)).forEach(l => {
     const antes = chaveDe(l.desc), q = quemRecebeu(l.desc), k = chaveDe(q.desc); l.desc = q.desc;
@@ -203,7 +216,8 @@ export function normalizar(x) {
   };
   D.salario = num(x.salario?.valor) > 0 && mesOk(x.salario.desde) ? { valor: Math.min(1e7, +x.salario.valor), desde: x.salario.desde, caixa0: faixa(num(x.salario.caixa0), -1e9, 1e9) ?? 0 } : null;
   const ven = new Set();
-  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-1000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60) })).sort((a, b) => a.data.localeCompare(b.data));
+  D.caixinha = ['reserva', 'dia'].includes(x.caixinha) ? x.caixinha : null;
+  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-1000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60), ...(TIPOS_EXTRA.includes(e.tipo) ? { tipo: e.tipo } : {}) })).sort((a, b) => a.data.localeCompare(b.data));
   const vdf = new Set();
   D.desafios = lista(x.desafios).filter(d => idOk(d.id) && !vdf.has(d.id) && vdf.add(d.id) && ['52', 'troco', 'sem'].includes(d.tipo) && dataOk(d.inicio)).slice(-20).map(d => ({
     id: d.id, tipo: d.tipo, inicio: d.inicio, ...(d.tipo === '52' ? { mult: [1, 2, 5, 10].includes(+d.mult) ? +d.mult : 1, feitos: [...new Set((Array.isArray(d.feitos) ? d.feitos : []).map(Number).filter(k => Number.isInteger(k) && k >= 1 && k <= 52))] } : {}),
@@ -223,7 +237,7 @@ export function normalizar(x) {
 /* garante a categoria "Pix para pessoas" na lista */
 export const comPessoas = cats => { if (!cats.some(c => c.id === 'pessoas') && cats.length < 30) { const { dica, ...c } = CONFIG.gastoPessoas, i = cats.findIndex(x => x.id === 'outros'); cats.splice(i < 0 ? cats.length : i, 0, { ...c, limite: null }); } return cats; };
 export function carregar() {
-  try { const x = Armazem.ler(); S.D = x ? normalizar(x) : modelo(); }
+  try { const x = Armazem.ler(); S.D = x ? normalizar(x) : modelo(); S.movidas = movidas; if (movidas) salvar(); }
   catch (e) {
     S.erroDados = e.message; S.D = modelo();
     /* guarda o que não deu para ler, para poder recuperar, em vez de gravar por cima */

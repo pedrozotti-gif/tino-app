@@ -82,9 +82,9 @@ export function usarMedia(R, desenha = true) {
   if (desenha) redesenha(R); return L.length;
 }
 /* a revisão do extrato vira as respostas: lançamentos, o que foi guardado e a média por mês */
-export function usarRevisao(R, I, desenha) { const f = fecharRevisao(I); R.lancamentos = f.lancamentos; R.guardados = f.guardados; R.regras = f.regras; usarMedia(R, desenha); }
+export function usarRevisao(R, I, desenha) { const f = fecharRevisao(I); R.lancamentos = f.lancamentos; R.guardados = f.guardados; R.regras = f.regras; R.extras = f.extras; R.caixinha = f.caixinha; usarMedia(R, desenha); }
 export async function preencherComExtrato(R, arquivo) {
-  lerGastos(R); comPessoas(R.cats); const I = R.rev = await lerArquivo(arquivo, R.cats, R.rev);
+  lerGastos(R); comPessoas(R.cats); const I = R.rev = await lerArquivo(arquivo, R.cats, R.rev); I.comeco = true;
   usarRevisao(R, I, true); R.regras = Object.fromEntries(Object.entries(I.mapa).filter(([, v]) => v !== 'nada')); const d = I.novos.filter(n => !n.certo).length;   // nada foi confirmado ainda: fica para "Organizar", em Meus gastos
   return `Li ${plural(I.novos.length, 'gasto', 'gastos')} e coloquei a média por mês.${d ? ` ${plural(d, 'ficou', 'ficaram')} sem identificar: depois de salvar, abra Meus gastos e toque em Organizar.` : ''} Confira os valores.`;
 }

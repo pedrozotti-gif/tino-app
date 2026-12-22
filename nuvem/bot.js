@@ -17,7 +17,7 @@
      v:<id>  { rev, em, dados }            backup dos aparelhos, cifrado no aparelho (ninguém aqui lê; ver web/js/cofre.js)
    Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
    ===================================================================== */
-import { lerAnotacao } from '../web/js/gastos.js';
+import { lerAnotacao, tipoExtra, NOME_EXTRA } from '../web/js/gastos.js';
 import { poteDoDia, possoComprar } from '../web/js/dia.js';
 
 const MAX_TEXTO = 400, MAX_CAIXA = 300;
@@ -54,6 +54,10 @@ const AJUDA = [
   '• uber 18,90',
   '• mercado 52 ontem',
   '• lanche 25 dia 12/12',
+  '',
+  'Dinheiro que entrou também:',
+  '• recebi 800 cliente',
+  '• recebi 13º 1500 (férias, comissão e bônus também)',
   '',
   'E pode perguntar:',
   '• hoje: quanto ainda dá para gastar hoje',
@@ -196,7 +200,7 @@ export function dadosDeAgora(c, x) {
   const f = c?.fatia || {};
   const D = { perfil: { nome: '' }, guia: null, plano: { aporteMensal: 0 }, caixa: null, orcamento: [], contas: [], lancamentos: [], regrasGasto: {}, ...structuredClone(f) };
   const apagar = new Set((x?.itens || []).filter(i => i.apagar).map(i => i.apagar)), ja = new Set(D.lancamentos.map(l => l.id));
-  for (const i of x?.itens || []) if (!i.apagar && !ja.has(i.id)) D.lancamentos.push({ id: i.id, data: i.data, valor: i.valor, cat: i.cat, desc: i.desc, origem: 'bot' });
+  for (const i of x?.itens || []) if (!i.apagar && !i.entrada && !ja.has(i.id)) D.lancamentos.push({ id: i.id, data: i.data, valor: i.valor, cat: i.cat, desc: i.desc, origem: 'bot' });
   D.lancamentos = D.lancamentos.filter(l => !apagar.has(l.id));
   return D;
 }
@@ -240,6 +244,13 @@ async function anotar(env, chat, id, c, x, texto, hoje) {
   if (!a.valor) return dizer(env, chat, 'Não achei o valor. Escreva assim: mercado 52,30\n\nMande "ajuda" para ver tudo o que eu sei fazer.');
   if (a.data > hoje) return dizer(env, chat, 'Essa data ainda não chegou. Anote quando o gasto acontecer.');
   if (x.itens.length >= MAX_CAIXA) return dizer(env, chat, 'Tenho muita coisa guardada esperando o app. Abra o Tino uma vez para ele buscar, e depois continue anotando.');
+  /* "recebi 13º 1500": dinheiro que entrou, não gasto. Vai para o app como entrada (extra, se for 13º, férias, comissão ou bônus) */
+  if (/^\s*(recebi|ganhei|caiu|entrou)\b/i.test(texto)) {
+    const tipo = tipoExtra(texto), desc = maiuscula(String(a.desc || '').replace(/^(recebi|ganhei|caiu|entrou)\s*/i, '') || (tipo ? NOME_EXTRA[tipo] : 'Dinheiro que entrou')).slice(0, 60);
+    const ent = { id: 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), entrada: true, data: a.data, valor: a.valor, desc, ...(tipo ? { tipo } : {}), em: Date.now() };
+    x.itens.push(ent); x.ultimo = ent.id; await gravar(env, 'x:' + id, x);
+    return dizer(env, chat, `Anotado: entrou ${reais(ent.valor)}${tipo ? ` de ${NOME_EXTRA[tipo].toLowerCase()}` : ''}${ent.data !== hoje ? ` (${dm(ent.data)})` : ''}.${tipo ? ' Extra conta só neste mês, sem mudar a sua renda de sempre.' : ''}`, { reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + ent.id }]] } });
+  }
   const item = { id: 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: a.data, valor: a.valor, cat: a.cat, desc: maiuscula(a.desc || nomeCat(D, a.cat)).slice(0, 80), em: Date.now() };
   x.itens.push(item); x.ultimo = item.id; await gravar(env, 'x:' + id, x);
   const D2 = dadosDeAgora(c, x), P = poteDoDia(D2, hoje), resto = P.modo ? `\n${P.estado === 'passou' ? `Hoje passou ${reais(P.gastoHoje - P.limiteHoje)} do combinado.` : `Ainda dá ${reais(Math.max(0, P.limiteHoje - P.gastoHoje))} hoje.`}` : '';
@@ -255,7 +266,7 @@ async function desfazer(env, chat, id, x, alvo, msg = null) {
   if (x.ultimo === alvo) x.ultimo = null;
   await gravar(env, 'x:' + id, x);
   if (msg) await tg(env, 'editMessageText', { chat_id: chat, message_id: msg.message_id, text: (msg.text || '') + '\n\nDesfeito.' }).catch(() => {});
-  else return dizer(env, chat, 'Desfeito: apaguei o último gasto que eu tinha anotado.');
+  else return dizer(env, chat, 'Desfeito: apaguei o último que eu tinha anotado.');
 }
 
 async function botao(env, q) {

@@ -5,6 +5,7 @@ import { hojeISO, mesDe } from '../calculos.js';
 import { topo, abrirDialogo, mudou, mascote, minhaCarteira } from '../nucleo.js';
 import { salario, sugerirSalario, entradasDoMes, futuro, carta, desafio, TIPOS_DESAFIO } from '../vida.js';
 import { tenho } from './bolsos.js';
+import { NOME_EXTRA } from '../gastos.js';
 
 const M0 = v => `<span class="m">${fmt0(v)}</span>`;
 const voltar = para => `<button type="button" class="btn" data-ir="${para}">${ic('voltar', 18)}Voltar</button>`;
@@ -61,19 +62,24 @@ export function abrirMudarSalario() {
     <div class="dlg-rodape"><button type="submit" class="btn btn-primario">${ic('ok', 18)}Salvar</button></div></form>`);
 }
 export const desligarSalario = () => mudou('Salário desligado. O dia a dia volta a usar a renda do seu plano.', () => { S.D.salario = null; });
-export function abrirEntrada(txt = '') {
-  abrirDialogo('Recebi dinheiro', 'Entra no caixa do seu salário.', `<form data-form="entrada" novalidate>
+const OPS_ENTRADA = [['', 'Dinheiro de sempre'], ...Object.entries(NOME_EXTRA)];
+export function abrirEntrada(txt = '', tipo = '') {
+  abrirDialogo('Recebi dinheiro', 'Extra (13º, férias, comissão, bônus) conta só no mês em que entrou, sem mudar a sua renda de sempre.', `<form data-form="entrada" novalidate>
     ${campo({ id: 'en-valor', rotulo: 'Quanto entrou', tipo: 'dinheiro', valor: txt })}
+    <div class="campo"><label for="en-tipo">O que foi</label><select id="en-tipo">${OPS_ENTRADA.map(([k, n]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+      <div class="imp-rapido" role="group" aria-label="Escolha rápida: o que foi">${OPS_ENTRADA.slice(1, 5).map(([k, n]) => `<button type="button" class="imp-chip" data-imp-chip="en-tipo" data-v="${k}" aria-pressed="${k === tipo}">${esc(n)}</button>`).join('')}</div></div>
     ${campo({ id: 'en-desc', rotulo: 'De onde (opcional)', ph: 'Ex.: cliente, freela, comissão', attrs: 'maxlength="60"' })}
     <div class="dlg-rodape"><button type="submit" class="btn btn-primario">${ic('mais', 18)}Guardar no caixa</button></div></form>`);
 }
 function salvarEntrada(f) {
-  const v = parseValor($('#en-valor').value), desc = $('#en-desc').value.trim();
+  const v = parseValor($('#en-valor').value), desc = $('#en-desc').value.trim(), tipo = $('#en-tipo')?.value || null;
   if (mostrarErros(f, !(v > 0) || v > 1e8 ? { 'en-valor': 'Coloque quanto entrou.' } : {})) return;
-  registrarEntrada(v, desc, hojeISO());
+  registrarEntrada(v, desc, hojeISO(), tipo);
 }
-export function registrarEntrada(v, desc, data) {
-  mudou(`${fmt(v)} no caixa.`, () => { S.D.entradas = [...(S.D.entradas || []), { id: novoId(), data, valor: v, desc: desc.slice(0, 60) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1000); });
+/* tipo = um extra (13º, férias...): soma à renda do mês, sem virar a renda de todo mês */
+export function registrarEntrada(v, desc, data, tipo = null) {
+  const t = NOME_EXTRA[tipo] ? tipo : null, d = (desc || (t ? NOME_EXTRA[t] : '')).slice(0, 60);
+  mudou(t ? `${NOME_EXTRA[t]}: ${fmt(v)} anotado em ${nomeMes(mesDe(data))}.` : `${fmt(v)} no caixa.`, () => { S.D.entradas = [...(S.D.entradas || []), { id: novoId(), data, valor: v, desc: d, ...(t ? { tipo: t } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1000); });
 }
 
 /* ======================= você do futuro ======================= */
