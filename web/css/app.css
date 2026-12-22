@@ -1214,3 +1214,20 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
 .b-gastos .cab-b > .m { flex: none; white-space: nowrap; }
 .b-gastos .cab-b > span:first-child { min-width: 0; }
 @media (max-width: 420px) { .abas button { font-size: 13px; padding: 0 6px; line-height: 1.2; } }
+
+/* ===== celular: sem zoom sozinho, tamanhos iguais e mais respiro ===== */
+html { overflow-x: clip; }                      /* nada mais largo que a tela: o celular não afasta o zoom para caber */
+/* título de cartão sempre do mesmo tamanho (alguns não estavam num .card-cab e pegavam 24px do navegador) */
+.card > h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; margin: 0 0 12px; }
+@media (max-width: 900px), (pointer: coarse) {
+  input, input[type="text"], input[type="search"], input[type="password"], input[type="number"], input[type="month"], input[type="date"], input[type="tel"], input[type="email"], select, textarea, .movs select { font-size: 16px; }   /* campo com letra menor que 16px faz o iPhone dar zoom ao tocar (e ao abrir, no campo que já vem com o cursor) */
+  .btn-p { min-height: 44px; padding: 0 14px; font-size: 14px; }
+  .icone-redondo { width: 44px; height: 44px; }
+  .aviso-exemplo .btn { min-height: 44px; }
+  .link[data-acao="mov"][data-classe] { min-height: 44px; }
+}
+@media (max-width: 700px) {
+  small { line-height: 1.4; }
+  .m4 { grid-auto-rows: 1fr; }                 /* os 4 quadros do mês com a mesma altura */
+  .card { padding: 18px; }
+}
