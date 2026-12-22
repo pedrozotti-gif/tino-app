@@ -148,7 +148,7 @@ function secaoBot() {
   const abre = `<section class="card au au-bot" aria-labelledby="hAu0">`;
   if (!NUVEM) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
   if (b.ligado) return `${abre}${cab(`<span class="au-tag on">${ic('ok', 14)}Ligado</span>`)}
-      <p class="au-ex muted"><span>Experimente mandar: <b>uber 18,90</b> · <b>mercado 52 ontem</b> · <b>posso comprar 120</b></span></p>
+      <p class="au-ex muted"><span>Experimente mandar: <b>uber 18,90</b> · <b>recebi pix 50</b> · <b>quanto tenho na conta?</b> · <b>posso comprar 120</b>. Os botões do Telegram trazem as perguntas prontas.</span></p>
       <div class="au-botoes"><a class="btn btn-primario" href="https://t.me/${esc(NUVEM.bot)}" target="_blank" rel="noopener">${ic('externo', 18)}Abrir o Telegram</a>
       <button type="button" class="btn" data-acao="tg-sync">${ic('atualizar', 18)}Buscar agora</button>
       <button type="button" class="btn btn-fantasma" data-acao="tg-desligar">Desligar</button></div>

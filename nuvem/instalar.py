@@ -21,7 +21,8 @@ BANCO = "tino-bot"      # o banco D1 (o Tino pessoal não usa D1)
 API_CF = "https://api.cloudflare.com/client/v4"
 TABELA = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)"   # igual a TABELA em bot.js
 MODULOS = ["nuvem/bot.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js"]
-COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("posso", "Posso comprar? Ex.: /posso 120"),
+COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("saldo", "Quanto tenho na conta"), ("gastei", "Quanto gastei hoje e no mês"),
+            ("posso", "Posso comprar? Ex.: /posso 120"),
             ("contas", "As próximas contas a vencer"), ("desfazer", "Apaga o último gasto anotado"),
             ("avisos", "Liga ou desliga a mensagem das 9h"), ("ajuda", "Tudo o que o Tino sabe fazer")]
 
@@ -106,7 +107,7 @@ def main():
     except RuntimeError as e:
         sys.exit(f"Não consegui {passo}: {e}")
     (RAIZ / "web" / "nuvem.json").write_text(json.dumps({"url": url, "bot": bot}, indent=1) + "\n", encoding="utf-8")
-    print(f"Pronto. O bot está em {url}\nO app já sabe onde ele está (web/nuvem.json). Abra o Tino, Mais > Automático > Ligar no Telegram.")
+    print(f"Pronto. O bot está em {url}\nO app já sabe onde ele está (web/nuvem.json). Abra o Tino, Mais > Telegram > Ligar no Telegram.")
 
 
 if __name__ == "__main__":

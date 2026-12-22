@@ -18,7 +18,8 @@
    Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
    ===================================================================== */
 import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA } from '../web/js/gastos.js';
-import { poteDoDia, possoComprar } from '../web/js/dia.js';
+import { poteDoDia, possoComprar, mesEmNumeros } from '../web/js/dia.js';
+import { saldoAgora } from '../web/js/contas.js';
 
 const MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
@@ -60,14 +61,19 @@ const AJUDA = [
   '• recebi pix 50 Ana (racha, devolução)',
   '• recebi 13º 1500 (férias, comissão e bônus também)',
   '',
-  'E pode perguntar:',
-  '• hoje: quanto ainda dá para gastar hoje',
+  'E pode perguntar (ou tocar nos botões aqui embaixo):',
+  '• quanto posso gastar hoje',
+  '• quanto tenho na conta',
+  '• quanto gastei',
   '• posso comprar 120',
   '• contas: as próximas contas a vencer',
   '• desfazer: apaga o último que eu anotei',
   '• avisos: liga ou desliga a mensagem das 9h',
 ].join('\n');
-const TECLADO = { keyboard: [[{ text: 'Quanto posso gastar hoje?' }], [{ text: 'Próximas contas' }, { text: 'Ajuda' }]], resize_keyboard: true, is_persistent: true };
+const TECLADO = { keyboard: [[{ text: 'Quanto posso gastar hoje?' }, { text: 'Quanto tenho na conta?' }], [{ text: 'Quanto gastei?' }, { text: 'Próximas contas' }], [{ text: 'Desfazer o último' }, { text: 'Ajuda' }]], resize_keyboard: true, is_persistent: true };
+/* o que eu respondo quando a mensagem não é gasto nem pergunta que eu conheço */
+const NAO_SEI = ['Essa eu ainda não sei responder. Toque num botão aqui embaixo ou mande:', '• quanto posso gastar hoje', '• quanto tenho na conta', '• quanto gastei', '• próximas contas', '• posso comprar 120', '', 'Para anotar um gasto: mercado 52,30', 'Dinheiro que entrou: recebi pix 50'].join('\n');
+const COM_BOTOES = { reply_markup: TECLADO };
 
 export default {
   async fetch(req, envBruto, ctx) {
@@ -219,16 +225,18 @@ export async function tratar(env, upd) {
   if (passouLimite('chat', chat)) { if (BALDES.get('chat:' + chat).length === LIMITES.chat[0] + 1) await dizer(env, chat, 'Calma, muitas mensagens seguidas. Espere um minutinho e mande de novo.'); return; }
   if (cmd.startsWith('/start')) return ligar(env, chat, texto.split(/\s+/)[1] || '');
   const id = await env.KV.get('t:' + chat);
-  if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Automático e toque em "Ligar no Telegram".');
+  if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Telegram e toque em "Ligar no Telegram".');
   const c = await ler(env, 'c:' + id);
   if (!c || c.chat !== chat) { await env.KV.delete('t:' + chat); return dizer(env, chat, 'Este chat não está mais ligado a um Tino. Abra o app e toque em "Ligar no Telegram".'); }
   const x = (await ler(env, 'x:' + id)) || { itens: [] }, hoje = hojeBR();
-  if (/^\/?(ajuda|help)\b/.test(cmd)) return dizer(env, chat, AJUDA, { reply_markup: TECLADO });
-  if (/^\/?hoje\b|quanto (ainda )?(posso|da|dá) gastar|posso gastar hoje/.test(cmd)) return dizer(env, chat, textoHoje(dadosDeAgora(c, x), hoje));
-  if (/^\/?(proximas )?contas\b/.test(cmd)) return dizer(env, chat, textoContas(dadosDeAgora(c, x), hoje));
+  if (/^\/?(ajuda|help|menu|oi|ola|start)\b/.test(cmd)) return dizer(env, chat, AJUDA, COM_BOTOES);
+  if (/^\/?hoje\b|quanto (ainda )?(posso|da|dá) gastar|posso gastar hoje/.test(cmd)) return dizer(env, chat, textoHoje(dadosDeAgora(c, x), hoje), COM_BOTOES);
+  if (/^\/?saldo\b|quanto (eu )?(tenho|tem|sobrou)|tenho na conta|meu saldo|saldo da conta|dinheiro na conta/.test(cmd) && !/\d/.test(cmd)) return dizer(env, chat, textoSaldo(dadosDeAgora(c, x), hoje), COM_BOTOES);
+  if (/quanto (eu )?gastei|^\/?gastei\b|^\/?gastos\b/.test(cmd) && !/\d/.test(cmd)) return dizer(env, chat, textoGastei(dadosDeAgora(c, x), hoje), COM_BOTOES);
+  if (/^\/?(proximas )?contas\b/.test(cmd)) return dizer(env, chat, textoContas(dadosDeAgora(c, x), hoje), COM_BOTOES);
   if (/^\/?desfazer\b/.test(cmd)) return desfazer(env, chat, id, x, x.ultimo);
   if (/^\/?avisos?\b/.test(cmd)) { c.avisos = c.avisos === false; await gravar(env, 'c:' + id, c); return dizer(env, chat, c.avisos ? 'Combinado: todo dia às 9h eu mando quanto dá para gastar e as contas do dia.' : 'Combinado: parei a mensagem das 9h. Mande "avisos" para ligar de novo.'); }
-  if (/^\/?posso( comprar)?\b/.test(cmd)) return dizer(env, chat, textoPosso(dadosDeAgora(c, x), texto, hoje));
+  if (/^\/?posso( comprar)?\b/.test(cmd)) return dizer(env, chat, textoPosso(dadosDeAgora(c, x), texto, hoje), COM_BOTOES);
   return anotar(env, chat, id, c, x, texto, hoje);
 }
 
@@ -246,7 +254,8 @@ async function ligar(env, chat, cod) {
 
 async function anotar(env, chat, id, c, x, texto, hoje) {
   const D = dadosDeAgora(c, x), a = lerAnotacao(texto, hoje, D.orcamento.length ? D.orcamento : [{ id: 'outros', nome: 'Outros' }], D.regrasGasto);
-  if (!a.valor) return dizer(env, chat, 'Não achei o valor. Escreva assim: mercado 52,30\n\nMande "ajuda" para ver tudo o que eu sei fazer.');
+  /* sem valor: parece um gasto ("mercado") pede o valor; pergunta ou conversa mostra o que eu sei */
+  if (!a.valor) return dizer(env, chat, a.cat && a.cat !== 'outros' && !texto.includes('?') ? `Faltou o valor. Escreva assim: ${texto.split(/\s+/)[0].toLowerCase().slice(0, 20)} 52,30` : NAO_SEI, COM_BOTOES);
   if (a.data > hoje) return dizer(env, chat, 'Essa data ainda não chegou. Anote quando o gasto acontecer.');
   if (x.itens.length >= MAX_CAIXA) return dizer(env, chat, 'Tenho muita coisa guardada esperando o app. Abra o Tino uma vez para ele buscar, e depois continue anotando.');
   /* "recebi 13º 1500": dinheiro que entrou, não gasto. Vai para o app como entrada (extra, se for 13º, férias, comissão ou bônus) */
@@ -283,6 +292,21 @@ async function botao(env, q) {
 }
 
 /* ---------- respostas ---------- */
+/* "quanto tenho na conta?": o saldo que a pessoa anotou, menos o que gastou e mais o que entrou desde então */
+export function textoSaldo(D, hoje) {
+  const s = saldoAgora(D, hoje);
+  if (!s) return 'Ainda não sei o seu saldo. No app, toque em Mais > Contas e saldo e anote quanto tem na conta. Daí eu vou tirando o que você gasta e somando o que entra.';
+  const l = [`Na conta: uns ${reais(s.valor)}.`, s.em === hoje ? 'É o saldo que você anotou hoje.' : `É o saldo que você anotou em ${dm(s.em)}, menos o que gastou e mais o que entrou desde então.`];
+  if (s.velho) return [...l, 'Esse saldo já está antigo. Atualize no app, em Mais > Contas e saldo, para eu acertar a conta.'].join('\n');
+  const P = poteDoDia(D, hoje);
+  if (P.modo === 'saldo') l.push(`Livre ${P.conta?.recebe ? `até dia ${+P.conta.recebe.slice(8)}` : 'até o fim do mês'}, já tirando contas e o que falta guardar: ${reais(Math.max(0, P.pode))}.`);
+  return l.join('\n');
+}
+/* "quanto gastei?": hoje e no mês */
+export function textoGastei(D, hoje) {
+  const M = mesEmNumeros(D, hoje), h = Math.round(D.lancamentos.filter(l => l.data === hoje).reduce((t, l) => t + l.valor, 0) * 100) / 100;
+  return [`Hoje: ${reais(h)}.`, `No mês: ${reais(M.gastou)}${M.entrou?.v > 0 ? `, de ${reais(M.entrou.v)} que entraram` : ''}.`].join('\n');
+}
 export function textoHoje(D, hoje) {
   const P = poteDoDia(D, hoje);
   if (!P.modo) return 'Ainda não sei quanto dá por dia. No app, responda as perguntas do começo (renda e contas fixas) ou ponha limites nos gastos.';
