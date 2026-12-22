@@ -5,7 +5,7 @@ import { divisaoValida, hojeISO, emOrdem } from '../calculos.js';
 import { CONFIG } from '../config.js';
 import { topo } from '../nucleo.js';
 import { cartaoBackup } from './backup.js';
-import { sugestaoGuardar } from '../dia.js';
+import { sugestaoGuardar } from '../plano.js';
 
 /* a sugestão do Tino para "quanto guardar", pelos gastos de verdade */
 export function sugestaoHtml(D) {

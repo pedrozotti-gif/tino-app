@@ -1,10 +1,9 @@
 /* O plano: uma pergunta por vez. As mesmas perguntas servem ao primeiro acesso (comeco.js), à tela "Meu plano"
    de quem pulou o começo e ao botão "Mudar" de cada resposta (num diálogo). */
-import { sugestaoGuardar } from '../dia.js';
 import { $, ic, esc, campo, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtP, fmtData, plural, nomeMes, toast } from '../util.js';
 import { S, comPessoas } from '../estado.js';
 import { hojeISO, mesDe, addMes } from '../calculos.js';
-import { montarPlano, respostas, REGRAS } from '../plano.js';
+import { montarPlano, respostas, REGRAS, sugestaoGuardar } from '../plano.js';
 import { ctx } from '../mercado.js';
 import { CONFIG } from '../config.js';
 import { ordemDePagar } from '../dividas.js';

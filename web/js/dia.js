@@ -4,7 +4,6 @@ import { hojeISO, mesDe, addMes, diasEntre, soma, aporteDoMes, resumoMes, isoDe 
 import { mesAoVivo, FIXAS, catDe, guardadoNoMes } from './gastos.js';
 import { rendaDoMes } from './vida.js';
 import { ateReceber } from './contas.js';
-import { REGRAS, arredondar } from './plano.js';
 
 const cent = v => Math.round(v * 100) / 100;
 const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -207,17 +206,6 @@ export function gastoDoMes(D, mes) {
   if (r.gastos != null) return r.gastos;
   const l = D.lancamentos.filter(x => mesDe(x.data) === mes);
   return l.length ? cent(soma(l.map(x => x.valor))) : null;
-}
-/* quanto dá para guardar por mês pelos gastos de verdade: a renda de sempre menos o gasto médio dos últimos meses cheios (até 3),
-   e metade do que sobra (o ritmo médio do plano), para não apertar. Só conta mês que o Tino viu inteiro (fechado, ou com gastos desde o começo) */
-export function sugestaoGuardar(D, hoje = hojeISO()) {
-  const renda = rendaDoMes(D); if (!(renda > 0)) return null;
-  const mes = mesDe(hoje), prim = D.lancamentos.reduce((m, l) => l.data < m ? l.data : m, '9999');
-  const M = [1, 2, 3].map(i => addMes(mes, -i)).filter(m => resumoMes(D, m).gastos != null || prim <= `${m}-05`).map(m => gastoDoMes(D, m)).filter(g => g > 0);
-  if (!M.length) return null;
-  const gasto = cent(soma(M) / M.length), sobra = cent(renda - gasto);
-  const valor = sobra < REGRAS.comeco ? 0 : Math.min(sobra, Math.max(5, arredondar(sobra * REGRAS.ritmos.medio)));
-  return { renda, gasto, meses: M.length, sobra, valor };
 }
 export function situacaoMetas(D, tem, hoje = hojeISO()) {
   const M = D.metasAno; if (!M?.metas?.length) return [];

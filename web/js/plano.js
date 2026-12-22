@@ -1,7 +1,9 @@
 /* O plano a partir do que a pessoa ganha. Funções puras, sem tela nem rede (testadas em testes/plano.test.mjs).
    Regra do produto: o plano diz QUANTO guardar, em que ORDEM e em quanto TEMPO. Não escolhe ações, fundos nem
    percentuais por tipo de investimento: isso é recomendação individual, reservada a consultor autorizado (CVM). */
-import { soma, projetar, addMes } from './calculos.js';
+import { soma, projetar, addMes, hojeISO, mesDe, resumoMes } from './calculos.js';
+import { gastoDoMes } from './dia.js';
+import { rendaDoMes } from './vida.js';
 
 /* Pontos de partida. São escolhas do produto, mude aqui. Fontes em LEIA-ME.md */
 export const REGRAS = {
@@ -114,4 +116,16 @@ export function faltaNoMes(plano, feito = {}) {
   const antes = { reserva: Math.max(0, plano.tem.reserva - (feito.reserva || 0)), objetivo: Math.max(0, plano.tem.objetivo - (feito.objetivo || 0)) };
   const d = repartir(plano.valor, plano.p, antes), f = k => cent(Math.max(0, d[k] - Math.max(0, feito[k] || 0)));
   return { plano: d, falta: { reserva: f('reserva'), objetivo: f('objetivo'), longo: f('longo') }, pronto: soma(['reserva', 'objetivo', 'longo'].map(f)) < .01 };
+}
+
+/* quanto dá para guardar por mês pelos gastos de verdade: a renda de sempre menos o gasto médio dos últimos meses cheios (até 3),
+   e metade do que sobra (o ritmo médio do plano), para não apertar. Só conta mês que o Tino viu inteiro (fechado, ou com gastos desde o começo) */
+export function sugestaoGuardar(D, hoje = hojeISO()) {
+  const renda = rendaDoMes(D); if (!(renda > 0)) return null;
+  const mes = mesDe(hoje), prim = D.lancamentos.reduce((m, l) => l.data < m ? l.data : m, '9999');
+  const M = [1, 2, 3].map(i => addMes(mes, -i)).filter(m => resumoMes(D, m).gastos != null || prim <= `${m}-05`).map(m => gastoDoMes(D, m)).filter(g => g > 0);
+  if (!M.length) return null;
+  const gasto = cent(soma(M) / M.length), sobra = cent(renda - gasto);
+  const valor = sobra < REGRAS.comeco ? 0 : Math.min(sobra, Math.max(5, arredondar(sobra * REGRAS.ritmos.medio)));
+  return { renda, gasto, meses: M.length, sobra, valor };
 }
