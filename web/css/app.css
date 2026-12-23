@@ -1436,3 +1436,11 @@ html { overflow-x: clip; }                      /* nada mais largo que a tela: o
 @media (max-width: 420px) { .dsf-vazio { grid-template-columns: 1fr; } .dsf-selo { width: 48px; height: 48px; } }
 .dsf-sair .btn-perigo { color: var(--t-coral-fg); border-color: currentColor; }
 .dsf-sair .btn-perigo.confirmar { background: var(--t-coral-bg); }
+
+/* Pix com pessoas: o saldo do mês na lista de categorias, e cada Pix ao tocar */
+.pix-linha { display: grid; gap: 6px; width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.pix-linha:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.pix-linha .trilho, .pix-linha .ench { display: block; }
+.pix-det { display: flex; align-items: center; gap: 4px; font-size: 13.5px; color: var(--text-muted); } .pix-det svg { margin-left: auto; }
+.pix-falta { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--text); } .pix-falta svg { flex: none; margin-top: 2px; }
+.pix-rec { display: flex; align-items: center; gap: 4px; } .pix-rec .mov { flex: 1; min-width: 0; cursor: default; } .pix-rec .icone-redondo { flex: none; }

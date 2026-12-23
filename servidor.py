@@ -283,6 +283,7 @@ class Handler(BaseHTTPRequestHandler):
 class Servidor(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"   # no Windows, True deixaria dois servidores na mesma porta
     daemon_threads = True
+    request_queue_size = 128   # o app pede dezenas de arquivos de uma vez; com a fila padrão (5) o Windows recusava alguns e a tela não abria
 
 
 def main():

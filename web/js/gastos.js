@@ -291,19 +291,65 @@ export const porOrganizar = D => D.lancamentos.filter(l => l.origem === 'extrato
 /* a caixinha conta como guardado, a não ser que a pessoa tenha dito que é dinheiro do dia a dia */
 export const guardadoNoMes = (D, mes) => { const L = D.guardados.filter(g => !g.nada && !(g.caixinha && D.caixinha === 'dia') && mesDe(g.data) === mes); return { L, total: cent(soma(L.map(g => g.valor))) }; };
 /* quanto dá por mês, em cada categoria, para preencher as respostas com o extrato */
-export function mediaMensal(lanc) {
+export function mediaMensal(lanc, entradas = []) {
   if (!lanc.length) return {};
   const ds = lanc.map(l => l.data).sort(), n = Math.max(1, (diasEntre(ds[0], ds.at(-1)) + 1) / 30.44), r = {}, G = {};
   /* o que se paga uma vez por mês (aluguel, assinatura) divide pelos meses em que apareceu; o resto, pelo tempo do extrato */
   lanc.forEach(l => { const g = G[l.cat + '|' + (chaveDe(l.desc) || '')] ||= { cat: l.cat, desc: !!chaveDe(l.desc), v: 0, n: 0, ms: new Set() }; g.v += l.valor; g.n++; g.ms.add(mesDe(l.data)); });
   Object.values(G).forEach(g => { const m = g.ms.size, mensal = g.desc && g.n <= m && m >= (FIXAS.has(g.cat) ? n - 1 : n); r[g.cat] = (r[g.cat] || 0) + g.v / (mensal ? m : n); });
+  /* Pix com pessoas: só o que saiu além do que voltou */
+  if (r.pessoas) { const P = lanc.filter(l => l.cat === 'pessoas'), tot = soma(P.map(l => l.valor)); r.pessoas *= 1 - descontoPix(P, entradas.filter(e => e.tipo === 'pessoa')) / tot; if (r.pessoas < .5) delete r.pessoas; }
   return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Math.max(1, Math.round(v))]));
+}
+
+/* ---------- Pix com pessoas: o que enviou contra o que recebeu ----------
+   Só a diferença conta como gasto. Se recebeu mais do que enviou, não há gasto, e a sobra é dinheiro que entrou.
+   Renda, extra e a conta da própria pessoa não entram aqui: só entradas com tipo 'pessoa'.
+   O bot não tem as entradas do mês: recebe o total pronto em D.pixRecebido. */
+function saldoPix(enviou, recebeu) {
+  const saldo = cent(recebeu - enviou), desconto = Math.min(enviou, recebeu);
+  return { enviou: cent(enviou), recebeu: cent(recebeu), saldo, desconto: cent(desconto), gasto: Math.max(0, cent(-saldo)), sobra: Math.max(0, saldo) };
+}
+export function pixEntre(D, de, ate) {
+  const env = D.lancamentos.filter(l => l.data >= de && l.data <= ate && catDe(l.cat, D.orcamento).id === 'pessoas'), rec = (D.entradas || []).filter(e => e.tipo === 'pessoa' && e.data >= de && e.data <= ate);
+  const cobre = D.extrato?.pix || [];
+  return { ...saldoPix(soma(env.map(l => l.valor)), soma(rec.map(e => e.valor))), env, rec,
+    /* extrato trazido quando o Tino ainda não guardava os Pix recebidos: o saldo estaria errado, então a tela avisa */
+    falta: env.some(l => l.origem === 'extrato' && !cobre.some(([a, b]) => l.data >= a && l.data <= b)) };
+}
+export function pixPessoas(D, mes) {
+  const p = pixEntre(D, `${mes}-01`, `${mes}-31`), pronto = D.pixRecebido?.[mes];
+  return pronto == null ? p : { ...p, ...saldoPix(p.enviou, pronto), falta: false };
+}
+/* quanto do que foi enviado o recebido cobriu, mês a mês (para um extrato de vários meses) */
+export function descontoPix(enviados, recebidos) {
+  const por = L => L.reduce((t, x) => { const m = mesDe(x.data); t[m] = (t[m] || 0) + x.valor; return t; }, {}), E = por(enviados), R = por(recebidos);
+  return cent(soma(Object.keys(E).map(m => Math.min(E[m], R[m] || 0))));
+}
+/* junta os períodos de extrato que se encostam */
+export function juntarPeriodos(L) {
+  const r = []; [...L].sort((a, b) => a[0].localeCompare(b[0])).forEach(([a, b]) => { const u = r.at(-1); if (u && diasEntre(u[1], a) <= 1) { if (b > u[1]) u[1] = b; } else r.push([a, b]); });
+  return r.slice(-60);
+}
+/* entradas do extrato que ainda não estão no Tino. O que a pessoa já anotou à mão, com o mesmo valor e até 2 dias de diferença, não entra de novo */
+export function entradasNovas(itens, guardadas) {
+  const mao = guardadas.filter(e => e.origem !== 'extrato');
+  return soNovos(itens, guardadas.filter(e => e.origem === 'extrato')).filter(x => { const i = mao.findIndex(e => Math.abs(e.valor - x.valor) < .005 && Math.abs(diasEntre(e.data, x.data)) <= 2); if (i < 0) return true; mao.splice(i, 1); return false; });
+}
+
+/* guarda o que entrou pelo extrato: extras e Pix de pessoas. Se a pessoa mudou a resposta ("era trabalho"), o que estava guardado daquele nome sai do saldo */
+export function guardarPix(D, { extras = [], quemManda = {}, cobrePix = [] }) {
+  D.quemManda = { ...D.quemManda, ...quemManda }; Object.keys(quemManda).forEach(k => { if (quemManda[k] === 'pessoa') delete D.quemManda[k]; });
+  const fora = e => e.origem === 'extrato' && e.tipo === 'pessoa' && ['trabalho', 'meu'].includes(quemManda[chaveDe(e.desc)]), ja = (D.entradas || []).filter(e => !fora(e));
+  D.entradas = [...ja, ...entradasNovas(extras, ja)].sort((a, b) => a.data.localeCompare(b.data)).slice(-3000);
+  if (cobrePix.length) D.extrato.pix = juntarPeriodos([...(D.extrato.pix || []), ...cobrePix]);
 }
 
 /* ---------- gastos por mês ---------- */
 export function somaPorCategoria(D, mes) {
   const r = {};
   D.lancamentos.filter(l => mesDe(l.data) === mes).forEach(l => { const c = catDe(l.cat, D.orcamento).id; r[c] = cent((r[c] || 0) + l.valor); });
+  if (r.pessoas) { r.pessoas = pixPessoas(D, mes).gasto; if (!r.pessoas) delete r.pessoas; }
   return r;
 }
 const temGastos = r => !!r && !r.pendente && Object.keys(r.gastos).length > 0;

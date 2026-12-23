@@ -12,7 +12,9 @@ const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); ret
 const mesesDe = (de, ate) => { let n = 0, m = de; while (m <= ate && n < 600) { n++; m = addMes(m, 1); } return n; };
 
 /* ======================= salário de si mesmo ======================= */
-export const entradasDoMes = (D, mes) => cent(soma((D.entradas || []).filter(e => mesDe(e.data) === mes).map(e => e.valor)));
+/* o Pix de pessoas que veio do extrato não é renda: não enche o caixa do salário */
+const ehRenda = e => !(e.tipo === 'pessoa' && e.origem === 'extrato');
+export const entradasDoMes = (D, mes) => cent(soma((D.entradas || []).filter(e => ehRenda(e) && mesDe(e.data) === mes).map(e => e.valor)));
 
 /* sugestão: 90% da média dos últimos 3 meses com entradas (precisa de 2), ou 90% da renda do plano. Arredonda para baixo em 50 */
 export function sugerirSalario(D, hoje) {
@@ -25,7 +27,7 @@ export function sugerirSalario(D, hoje) {
 export function salario(D, hoje) {
   const S = D.salario; if (!S?.valor) return null;
   const mes = mesDe(hoje), n = mesesDe(S.desde, mes);
-  const entrou = cent(soma((D.entradas || []).filter(e => mesDe(e.data) >= S.desde).map(e => e.valor)));
+  const entrou = cent(soma((D.entradas || []).filter(e => ehRenda(e) && mesDe(e.data) >= S.desde).map(e => e.valor)));
   const caixa = cent((S.caixa0 || 0) + entrou - S.valor * n), garantidos = caixa > 0 ? Math.floor(caixa / S.valor) : 0;
   const historico = Array.from({ length: 6 }, (_, i) => { const m = addMes(mes, i - 5); return { mes: m, entrou: entradasDoMes(D, m), antes: m < S.desde }; });
   return {

@@ -4,7 +4,7 @@
 import { $, $$, ic, esc, fmt0, fmtPp, parseValor, valorInput, novoId, plural } from '../util.js';
 import { S, corLivre, comPessoas } from '../estado.js';
 import { soma } from '../calculos.js';
-import { GRUPOS, mediaMensal, pesadas } from '../gastos.js';
+import { GRUPOS, mediaMensal, pesadas, entradasNovas } from '../gastos.js';
 import { CONFIG } from '../config.js';
 import { guiaBancos, ACEITA } from './extrato.js';
 import { lerArquivo, fecharRevisao } from './importacao.js';
@@ -75,14 +75,14 @@ export const semResposta = R => { R.gastos = null; R.falta = null; R.novos = {};
 
 /* ---------- preencher com o extrato ---------- */
 export function usarMedia(R, desenha = true) {
-  const L = [...S.D.lancamentos, ...(R.lancamentos || [])], m = mediaMensal(L); R.gastos = {}; R.falta = null;
+  const L = [...S.D.lancamentos, ...(R.lancamentos || [])], m = mediaMensal(L, [...(S.D.entradas || []), ...entradasNovas(R.extras || [], S.D.entradas || [])]); R.gastos = {}; R.falta = null;
   if (m.pessoas) comPessoas(R.cats);
   if (Object.keys(m).some(k => k !== 'outros' && !R.cats.some(c => c.id === k)) || m.outros) { if (!R.cats.some(c => c.id === 'outros')) R.cats.push({ id: 'outros', nome: 'Outros', cor: 'k8', grupo: 'ajustavel', limite: null }); }
   Object.entries(m).forEach(([k, v]) => { const c = R.cats.some(x => x.id === k) ? k : 'outros'; R.gastos[c] = (R.gastos[c] || 0) + v; });
   if (desenha) redesenha(R); return L.length;
 }
 /* a revisão do extrato vira as respostas: lançamentos, o que foi guardado e a média por mês */
-export function usarRevisao(R, I, desenha) { const f = fecharRevisao(I); R.lancamentos = f.lancamentos; R.guardados = f.guardados; R.regras = f.regras; R.extras = f.extras; R.caixinha = f.caixinha; usarMedia(R, desenha); }
+export function usarRevisao(R, I, desenha) { const f = fecharRevisao(I); R.lancamentos = f.lancamentos; R.guardados = f.guardados; R.regras = f.regras; R.extras = f.extras; R.cobrePix = f.cobrePix; R.quemManda = f.quemManda; R.caixinha = f.caixinha; usarMedia(R, desenha); }
 export async function preencherComExtrato(R, arquivo) {
   lerGastos(R); comPessoas(R.cats); const I = R.rev = await lerArquivo(arquivo, R.cats, R.rev); I.comeco = true;
   usarRevisao(R, I, true); R.regras = Object.fromEntries(Object.entries(I.mapa).filter(([, v]) => v !== 'nada')); const d = I.novos.filter(n => !n.certo).length;   // nada foi confirmado ainda: fica para "Organizar", em Meus gastos

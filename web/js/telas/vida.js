@@ -79,7 +79,7 @@ function salvarEntrada(f) {
 /* tipo = um extra (13º, férias...): soma à renda do mês, sem virar a renda de todo mês */
 export function registrarEntrada(v, desc, data, tipo = null) {
   const t = NOME_EXTRA[tipo] || tipo === 'pessoa' ? tipo : null, d = (desc || (NOME_EXTRA[t] || (t ? 'Pix recebido' : ''))).slice(0, 60);
-  mudou(NOME_EXTRA[t] ? `${NOME_EXTRA[t]}: ${fmt(v)} anotado em ${nomeMes(mesDe(data))}.` : t ? `Entrou ${fmt(v)}. Soma no saldo da conta.` : `${fmt(v)} no caixa.`, () => { S.D.entradas = [...(S.D.entradas || []), { id: novoId(), data, valor: v, desc: d, ...(t ? { tipo: t } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1000); });
+  mudou(NOME_EXTRA[t] ? `${NOME_EXTRA[t]}: ${fmt(v)} anotado em ${nomeMes(mesDe(data))}.` : t ? `Entrou ${fmt(v)}. Soma no saldo da conta.` : `${fmt(v)} no caixa.`, () => { S.D.entradas = [...(S.D.entradas || []), { id: novoId(), data, valor: v, desc: d, ...(t ? { tipo: t } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-3000); });
 }
 
 /* ======================= você do futuro ======================= */

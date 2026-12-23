@@ -398,7 +398,8 @@ function limparFatia(f) {
     guia: f.guia && typeof f.guia === 'object' ? { renda: +f.guia.renda || null, fixas: f.guia.fixas == null ? null : +f.guia.fixas } : null,
     plano: { aporteMensal: +f.plano?.aporteMensal || 0, diaAporte: +f.plano?.diaAporte >= 1 && +f.plano.diaAporte <= 31 ? +f.plano.diaAporte : null },
     caixa: f.caixa && Number.isFinite(+f.caixa.valor) && /^\d{4}-\d{2}-\d{2}$/.test(f.caixa.em) ? { valor: +f.caixa.valor, em: f.caixa.em, ja: lista(f.caixa.ja, 100).map(x => String(x).slice(0, 40)) } : null,
-    entradas: lista(f.entradas, 60).filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.data) && +e.valor > 0 && +e.valor <= 1e8).map(e => ({ id: String(e.id).slice(0, 40), data: e.data, valor: +e.valor })),
+    entradas: lista(f.entradas, 60).filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.data) && +e.valor > 0 && +e.valor <= 1e8).map(e => ({ id: String(e.id).slice(0, 40), data: e.data, valor: +e.valor, ...(e.tipo === 'pessoa' ? { tipo: 'pessoa' } : {}) })),
+    ...(f.pixRecebido && typeof f.pixRecebido === 'object' ? { pixRecebido: Object.fromEntries(Object.entries(f.pixRecebido).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && +v >= 0 && +v <= 1e8).slice(0, 2).map(([k, v]) => [k, +v])) } : {}),
     guardadoMes: Object.fromEntries(Object.entries(f.guardadoMes && typeof f.guardadoMes === 'object' ? f.guardadoMes : {}).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number.isFinite(+v)).slice(0, 2).map(([k, v]) => [k, +v])),
     orcamento: lista(f.orcamento, 40).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), limite: +c.limite || null })),
     contas: lista(f.contas, 60).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), valor: +c.valor || 0, dia: +c.dia || 1, cat: String(c.cat || 'contas').slice(0, 30), pagas: c.pagas && typeof c.pagas === 'object' ? c.pagas : {} })),
@@ -415,7 +416,7 @@ export function dadosDeAgora(c, x) {
   for (const i of x?.itens || []) if (!i.apagar && !i.entrada && !ja.has(i.id)) D.lancamentos.push({ id: i.id, data: i.data, valor: i.valor, cat: i.cat, desc: i.desc, origem: 'bot' });
   /* "recebi pix 50" anotado aqui e ainda não buscado pelo app: soma no saldo também */
   const jaE = new Set(D.entradas.map(e => e.id));
-  for (const i of x?.itens || []) if (i.entrada && !apagar.has(i.id) && !jaE.has(i.id)) D.entradas.push({ id: i.id, data: i.data, valor: i.valor });
+  for (const i of x?.itens || []) if (i.entrada && !apagar.has(i.id) && !jaE.has(i.id)) { D.entradas.push({ id: i.id, data: i.data, valor: i.valor, ...(i.tipo === 'pessoa' ? { tipo: 'pessoa' } : {}) }); const m = String(i.data).slice(0, 7); if (i.tipo === 'pessoa' && D.pixRecebido?.[m] != null) D.pixRecebido[m] = Math.round((D.pixRecebido[m] + i.valor) * 100) / 100; }
   D.lancamentos = D.lancamentos.filter(l => !apagar.has(l.id)); D.entradas = D.entradas.filter(e => !apagar.has(e.id));
   return D;
 }

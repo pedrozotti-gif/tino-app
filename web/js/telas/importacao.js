@@ -24,16 +24,20 @@ export async function lerArquivo(arquivo, cats, I = null) {
   const recebidos = [...(I?.recebidos || []), ...G.soNovos(x.recebidos, I?.recebidos || [])];
   /* o que parece extra (13º, férias...) ou é bem maior que o salário de sempre vira pergunta. O que a pessoa já respondeu fica */
   G.entradasParaPerguntar(recebidos).forEach(({ i, sugestao }) => { const r = recebidos[i]; if (r.perguntar) return; r.perguntar = true; r.extra = sugestao === 'renda' ? null : sugestao; });
-  return { novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
+  const cobrePix = [...(I?.cobrePix || []), ...(x.cartao ? [] : [[x.de, x.ate]])];   // fatura de cartão não mostra os Pix recebidos
+  return { cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
     caixinha: [...(I?.caixinha || []), ...G.soNovos(x.caixinha, [...S.D.guardados, ...(I?.caixinha || [])])], caixa: I?.caixa || S.D.caixinha || 'reserva', comeco: !!I?.comeco,
     fora, repetidos: (I?.repetidos || 0) + repetidos, de: I && I.de < x.de ? I.de : x.de, ate: I && I.ate > x.ate ? I.ate : x.ate, mapa: I?.mapa || {} };
 }
+/* de quem veio o Pix: 'pessoa' (acerto, venda, presente), 'trabalho' (é renda) ou 'meu' (a outra conta da própria pessoa) */
+const quemMandou = (I, r) => { const k = G.chaveDe(r.desc); return r.quem || G.regraDe(k, S.D.quemManda) || (r.corretora || [I.mapa, S.D.regrasGasto].some(m => G.regraDe(k, m) === 'meu') ? 'meu' : 'pessoa'); };
+const pixDe = (I, q) => (I.recebidos || []).filter(r => r.pessoa && !r.extra && quemMandou(I, r) === q);
 const chave = n => G.chaveDe(n.desc) || G.limpo(n.desc), catFinal = (I, n) => !n.certo && (I.mapa[chave(n)] || G.regraDe(chave(n), I.mapa)) || n.cat;
 /* o que a pessoa escolheu na tela passa para a revisão, para não se perder ao abrir outro arquivo */
 export function lerEscolhas(I) {
   $$('[data-imp]').forEach(s => { I.mapa[s.dataset.imp] = s.value; });
   $$('[data-ent]').forEach(s => { const r = I.recebidos?.[+s.dataset.ent]; if (r) r.extra = s.value === 'renda' ? null : s.value; });
-  $$('[data-trab]').forEach(s => { (I.recebidos || []).filter(r => r.pessoa && r.desc === s.dataset.trab).forEach(r => { r.trabalho = s.value === 'sim'; }); });
+  $$('[data-trab]').forEach(s => { (I.recebidos || []).filter(r => r.pessoa && r.desc === s.dataset.trab).forEach(r => { if (s.value !== s.dataset.ini || r.quem) r.quem = s.value; r.trabalho = s.value === 'trabalho'; }); });
   const c = $('[data-caixa]'); if (c) I.caixa = c.value;
   return I;
 }
@@ -46,8 +50,9 @@ export function fecharRevisao(I) {
   });
   /* a caixinha só vira guardado se a pessoa conta como reserva */
   if (I.caixa !== 'dia') (I.caixinha || []).forEach(c => gd.push({ id: novoId(), ...c, caixinha: true }));
-  const extras = (I.recebidos || []).filter(r => r.extra).map(r => ({ id: novoId(), data: r.data, valor: r.valor, desc: r.desc.slice(0, 60), tipo: r.extra, origem: 'extrato' }));
-  return { lancamentos: L, guardados: gd, regras, extras, caixinha: I.caixinha?.length ? I.caixa : null };
+  const extras = [...(I.recebidos || []).filter(r => r.extra).map(r => [r, r.extra]), ...pixDe(I, 'pessoa').map(r => [r, 'pessoa'])].map(([r, tipo]) => ({ id: novoId(), data: r.data, valor: r.valor, desc: r.desc.slice(0, 60).trim(), tipo, origem: 'extrato' }));
+  const quemManda = {}; (I.recebidos || []).filter(r => r.pessoa && r.quem && G.chaveDe(r.desc)).forEach(r => { quemManda[G.chaveDe(r.desc)] = r.quem; });
+  return { lancamentos: L, guardados: gd, regras, extras, quemManda, cobrePix: I.cobrePix || [], caixinha: I.caixinha?.length ? I.caixa : null };
 }
 
 /* ---------- a tela ---------- */
@@ -61,7 +66,8 @@ const FORA = {
 const somaV = l => soma(l.map(x => x.valor)), liquido = v => v < -.5 ? ['Tirou do guardado', -v] : ['Guardou ou investiu', Math.max(0, v)];
 function fichas(I) {
   const meus = I.novos.filter(n => catFinal(I, n) === 'meu'), gastos = I.novos.filter(n => !['meu', 'nada'].includes(catFinal(I, n))), [rot, v] = liquido(somaV(I.guardado) + somaV(meus) + (I.caixa !== 'dia' ? somaV(I.caixinha || []) : 0)), f = (c, t, x) => `<div class="ficha ${c}"><dt>${t}</dt><dd class="m">${fmt0(x)}</dd></div>`;
-  return `${f('f-gasto', 'Gastou', somaV(gastos))}${v || I.guardado.length || (I.caixinha?.length && I.caixa !== 'dia') ? f('f-guarda', rot, v) : ''}${I.recebidos?.length ? f('f-entra', 'Entrou', somaV(I.recebidos)) : ''}`;
+  const des = G.descontoPix(gastos.filter(n => catFinal(I, n) === 'pessoas'), pixDe(I, 'pessoa')), ent = somaV(I.recebidos || []) - somaV(pixDe(I, 'meu')) - des;
+  return `${f('f-gasto', 'Gastou', somaV(gastos) - des)}${v || I.guardado.length || (I.caixinha?.length && I.caixa !== 'dia') ? f('f-guarda', rot, v) : ''}${ent > .005 ? f('f-entra', 'Entrou', ent) : ''}`;
 }
 /* uma pergunta por pessoa ou loja. Os nomes vêm do arquivo: sempre como texto */
 function duvida(d, i, I, cats) {
@@ -84,14 +90,13 @@ function entradasHtml(I) {
   return `<section class="imp-bloco"><h3>Isso foi um extra?</h3><p class="muted pequeno">Extra é o que não cai todo mês, como 13º, férias ou bônus. Ele conta no mês em que entrou, sem mudar a sua renda de sempre.</p><ul class="imp-duv">${L.map(({ r, i }) =>
     `<li><label for="ent-${i}"><strong>${esc(r.desc)}</strong><small><span class="m">${fmt(r.valor)}</span>, em ${fmtData(r.data)}</small></label>${escolha(`ent-${i}`, `data-ent="${i}"`, OPS_ENT, r.extra || 'renda', r.desc, OPS_ENT.slice(0, 4))}</li>`).join('')}</ul></section>`;
 }
-/* no começo: Pix que entrou de pessoas pode ser pagamento de freela. Se for, entra na renda */
+/* quem mandou Pix: acerto com alguém (entra no saldo do Pix), pagamento de trabalho (é renda) ou a outra conta da própria pessoa */
 function trabalhoHtml(I) {
-  if (!I.comeco) return '';
-  const G2 = {}; (I.recebidos || []).filter(r => r.pessoa).forEach(r => { (G2[r.desc] ||= { desc: r.desc, v: 0, n: 0, sim: !!r.trabalho }).v += r.valor; G2[r.desc].n++; });
-  const L = Object.values(G2).sort((a, b) => b.v - a.v).slice(0, 8); if (!L.length) return '';
-  const ops = [['nao', 'Não'], ['sim', 'Sim, foi trabalho']];
-  return `<section class="imp-bloco"><h3>Algum desses Pix foi pagamento pelo seu trabalho?</h3><p class="muted pequeno">Freela, bico, venda: se foi, ele entra na sua renda. Presente, racha e devolução não entram.</p><ul class="imp-duv">${L.map((p, k) =>
-    `<li><label for="trab-${k}"><strong>${esc(p.desc.replace(/^Pix de /, ''))}</strong><small>Pix de <span class="m">${fmt(p.v)}</span>${p.n > 1 ? `, em ${p.n} vezes` : ''}</small></label>${escolha(`trab-${k}`, `data-trab="${esc(p.desc)}"`, ops, p.sim ? 'sim' : 'nao', p.desc)}</li>`).join('')}</ul></section>`;
+  const G2 = {}; (I.recebidos || []).filter(r => r.pessoa && !r.extra).forEach(r => { (G2[r.desc] ||= { desc: r.desc, v: 0, n: 0, quem: quemMandou(I, r) }).v += r.valor; G2[r.desc].n++; });
+  const L = Object.values(G2).sort((a, b) => b.v - a.v); if (!L.length) return '';
+  const ops = [['pessoa', 'Pix de pessoa'], ['trabalho', 'Foi trabalho'], ['meu', 'Minha outra conta']];
+  const li = (p, k) => `<li><label for="trab-${k}"><strong>${esc(p.desc.replace(/^Pix de /, ''))}</strong><small>Mandou <span class="m">${fmt(p.v)}</span>${p.n > 1 ? `, em ${p.n} vezes` : ''}</small></label>${escolha(`trab-${k}`, `data-trab="${esc(p.desc)}" data-ini="${p.quem}"`, ops, p.quem, p.desc)}</li>`;
+  return `<section class="imp-bloco"><h3>Quem te mandou Pix</h3><p class="muted pequeno">Racha, venda, presente ou devolução: deixe em "Pix de pessoa". O Tino desconta do que você enviou, e só a diferença conta como gasto.</p><ul class="imp-duv">${L.slice(0, 8).map(li).join('')}</ul>${L.length > 8 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 8, 'pessoa', 'pessoas')}</summary><ul class="imp-duv">${L.slice(8).map((p, k) => li(p, k + 8)).join('')}</ul></details>` : ''}</section>`;
 }
 /* a caixinha do banco: conta como reserva guardada (o padrão) ou como dinheiro do dia a dia */
 function caixinhaHtml(I) {
@@ -102,12 +107,13 @@ function caixinhaHtml(I) {
 /* a conta aberta: de onde saiu cada número de cima */
 function comoHtml(I) {
   const cat = n => catFinal(I, n), gastos = I.novos.filter(n => !['meu', 'nada'].includes(cat(n))), pix = gastos.filter(n => cat(n) === 'pessoas'), meus = I.novos.filter(n => cat(n) === 'meu');
-  const inv = somaV(I.guardado) + somaV(meus), cx = somaV(I.caixinha || []), ent = I.recebidos || [], ex = ent.filter(r => r.extra);
+  const inv = somaV(I.guardado) + somaV(meus), cx = somaV(I.caixinha || []), ent = (I.recebidos || []).filter(r => !pixDe(I, 'meu').includes(r)), ex = ent.filter(r => r.extra), pr = pixDe(I, 'pessoa'), des = G.descontoPix(pix, pr);
   const L = [
-    `<strong>Gastou ${fmt(somaV(gastos))}</strong>: ${plural(gastos.length, 'gasto', 'gastos')} do extrato.${pix.length ? ` Inclui ${fmt(somaV(pix))} de Pix para pessoas, que contam como gasto. Se algum foi para você mesmo, troque na pergunta.` : ''}`,
+    `<strong>Gastou ${fmt(somaV(gastos) - des)}</strong>: ${plural(gastos.length, 'gasto', 'gastos')} do extrato${des ? `, que somam ${fmt(somaV(gastos))}, menos ${fmt(des)} que pessoas te mandaram de volta` : ''}.`,
+    ...(pix.length || pr.length ? [`<strong>Pix com pessoas</strong>: enviou ${fmt(somaV(pix))} e recebeu ${fmt(somaV(pr))}. A conta é feita mês a mês, e só a diferença conta como gasto. Se algum foi para você mesmo, troque na pergunta.`] : []),
     ...(I.guardado.length || meus.length ? [`<strong>${inv < -.5 ? `Tirou ${fmt(-inv)} do investido` : `Investiu ${fmt(inv)}`}</strong>: aplicações, corretora e contas suas. Isso não é gasto.`] : []),
     ...(I.caixinha?.length ? [`<strong>Caixinha: ${cx < -.5 ? `tirou ${fmt(-cx)}` : `guardou ${fmt(Math.max(0, cx))}`}</strong>. ${I.caixa === 'dia' ? 'Fica como dinheiro do dia a dia.' : 'Conta como reserva guardada.'}`] : []),
-    ...(ent.length ? [`<strong>Entrou ${fmt(somaV(ent))}</strong>.${ex.length ? ` Desse total, ${fmt(somaV(ex))} foi extra (${[...new Set(ex.map(r => G.NOME_EXTRA[r.extra].toLowerCase()))].join(', ')}): conta só no mês em que entrou.` : ''}${ent.some(r => r.pessoa && !r.trabalho) ? ' Pix de pessoas não conta como renda.' : ''}`] : []),
+    ...(ent.length ? [`<strong>Entrou ${fmt(somaV(ent) - des)}</strong>${des ? ', já sem a parte do Pix que cobriu o que você enviou' : ''}.${ex.length ? ` Desse total, ${fmt(somaV(ex))} foi extra (${[...new Set(ex.map(r => G.NOME_EXTRA[r.extra].toLowerCase()))].join(', ')}): conta só no mês em que entrou.` : ''}${pr.length ? ' Pix de pessoas não vira renda de todo mês.' : ''}`] : []),
   ];
   return `<details class="imp-como"><summary>Como o Tino chegou nesses números</summary><ul>${L.map(l => `<li>${l}</li>`).join('')}</ul></details>`;
 }

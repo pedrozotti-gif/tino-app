@@ -147,7 +147,7 @@ export function irFluxo(p) { if (!R) return false; const falta = fluxo().findInd
 /* um passo para trás, quando não há histórico do navegador (tela "Meu plano") */
 export const passoAtras = () => { const g = fluxo()[i] === 'gastos'; return g && R.pg > 0 && !R.rev ? { i, pg: R.pg - 1 } : { i: i - 1, pg: fluxo()[i - 1] === 'gastos' ? G.ULTIMA : 0 }; };
 /* o que o pote mostra. Com o extrato aberto, ele já se enche, antes de virar resposta */
-const noPote = () => R?.rev && fluxo()[i] === 'extrato' ? { ...R, falta: null, renda: rendaDoExtrato(R.rev.recebidos)?.valor || R.renda, gastos: mediaMensal(fecharRevisao(R.rev).lancamentos) } : R;
+const noPote = () => R?.rev && fluxo()[i] === 'extrato' ? { ...R, falta: null, renda: rendaDoExtrato(R.rev.recebidos)?.valor || R.renda, gastos: (f => mediaMensal(f.lancamentos, f.extras))(fecharRevisao(R.rev)) } : R;
 export function fluxoHtml(h = 'h1') {
   const F = fluxo(), n = F.length, id = F[i], q = PERGUNTAS[id], meio = id === 'gastos' && !R.tudo ? R.pg / G.PAGS.length : 0;
   requestAnimationFrame(() => requestAnimationFrame(() => pintarPote(noPote(), feitas)));

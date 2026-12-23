@@ -31,9 +31,25 @@ export function resumoVivo(v) {
   return { rot, num, passou, unid: v.porDia == null || passou ? '' : 'por dia', frase };
 }
 export const avisosDeLimite = v => v.cats.filter(x => x.estado).sort((a, b) => (b.estado === 'passou') - (a.estado === 'passou') || b.gasto / b.limite - a.gasto / a.limite);
+/* Pix com pessoas: o saldo, não só o que saiu. Tocar abre cada Pix */
+function linhaPix(p, x, mx) {
+  const lim = x?.limite, passou = x?.estado === 'passou', v = p.saldo > .005 ? `+${fmt0(p.saldo)}` : p.saldo < -.005 ? `−${fmt0(-p.saldo)}` : fmt0(0);
+  return `<li><button type="button" class="pix-linha" data-acao="pix-pessoas"><span class="cab-b"><span>Pix com pessoas${passou ? ' <span class="selo vermelho">passou</span>' : ''}</span><span class="${passou ? 'neg' : p.saldo > .005 ? 'pos' : 'muted'} m">${v}${lim ? ` de ${fmt0(lim)}` : ''}</span></span><span class="trilho" aria-hidden="true"><span class="ench" style="width:${Math.min(100, p.gasto / (lim || mx) * 100)}%;background:${passou ? 'var(--negative)' : `var(--${x?.c.cor || 'k7'})`}"></span></span>
+    <small class="pix-det">Recebeu <span class="m">${fmt0(p.recebeu)}</span> · Enviou <span class="m">${fmt0(p.enviou)}</span>${ic('seta', 14)}</small></button>${p.falta ? `<p class="pix-falta">${ic('aviso', 16)}<span>Faltam os Pix que você recebeu. Importe o extrato deste mês de novo para fechar a conta. Os gastos não se repetem.</span></p>` : ''}</li>`;
+}
+export function abrirPixPessoas() {
+  const mes = mesDe(hojeISO()), p = G.pixPessoas(S.D, mes), n = nomeMes(mes), Ls = [...p.env.map(l => ({ ...l, env: true })), ...p.rec].sort((a, b) => b.data.localeCompare(a.data));
+  const li = x => x.env ? itemLanc(x).replace('<strong class="m">', '<strong class="m">−') : `<li class="pix-rec"><div class="mov"><span class="mov-ic lanc-ic pos">${ic('baixar', 18)}</span><span class="mov-nome"><strong>${esc(x.desc || 'Pix recebido')}</strong><small>Recebido</small></span><span class="mov-val"><strong class="m pos">+${fmt(x.valor)}</strong><small>${fmtData(x.data).slice(0, 5)}</small></span></div><button type="button" class="icone-redondo" data-acao="pix-apagar" data-id="${x.id}" aria-label="Apagar: ${esc(x.desc || 'Pix recebido')}, ${fmt(x.valor)}">${ic('lixo', 16)}</button></li>`;
+  const res = p.saldo < -.005 ? `Você enviou ${fmt(-p.saldo)} a mais do que recebeu. Só isso conta como gasto.` : p.saldo > .005 ? `Você recebeu ${fmt(p.saldo)} a mais do que enviou. Nada disso conta como gasto, e a sobra entra em "Entrou".` : 'Enviou e recebeu o mesmo valor: nada conta como gasto.';
+  abrirDialogo(`Pix com pessoas em ${n}`, res, `<dl class="fichas"><div class="ficha f-entra"><dt>Recebeu</dt><dd class="m">${fmt(p.recebeu)}</dd></div><div class="ficha f-gasto"><dt>Enviou</dt><dd class="m">${fmt(p.enviou)}</dd></div></dl>
+    ${p.falta ? `<p class="pix-falta">${ic('aviso', 16)}<span>Faltam os Pix recebidos de parte do mês. Importe o extrato de novo.</span></p>` : ''}<ul class="lista-mov">${Ls.map(li).join('')}</ul>
+    <p class="muted pequeno">Pix de trabalho e da sua outra conta ficam fora daqui. Para mudar quem é quem, importe o extrato de novo e responda "Quem te mandou Pix".</p>`);
+}
+export const apagarPix = id => mudou('Pix recebido apagado.', () => { S.D.entradas = (S.D.entradas || []).filter(e => e.id !== id); });
 const barras = v => {
-  const L = v.cats.filter(x => x.gasto || x.limite), mx = Math.max(1, ...L.map(x => x.gasto));
-  return `<ul class="barras b-gastos">${L.map(({ c, gasto, limite, estado }) => `<li><div class="cab-b"><span>${esc(c.nome)}${estado ? ` <span class="selo ${estado === 'passou' ? 'vermelho' : 'amarelo'}">${estado === 'passou' ? 'passou' : 'perto do limite'}</span>` : ''}</span><span class="${estado === 'passou' ? 'neg' : 'muted'} m">${fmt0(gasto)}${limite ? ` de ${fmt0(limite)}` : ''}</span></div><div class="trilho" aria-hidden="true"><div class="ench" style="width:${Math.min(100, gasto / (limite || mx) * 100)}%;background:${estado === 'passou' ? 'var(--negative)' : `var(--${c.cor})`}"></div></div></li>`).join('')}</ul>`;
+  const pix = G.pixPessoas(S.D, v.mes), temPix = pix.enviou > 0 || pix.recebeu > 0, xPix = v.cats.find(x => x.c.id === 'pessoas');
+  const L = v.cats.filter(x => (x.gasto || x.limite) && !(temPix && x.c.id === 'pessoas')), mx = Math.max(1, pix.gasto, ...L.map(x => x.gasto));
+  return `<ul class="barras b-gastos">${L.map(({ c, gasto, limite, estado }) => `<li><div class="cab-b"><span>${esc(c.nome)}${estado ? ` <span class="selo ${estado === 'passou' ? 'vermelho' : 'amarelo'}">${estado === 'passou' ? 'passou' : 'perto do limite'}</span>` : ''}</span><span class="${estado === 'passou' ? 'neg' : 'muted'} m">${fmt0(gasto)}${limite ? ` de ${fmt0(limite)}` : ''}</span></div><div class="trilho" aria-hidden="true"><div class="ench" style="width:${Math.min(100, gasto / (limite || mx) * 100)}%;background:${estado === 'passou' ? 'var(--negative)' : `var(--${c.cor})`}"></div></div></li>`).join('')}${temPix ? linhaPix(pix, xPix, mx) : ''}</ul>`;
 };
 const itemLanc = l => { const c = G.catDe(l.cat, S.D.orcamento); return `<li><button type="button" class="mov" data-acao="lanc-editar" data-id="${l.id}" aria-label="Editar: ${esc(l.desc || c.nome)}, ${fmt(l.valor)}"><span class="mov-ic lanc-ic"><i class="bola" style="background:var(--${c.cor})"></i></span><span class="mov-nome"><strong>${esc(l.desc || c.nome)}</strong><small>${esc(c.nome)}</small></span><span class="mov-val"><strong class="m">${fmt(l.valor)}</strong><small>${fmtData(l.data).slice(0, 5)}</small></span></button></li>`; };
 
@@ -99,7 +115,7 @@ export function vGastos() {
     <section class="card cartao-roxo s7 vivo-heroi" aria-labelledby="h-vivo"><h2 id="h-vivo" class="rotulo">Gastou em ${n}</h2><div class="valor-heroi"><span class="m">${fmt0(v.gasto)}</span></div><p class="heroi-frase">${plural(v.n, 'gasto anotado', 'gastos anotados')}${v.limite ? `, de um limite de ${M(v.limite)} no mês` : ''}.</p>${mn.P.pote > 0 ? (() => { const fd = Math.min(1, Math.max(0, 1 - mn.P.pode / mn.P.pote)), ft = (v.dia - v.desde + 1) / (v.dias - v.desde + 1), pc = x => Math.round(x * 100); return `<div class="g-ritmo"><div><div class="g-r-cab"><span>Dinheiro do dia a dia usado</span><span class="m">${pc(fd)}%</span></div><div class="g-trilho ${fd > ft + .05 ? 'g-alto' : ''}" role="img" aria-label="${pc(fd)}% do dinheiro do dia a dia usado"><i style="width:${pc(fd)}%"></i></div></div><div><div class="g-r-cab"><span>Mês que já passou</span><span>dia ${v.dia} de ${v.dias}</span></div><div class="g-trilho g-tempo" role="img" aria-label="${pc(ft)}% do mês já passou"><i style="width:${pc(ft)}%"></i></div></div><p class="g-r-leg">${fd > ft + .05 ? 'O dia a dia está indo mais rápido que o mês. Segura um pouco.' : 'O dia a dia está acompanhando o mês. As contas do mês ficam de fora.'}</p></div>`; })() : ''}
       <dl class="heroi-stats">${st('Sobra pro mês', mn.pode == null ? '—' : fmt0(Math.max(0, mn.pode)))}${st('Por dia', mn.porDia == null ? '—' : fmt0(mn.porDia))}${st('Se continuar assim', v.previsao ? fmt0(v.previsao) : '—')}</dl>${v.previsao && v.limite ? `<p class="pequeno vivo-prev">${v.previsao > v.limite + 1 ? `Neste ritmo, ${n} fecha ${M(v.previsao - v.limite)} acima do limite.` : `Neste ritmo, ${n} fecha dentro do limite.`}</p>` : v.gasto && !v.previsao ? '<p class="pequeno vivo-prev">"Se continuar assim" aparece depois de 5 dias de anotações.</p>' : ''}</section>
     ${card('anotar', 'Anotar um gasto', formAnotar(), { s: 's5', classe: 'c-anotar' })}
-    ${card('limites', `${cap(n)} por categoria`, comLim || v.gasto ? barras(v) + (comLim ? '' : '<p class="muted pequeno nota">Sem limites definidos, a barra compara as categorias entre si.</p>') : vazio('lista', 'Nada por aqui ainda', 'Anote o primeiro gasto ou importe o extrato. Os limites vêm do seu plano.', D.guia ? '' : '<button type="button" class="btn" data-ir="plano">Montar meu plano</button>'), { s: 's7', acao: '<button type="button" class="link" data-acao="abrir-orcamento">Mudar limites</button>' })}
+    ${card('limites', `${cap(n)} por categoria`, comLim || v.gasto || mn.entrou?.pessoas ? barras(v) + (comLim ? '' : '<p class="muted pequeno nota">Sem limites definidos, a barra compara as categorias entre si.</p>') : vazio('lista', 'Nada por aqui ainda', 'Anote o primeiro gasto ou importe o extrato. Os limites vêm do seu plano.', D.guia ? '' : '<button type="button" class="btn" data-ir="plano">Montar meu plano</button>'), { s: 's7', acao: '<button type="button" class="link" data-acao="abrir-orcamento">Mudar limites</button>' })}
     ${card('lanc', 'Gastos anotados', L.length ? `<ul class="lista-mov">${L.slice(0, 8).map(itemLanc).join('')}</ul>${L.length > 8 ? `<details class="mais"><summary>Ver todos (${L.length})</summary><ul class="lista-mov">${L.slice(8).map(itemLanc).join('')}</ul></details>` : ''}` : `<p class="muted">Nenhum gasto em ${n}. O extrato em OFX ou CSV traz tudo de uma vez, já com a categoria. O arquivo é lido aqui e não sai do seu aparelho.</p>`, { s: 's5', acao: '<button type="button" class="link" data-acao="extrato-guia">Como baixar</button>' })}${cartaoGuardado(v.mes)}
   </div>`;
 }
@@ -129,7 +145,7 @@ let IMP = null;
 const pe = t => `<div class="dlg-rodape"><button type="button" class="btn btn-ghost" data-acao="fechar-dialogo">Cancelar</button><button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
 export async function abrirImportacao(arquivo) {
   const cats = comPessoas(S.D.orcamento.map(c => ({ ...c }))), I = await lerArquivo(arquivo, cats);
-  const outros = I.guardado.length || I.caixinha.length || I.recebidos.some(r => r.extra);
+  const outros = I.guardado.length || I.caixinha.length || I.recebidos.some(r => r.extra || r.pessoa);
   if (!I.novos.length && !outros && I.repetidos) return mudou('Todos os gastos desse arquivo já estão no Tino.', () => Object.assign(S.D.extrato, { em: hojeISO(), depois: null }));
   if (!I.novos.length && !outros) return toast('Não há gastos nesse arquivo, só entradas e transferências.', 'erro');
   IMP = I; abrirDialogo(I.novos.length ? `Achei ${plural(I.novos.length, 'gasto', 'gastos')}` : 'Nenhum gasto novo', `De ${fmtData(I.de)} a ${fmtData(I.ate)}.`, `<form data-form="importar" novalidate>${revisaoHtml(I, cats)}${pe('Guardar')}`, true);
@@ -143,14 +159,14 @@ export function abrirOrganizar() {
 export const mexeuImportacao = () => mexeuRevisao(IMP);
 function guardarImportacao() {
   if (!IMP) return;
-  const I = lerEscolhas(IMP), { lancamentos, guardados, regras, extras, caixinha } = fecharRevisao(I), org = I.existentes; IMP = null;
+  const I = lerEscolhas(IMP), { lancamentos, guardados, regras, extras, quemManda, cobrePix, caixinha } = fecharRevisao(I), org = I.existentes; IMP = null;
   mudou(org ? 'Gastos organizados.' : lancamentos.length ? `${plural(lancamentos.length, 'gasto guardado', 'gastos guardados')}.` : 'Extrato guardado.', () => {
     const D = S.D; if (!org) Object.assign(D.extrato, { em: hojeISO(), depois: null });
     if (lancamentos.some(l => l.cat === 'pessoas')) comPessoas(D.orcamento);
     Object.assign(D.regrasGasto, regras); D.lancamentos = emOrdem([...D.lancamentos.filter(l => !org?.has(l.id)), ...lancamentos]).slice(-MAX_LANC); D.guardados = emOrdem([...D.guardados, ...guardados]).slice(-MAX_LANC);
     G.aplicarRegras(D, regras);   // o mesmo lugar em gastos antigos, ainda sem categoria, muda junto
     if (caixinha) D.caixinha = caixinha;
-    if (extras.length) D.entradas = emOrdem([...(D.entradas || []), ...G.soNovos(extras, D.entradas || [])]).slice(-1000);   // 13º, férias... entram no mês certo
+    if (!org) G.guardarPix(D, { extras, quemManda, cobrePix });   // 13º, férias... e Pix de pessoas entram no mês certo
   });
 }
 

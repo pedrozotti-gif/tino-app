@@ -47,7 +47,8 @@ export const modelo = () => ({
   caixa: null,      // quanto tem na conta: { valor, em }
   dividas: [],      // { id, nome, tipo, saldo, juros (% ao mês) ou null, parcela, quitada: data ou null }
   sugestoes: {},    // as que a pessoa escondeu: { id: até que dia }
-  extrato: { em: null, depois: null, banco: null },   // último dia em que trouxe um extrato, lembrar só depois de, e o banco escolhido no guia
+  quemManda: {},    // quem mandou Pix e não é acerto: { nome: 'trabalho' (é renda) ou 'meu' (a outra conta da pessoa) }
+  extrato: { em: null, depois: null, banco: null, pix: [] },   // último dia em que trouxe um extrato, lembrar só depois de, o banco escolhido no guia e os períodos em que os Pix recebidos vieram junto: [[de, até]]
   acompanhar: [], fotos: {}, lidos: [],
   passos: [],       // o que já fez em "Seu primeiro investimento"; 'oculto' = disse que já investe
   painel: PAINEL_PADRAO.map(c => ({ ...c })),
@@ -182,7 +183,8 @@ export function normalizar(x) {
     id: d.id, nome: txt(d.nome) || 'Dívida', tipo: Object.hasOwn(TIPOS_DIVIDA, d.tipo) ? d.tipo : 'outra', saldo: din(d.saldo), juros: faixa(num(d.juros), 0, 40), parcela: din(d.parcela), quitada: dataOk(d.quitada) ? d.quitada : null,
   }));
   D.sugestoes = Object.fromEntries(Object.entries(x.sugestoes && typeof x.sugestoes === 'object' ? x.sugestoes : {}).filter(([k, v]) => chaveOk(k) && dataOk(v)).slice(-60));
-  D.extrato = { em: dataOk(x.extrato?.em) ? x.extrato.em : null, depois: dataOk(x.extrato?.depois) ? x.extrato.depois : null, banco: idOk(x.extrato?.banco) ? x.extrato.banco : null };
+  D.extrato = { em: dataOk(x.extrato?.em) ? x.extrato.em : null, depois: dataOk(x.extrato?.depois) ? x.extrato.depois : null, banco: idOk(x.extrato?.banco) ? x.extrato.banco : null, pix: lista(x.extrato?.pix).filter(p => Array.isArray(p) && dataOk(p[0]) && dataOk(p[1]) && p[0] <= p[1]).slice(-60).map(p => [p[0], p[1]]) };
+  D.quemManda = Object.fromEntries(Object.entries(x.quemManda && typeof x.quemManda === 'object' ? x.quemManda : {}).filter(([k, v]) => chaveOk(k) && ['trabalho', 'meu'].includes(v)).slice(-300));
   D.acompanhar = (Array.isArray(x.acompanhar) ? x.acompanhar : []).filter(c => typeof c === 'string' && codigoOk(c)).slice(0, 30);
   D.passos = [...new Set((Array.isArray(x.passos) ? x.passos : []).filter(idOk))].slice(0, 10);
   D.lidos = (Array.isArray(x.lidos) ? x.lidos : []).filter(idOk);
@@ -221,7 +223,7 @@ export function normalizar(x) {
   D.salario = num(x.salario?.valor) > 0 && mesOk(x.salario.desde) ? { valor: Math.min(1e7, +x.salario.valor), desde: x.salario.desde, caixa0: faixa(num(x.salario.caixa0), -1e9, 1e9) ?? 0 } : null;
   const ven = new Set();
   D.caixinha = ['reserva', 'dia'].includes(x.caixinha) ? x.caixinha : null;
-  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-1000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60), ...(TIPOS_EXTRA.includes(e.tipo) ? { tipo: e.tipo } : {}), ...(e.origem === 'extrato' ? { origem: 'extrato' } : {}) })).sort((a, b) => a.data.localeCompare(b.data));
+  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-3000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60), ...(TIPOS_EXTRA.includes(e.tipo) ? { tipo: e.tipo } : {}), ...(e.origem === 'extrato' ? { origem: 'extrato' } : {}) })).sort((a, b) => a.data.localeCompare(b.data));
   const vdf = new Set();
   D.desafios = lista(x.desafios).filter(d => idOk(d.id) && !vdf.has(d.id) && vdf.add(d.id) && ['52', 'troco', 'sem'].includes(d.tipo) && dataOk(d.inicio)).slice(-20).map(d => ({
     id: d.id, tipo: d.tipo, inicio: d.inicio, ...(d.tipo === '52' ? { mult: [1, 2, 5, 10].includes(+d.mult) ? +d.mult : 1, feitos: [...new Set((Array.isArray(d.feitos) ? d.feitos : []).map(Number).filter(k => Number.isInteger(k) && k >= 1 && k <= 52))] } : {}),

@@ -94,7 +94,7 @@ function salvarColar(f) {
     P.forEach(p => D.racha.forEach(r => { if (p.ids.includes(r.id)) r.pago = h; }));
     /* o Pix que entrou soma no saldo da conta (não é renda: é dinheiro de alguém) */
     E.forEach(x => { D.entradas = [...(D.entradas || []), { id: novoId(), data: x.data, valor: x.valor, desc: String(x.desc || 'Pix recebido').slice(0, 60), ...(x.pessoa ? { tipo: 'pessoa' } : {}) }]; });
-    D.entradas = (D.entradas || []).sort((a, b) => a.data.localeCompare(b.data)).slice(-1000);
+    D.entradas = (D.entradas || []).sort((a, b) => a.data.localeCompare(b.data)).slice(-3000);
   });
 }
 
