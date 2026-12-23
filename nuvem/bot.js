@@ -210,6 +210,7 @@ export function lerValor(v) {
 const ATALHO_SEM_CHAVE = 'Chave do atalho inválida. Abra o Tino e toque em Instalar atalho de novo.';
 const TRINTA_DIAS = 30 * 864e5;
 async function doAtalho(req, env, rota) {
+  rota = decodeURIComponent(rota).replace(/[^a-z]/gi, '').toLowerCase();   /* endereço colado com crase ou espaço no fim ainda vale */
   /* anotar responde só a frase, em texto puro (até nos erros): o atalho mostra a resposta direto na notificação */
   const json = rota === 'anotar' ? (o, s) => textoPuro(o.texto || o.erro, s) : (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
   /* colar no iPhone às vezes traz espaço, quebra de linha ou letra maiúscula: vale a chave de 64 letras que estiver no meio */

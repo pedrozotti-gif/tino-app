@@ -3,7 +3,7 @@ export const CONFIG = {
   nome: 'Tino',
   versao: '0.4 (protótipo)',
   /* link do iCloud do atalho "Anotar no Tino" (montado pelo Pedro no iPhone, ver docs/atalho-iphone.md). Vazio = "em breve" */
-  linkAtalho: '',
+  linkAtalho: 'https://www.icloud.com/shortcuts/92ec7f5fac5742a080b025b12452fafa',
   chaveDados: 'tino-app:dados',
   cores: ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8'],
   nomesCores: { k1: 'Roxo', k2: 'Azul', k3: 'Verde', k4: 'Laranja', k5: 'Rosa', k6: 'Turquesa', k7: 'Coral', k8: 'Cinza' },
