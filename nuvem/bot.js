@@ -111,6 +111,7 @@ async function atender(req, envBruto, ctx) {
 /* ---------- utilidades ---------- */
 const cors = () => ({ 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400' });
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors() } });
+const jsonPadrao = json;
 export const hojeBR = (ms = Date.now()) => new Date(ms - 3 * 3600e3).toISOString().slice(0, 10);
 const horaBR = (ms = Date.now()) => new Date(ms - 3 * 3600e3).getUTCHours();
 export function reais(v) {
@@ -208,6 +209,8 @@ export function lerValor(v) {
 const ATALHO_SEM_CHAVE = 'Chave do atalho inválida. Abra o Tino e toque em Instalar atalho de novo.';
 const TRINTA_DIAS = 30 * 864e5;
 async function doAtalho(req, env, rota) {
+  /* o atalho mostra o campo "texto" na notificação: nos erros ele leva o motivo */
+  const json = (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
   const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
   if (!id) return json({ erro: ATALHO_SEM_CHAVE }, 401);
   if (passouLimite('atalho', id)) return json({ erro: 'Muitos gastos seguidos. Espere um minutinho.' }, 429);
