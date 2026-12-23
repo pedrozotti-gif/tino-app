@@ -213,11 +213,14 @@ async function doAtalho(req, env, rota) {
   /* anotar responde só a frase, em texto puro (até nos erros): o atalho mostra a resposta direto na notificação */
   const json = rota === 'anotar' ? (o, s) => textoPuro(o.texto || o.erro, s) : (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
   /* colar no iPhone às vezes traz espaço, quebra de linha ou letra maiúscula: vale a chave de 64 letras que estiver no meio */
-  const id = await idDaChave(((req.headers.get('Authorization') || '').toLowerCase().match(/[a-f0-9]{64}/) || [''])[0]);
+  /* a chave vem no cabeçalho Authorization ou, mais fácil de montar no iPhone, no campo "chave" do JSON */
+  const corpo = await req.json().catch(() => ({})) || {};
+  const achar = t => (String(t || '').toLowerCase().match(/[a-f0-9]{64}/) || [''])[0];
+  const id = await idDaChave(achar(req.headers.get('Authorization')) || achar(corpo.chave));
   if (!id) {
     /* diz o que chegou (nunca a chave): ajuda quem monta o atalho a achar o erro */
-    const cab = req.headers.get('Authorization');
-    const motivo = !cab ? ' (não chegou o cabeçalho Authorization)' : ` (chegou o cabeçalho, mas sem a chave inteira: ${(cab.replace(/^\s*bearer:?/i, '').match(/[a-f0-9]/gi) || []).length} de 64 letras e números)`;
+    const cab = req.headers.get('Authorization') || (corpo.chave ? String(corpo.chave) : '');
+    const motivo = !cab ? ' (não chegou a chave: nem no cabeçalho Authorization, nem no campo chave)' : ` (chegou o cabeçalho, mas sem a chave inteira: ${(cab.replace(/^\s*bearer:?/i, '').match(/[a-f0-9]/gi) || []).length} de 64 letras e números)`;
     return json({ erro: ATALHO_SEM_CHAVE + motivo }, 401);
   }
   if (passouLimite('atalho', id)) return json({ erro: 'Muitos gastos seguidos. Espere um minutinho.' }, 429);
@@ -225,7 +228,7 @@ async function doAtalho(req, env, rota) {
   if (!a?.dono) return json({ erro: ATALHO_SEM_CHAVE + ' (a chave chegou inteira, mas não está ligada: copie de novo no Tino)' }, 401);
   if (rota === 'categorias') return json({ cats: (a.cats || []).map(c => c.nome) });
   if (rota === 'anotar') {
-    const corpo = await req.json().catch(() => ({})), valor = lerValor(corpo.valor);
+    const valor = lerValor(corpo.valor);
     if (valor == null) return json({ erro: 'Não entendi o valor. Digite só o número, por exemplo 30,50.' }, 400);
     const pedido = semAcentoMin(corpo.cat), cats = a.cats || [];
     const cat = cats.find(c => semAcentoMin(c.nome) === pedido || semAcentoMin(c.id) === pedido) || cats.find(c => c.id === 'outros') || { id: 'outros', nome: 'Outros' };
