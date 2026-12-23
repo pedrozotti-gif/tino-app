@@ -42,7 +42,7 @@ import { CONFIG } from './config.js';
 import * as BK from './telas/backup.js';
 import * as CF from './cofre.js';
 
-const TELAS = { onde: OG.vOnde, painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, vazamentos: VZ.vVazamentos, salario: VI.vSalario, futuro: VI.vFuturo, desafios: VI.vDesafios, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+const TELAS = { onde: OG.vOnde, painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, vazamentos: VZ.vVazamentos, salario: VI.vSalario, futuro: VI.vFuturo, desafios: VI.vDesafios, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, planogastos: PG.vPlanoGastos, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
@@ -178,7 +178,7 @@ const ACOES = {
   'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
   'usar-sugestao': b => { const c = document.getElementById('p-aporte'); if (c) { c.value = String(b.dataset.v).replace('.', ','); c.focus(); toast('Valor colocado. Toque em Salvar para confirmar.'); } },
   'organizar': () => E.abrirOrganizar(), 'extrato-guia': () => X.abrirGuia(), 'extrato-depois': () => X.lembrarDepois(),
-  'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'pix-pessoas': () => E.abrirPixPessoas(), 'pg-abrir': () => PG.abrirPlanoGastos(), 'pg-chip': b => PG.tocarChip(b), 'pg-ver': () => PG.verPlano(), 'pg-perguntas': () => PG.perguntas(), 'pg-passo': b => PG.mexerPasso(b), 'pg-usar': () => PG.usarPlano(), 'pix-apagar': b => E.apagarPix(b.dataset.id), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
+  'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'pix-pessoas': () => E.abrirPixPessoas(), 'pg-abrir': () => PG.abrirPlanoGastos(), 'pg-chip': b => PG.tocarChip(b), 'pg-seguir': b => PG.seguir(b.dataset.q), 'pg-voltar': b => PG.voltar(b.dataset.q), 'pg-mudar': b => PG.mudarResposta(b.dataset.q), 'pg-passo': b => PG.mexerPasso(b), 'pg-usar': () => PG.usarPlano(), 'pix-apagar': b => E.apagarPix(b.dataset.id), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
   'q-resp': b => respondeu(b.dataset.q, b.dataset.v),
   'q-voltar': () => { if (!S.D.pronto && history.state?.q) return history.back(); const f = P.passoFluxo(); if (f.i > 0) P.irFluxo(P.passoAtras()); else return app.irPara('painel'); desenhar(true); },
   'q-mudar': b => P.abrirPergunta(b.dataset.q),

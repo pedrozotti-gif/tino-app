@@ -12,7 +12,7 @@ export const AJUSTES = { corte: .1, folga: .1, pisoLeve: .75, piso: .5, pisoFica
 /* o que varia com os dias dá para estimar pelo mês pela metade. Uma compra ou uma mensalidade, não */
 const PROJETA = new Set(['comida', 'transporte', 'lazer', 'delivery']);
 const APP = /\buber|\b99\b|\b99 ?(app|pop|tec)|indrive|cabify|\btaxi/, CARRO = /posto|combust|gasolin|etanol|ipiranga|shell|petrobras|estaciona|pedagio|sem parar|veloe|oficina|mecanic|\bipva\b/;
-export const PAGA = [['moradia', 'Aluguel ou casa'], ['contas', 'Celular e contas'], ['comida', 'Mercado'], ['saude', 'Faculdade, curso'], ['parcelas', 'Parcelas']];
+export const PAGA = [['moradia', 'Aluguel ou ajuda em casa'], ['contas', 'Celular, luz, internet'], ['comida', 'Mercado'], ['saude', 'Faculdade ou curso'], ['parcelas', 'Parcelas']];
 export const MAX_FICA = 2;
 
 const cats = D => D.orcamento;
