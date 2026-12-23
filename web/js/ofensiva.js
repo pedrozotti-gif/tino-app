@@ -2,6 +2,7 @@
    As telas ficam em telas/ofensiva.js. Nada daqui sai do aparelho, e nada mostra valores em reais. */
 import { mesDe, addMes } from './calculos.js';
 import { poteDoDia, guardadoMes, doDia, diaMais } from './dia.js';
+import { semanaDeMissoes } from './missoes.js';
 
 /* o dia conta quando a pessoa agiu: anotou (à mão, Telegram, atalho, aviso do banco) ou disse que não gastou */
 const ORIGENS = new Set(['mao', 'bot', 'atalho', 'aviso']);
@@ -55,37 +56,7 @@ export function estadoDoDia(o, d, hoje) {
   return !o.primeiro || d < o.primeiro ? 'antes' : 'vazio';
 }
 
-/* ---------- a missão da semana (domingo a sábado) ---------- */
-export const MISSOES = {
-  anotar5: 'Anote em 5 dias da semana',
-  semGastar: 'Tenha 1 dia sem gastar',
-  fimDeSemana: 'Fique no limite no sábado e no domingo',
-  limite5: 'Fique no limite em 5 dias da semana',
-};
-const TIPOS = ['anotar5', 'semGastar', 'fimDeSemana', 'limite5'];
 const limiteEm = (D, dia) => poteDoDia(D, dia).limDia;
-export function checarMissao(tipo, D, semana, hoje) {
-  const ini = inicioDe(D) || semana[0], pres = presentes(D), sem = new Set(D.semGasto || []);
-  const validos = semana.filter(d => d >= ini && d <= hoje);
-  const lim = ['fimDeSemana', 'limite5'].includes(tipo) ? limiteEm(D, semana[6] < hoje ? semana[6] : hoje) : null;
-  const noLimite = d => pres.has(d) && lim != null && doDia(D, d) <= lim + .005;
-  if (tipo === 'anotar5') { const n = validos.filter(d => pres.has(d)).length; return { feito: n >= 5, progresso: { n: Math.min(n, 5), de: 5 } }; }
-  if (tipo === 'semGastar') { const n = validos.filter(d => (sem.has(d) || pres.has(d)) && doDia(D, d) < .01).length; return { feito: n >= 1, progresso: { n: Math.min(n, 1), de: 1 } }; }
-  if (tipo === 'fimDeSemana') {
-    const fds = [semana[0], semana[6]].filter(d => d >= ini), n = fds.filter(d => d <= hoje && noLimite(d)).length;
-    return { feito: fds.length > 0 && n === fds.length, progresso: { n, de: fds.length || 2 } };
-  }
-  const n = validos.filter(noLimite).length;
-  return { feito: n >= 5, progresso: { n: Math.min(n, 5), de: 5 } };
-}
-/* a mesma semana tem sempre a mesma missão (não muda ao recarregar) */
-export function missaoDaSemana(D, sabado, hoje) {
-  const semana = Array.from({ length: 7 }, (_, i) => diaMais(sabado, i - 6));
-  const n = Math.floor(Date.UTC(+sabado.slice(0, 4), +sabado.slice(5, 7) - 1, +sabado.slice(8)) / 864e5 / 7);
-  let tipo = TIPOS[((n % 4) + 4) % 4];
-  if ((tipo === 'fimDeSemana' || tipo === 'limite5') && limiteEm(D, hoje) == null) tipo = 'anotar5';   // sem plano não há limite
-  return { tipo, titulo: MISSOES[tipo], sabado, semana, ...checarMissao(tipo, D, semana, hoje) };
-}
 /* os sábados de um mês: as semanas que contam para ele */
 export function sabadosDoMes(mes) {
   const L = []; let d = mes + '-01';
@@ -116,8 +87,8 @@ export function notaDoMes(D, mes, hoje) {
   const conta = lista.filter(d => !(d === hoje && !pres.has(d))), np = conta.filter(d => pres.has(d)).length;
   partes.constancia = { pts: conta.length ? Math.round(200 * np / conta.length) : 0, max: 200, n: np, de: conta.length };
   /* missões da semana (100): 25 cada, nas semanas do mês que já começaram */
-  const missoes = sabadosDoMes(mes).filter(s => diaMais(s, -6) <= ate).map(s => missaoDaSemana(D, s, hoje < s ? hoje : s));
-  partes.missoes = { pts: Math.min(100, 25 * missoes.filter(m => m.feito).length), max: 100, lista: missoes };
+  const semanas = sabadosDoMes(mes).filter(s => diaMais(s, -6) <= ate).map(s => semanaDeMissoes(D, s, hoje));
+  partes.missoes = { pts: Math.min(100, semanas.reduce((t, w) => t + w.pts, 0)), max: 100, lista: semanas };
   const validas = Object.entries(partes).filter(([, p]) => p);
   const nota = Math.max(0, Math.min(1000, Math.round(validas.reduce((s, [, p]) => s + p.pts, 0))));
   const falta = validas.map(([k, p]) => [k, p.max - p.pts]).sort((a, b) => b[1] - a[1])[0];

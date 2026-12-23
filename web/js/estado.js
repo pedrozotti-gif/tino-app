@@ -64,6 +64,7 @@ export const modelo = () => ({
   vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
   semGasto: [],     // dias em que a pessoa disse "Não gastei nada" (ofensiva de dias): ['2026-12-23', ...]
   notas: {},        // a Nota do mês dos meses que já acabaram (0 a 1000): { '2026-11': 720 }
+  missoes: {},      // as missões da semana: { sábado: { o: [{ t (tipo), v (nível), n (alvo), c? (categoria, desejo ou pessoa) }], e: tipo escolhido ou null } }
 });
 
 /* ---------- conferência de tudo que vem de fora (arquivo importado, versão antiga) ----------
@@ -187,7 +188,7 @@ export function normalizar(x) {
   Object.entries(x.fotos || {}).forEach(([m, f]) => { if (mesOk(m) && num(f?.total) != null) D.fotos[m] = { total: +f.total }; });
   const vds = new Set();
   D.desejos = lista(x.desejos).filter(d => idOk(d.id) && !vds.has(d.id) && vds.add(d.id) && txt(d.nome) && num(d.alvo) > 0).slice(0, 40).map(d => ({
-    id: d.id, nome: txt(d.nome, 40), alvo: din(d.alvo), guardado: din(d.guardado), criado: dataOk(d.criado) ? d.criado : hojeISO(), comprado: dataOk(d.comprado) ? d.comprado : null,
+    id: d.id, nome: txt(d.nome, 40), alvo: din(d.alvo), guardado: din(d.guardado), criado: dataOk(d.criado) ? d.criado : hojeISO(), comprado: dataOk(d.comprado) ? d.comprado : null, ...(dataOk(d.ult) ? { ult: d.ult } : {}),
     ic: ICONES_DESEJO.includes(d.ic) ? d.ic : 'coracao', cor: CORES_DESEJO.includes(d.cor) ? d.cor : 'roxo',
   }));
   const vrc = new Set();
@@ -228,6 +229,11 @@ export function normalizar(x) {
   D.economias = lista(x.economias).filter(e => idOk(e.id) && txt(e.desc) && num(e.valor) > 0 && dataOk(e.data)).slice(-60).map(e => ({ id: e.id, desc: txt(e.desc, 60), valor: Math.min(1e6, +e.valor), data: e.data }));
   D.semGasto = [...new Set((Array.isArray(x.semGasto) ? x.semGasto : []).filter(dataOk))].sort().slice(-400);
   D.notas = Object.fromEntries(Object.entries(x.notas && typeof x.notas === 'object' ? x.notas : {}).filter(([k, v]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k) && Number.isInteger(v) && v >= 0 && v <= 1000).sort().slice(-36));
+  const NIV = ['facil', 'media', 'dificil'];
+  D.missoes = Object.fromEntries(Object.entries(x.missoes && typeof x.missoes === 'object' ? x.missoes : {}).filter(([k, g]) => dataOk(k) && g && Array.isArray(g.o)).sort().slice(-16).map(([k, g]) => {
+    const o = g.o.filter(m => m && /^[a-zA-Z]{1,20}$/.test(m.t) && NIV.includes(m.v) && Number.isFinite(+m.n)).slice(0, 3).map(m => ({ t: m.t, v: m.v, n: +m.n, ...(typeof m.c === 'string' && m.c.length <= 60 ? { c: m.c } : {}) }));
+    return [k, { o, e: o.some(m => m.t === g.e) ? g.e : null }];
+  }));
   D.vistos = Object.fromEntries(Object.entries(x.vistos && typeof x.vistos === 'object' ? x.vistos : {}).filter(([k, v]) => chaveOk(k) && typeof v === 'string' && v.length <= 20).slice(-40));
   const vistos = new Set(), pad = Object.fromEntries(PAINEL_PADRAO.map(c => [c.id, c]));
   /* painel guardado antes da versão 0.2: os cartões mudaram, então começa pelo padrão novo */

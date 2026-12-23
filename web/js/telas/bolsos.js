@@ -97,7 +97,7 @@ function porNoDesejo(f) {
   const d = S.D.desejos.find(x => x.id === f.dataset.id), v = parseValor($('#dp-valor').value);
   if (mostrarErros(f, !(v > 0) || v > 1e8 ? { 'dp-valor': 'Coloque um valor.' } : {}) || !d) return;
   const novo = Math.round((d.guardado + v) * 100) / 100;
-  mudou(novo >= d.alvo ? `${d.nome}: já dá para comprar!` : `${d.nome}: faltam ${fmt0(d.alvo - novo)}.`, () => { d.guardado = novo; });
+  mudou(novo >= d.alvo ? `${d.nome}: já dá para comprar!` : `${d.nome}: faltam ${fmt0(d.alvo - novo)}.`, () => { d.guardado = novo; if (v > 0) d.ult = hojeISO(); });
 }
 export const comprei = id => mudou('Parabéns pela compra!', () => { const d = S.D.desejos.find(x => x.id === id); if (d) d.comprado = hojeISO(); });
 export const apagarDesejo = id => mudou('Desejo apagado.', () => { S.D.desejos = S.D.desejos.filter(d => d.id !== id); });

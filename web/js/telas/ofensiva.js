@@ -1,6 +1,6 @@
 /* Gatilho 2 na tela: o selo do fogo (ofensiva de dias), a comemoração dos marcos, o "Não gastei nada" e a Nota do mês.
    As contas ficam em ../ofensiva.js. Nas imagens para postar: só dias e pontos, nunca reais. */
-import { ic, plural, nomeMes, cap } from '../util.js';
+import { ic, plural, nomeMes, cap, fmt0 } from '../util.js';
 import { S, salvar } from '../estado.js';
 import { hojeISO, mesDe } from '../calculos.js';
 import { abrirDialogo, mudou } from '../nucleo.js';
@@ -8,7 +8,8 @@ import { storyOfensiva, storyNota } from '../storyFogo.js';
 import { svgChama } from '../fogo.js';
 import { svgEmblema } from '../emblema.js';
 import { diaMais } from '../dia.js';
-import { ofensiva, estadoDoDia, notaDoMes, missaoDaSemana, fecharNotas, NIVEIS, FAIXAS, faixaNota } from '../ofensiva.js';
+import { ofensiva, estadoDoDia, notaDoMes, fecharNotas, sabadosDoMes, NIVEIS, FAIXAS, faixaNota } from '../ofensiva.js';
+import { semanaDeMissoes, garantirCardapios, escolherMissao, NIVEL_NOME } from '../missoes.js';
 
 const dm = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
 const nomeMesAno = m => `${nomeMes(m)} de ${m.slice(0, 4)}`;
@@ -18,7 +19,9 @@ const chaveMarco = o => `${o.marco}:${o.desde}`;
 
 export const minhaOfensiva = (h = hojeISO()) => ofensiva(S.D, h);
 export function minhaNota(h = hojeISO()) {
-  if (fecharNotas(S.D, h)) salvar();   // um mês acabou: guarda a nota dele no histórico
+  const fechou = fecharNotas(S.D, h);   // um mês acabou: guarda a nota dele no histórico
+  const cardapio = garantirCardapios(S.D, [...new Set([...sabadosDoMes(mesDe(h)), sabadoDe(h)])], h);   // as missões da semana ficam guardadas
+  if (fechou || cardapio) salvar();
   return notaDoMes(S.D, mesDe(h), h);
 }
 
@@ -100,32 +103,51 @@ function topoNota(n) {
     <span class="nota-meio"><span class="nota-linha"><span class="nota-num m">${n.nota}</span><span class="nota-de">de 1000</span></span><span class="nota-faixa-nome">${n.faixa.nome}</span></span>
     <span class="nota-prox"><span class="np-barra np-clara"><span style="width:${Math.max(4, Math.round(f * 100))}%"></span></span><small>${prox ? `Faltam ${prox.de - n.nota} pontos para ${prox.nome}` : 'A faixa mais alta'}</small></span></button>`;
 }
+const prog = m => m.reais ? `${fmt0(m.progresso.n)} de no máximo ${fmt0(m.progresso.de)}` : `${m.progresso.n} de ${m.progresso.de}`;
+const nivelHtml = m => `<span class="mb-nivel nv-${m.v}">${NIVEL_NOME[m.v]} · ${m.pts} pts</span>`;
+function blocoMissao(h) {
+  const sab = sabadoDe(h), w = semanaDeMissoes(S.D, sab, h), outroMes = mesDe(sab) !== mesDe(h) ? ` Conta para a nota de ${nomeMes(sab.slice(0, 7))}.` : '';
+  if (!w.ofertas.length) return '';
+  if (w.podeEscolher) return `<div class="missao-bloco"><div class="mb-cab"><h3>Missões da semana</h3><small>Escolha uma até quarta</small></div>
+    <ul class="mb-ofertas">${w.ofertas.map(m => `<li><button type="button" class="mb-op" data-acao="missao-escolher" data-sab="${sab}" data-t="${m.t}" aria-label="Escolher a missão ${NIVEL_NOME[m.v].toLowerCase()}: ${m.titulo}, ${m.pts} pontos">${nivelHtml(m)}<span class="mb-tit">${m.titulo}</span>${m.feito ? `<small class="mb-ja">${ic('ok', 14)}já cumprida</small>` : ''}</button></li>`).join('')}</ul>
+    <p class="muted pequeno">Quanto mais difícil, mais pontos. Se não escolher até quarta, vale a fácil.${outroMes}</p></div>`;
+  const m = w.valendo, f = m.reais ? (m.feito ? 1 : 0) : m.progresso.n / m.progresso.de;
+  const estado = m.feito ? `${ic('ok', 16)}Cumprida! +${m.pts} pontos` : m.espera ? `Fecha no sábado · ${prog(m)}` : prog(m);
+  const ir = !m.feito && (m.acao ? `<button type="button" class="link" data-acao="${m.acao}">Fazer agora</button>` : m.ir ? `<button type="button" class="link" data-ir="${m.ir}">Fazer agora</button>` : '');
+  return `<div class="missao-bloco${m.feito ? ' mb-feita' : ''}"><div class="mb-cab"><h3>Missão da semana</h3>${nivelHtml(m)}</div>
+    <p class="mb-tit-grande">${m.titulo}</p>${m.reais ? '' : barra(m.progresso.n, m.progresso.de).replace('np-barra', 'np-barra mb-barra')}
+    <p class="mb-estado"><span>${estado}</span>${ir || ''}</p>
+    ${w.escolhida ? '' : `<p class="muted pequeno">Não teve escolha até quarta: vale a fácil.${outroMes}</p>`}${w.escolhida && outroMes ? `<p class="muted pequeno">${outroMes.trim()}</p>` : ''}</div>`;
+}
+export function missaoEscolher(sab, t) {
+  const h = hojeISO(), w = semanaDeMissoes(S.D, sab, h), m = w.ofertas.find(x => x.t === t); if (!m || !w.podeEscolher) return;
+  mudou(`Missão escolhida: ${m.titulo}. Vale ${m.pts} pontos.`, () => { escolherMissao(S.D, sab, t, h); });
+}
 export function cartaoNota(n, h) {
   if (!n) return '';
-  const m = missaoDaSemana(S.D, sabadoDe(h), h);
   return `<section class="card nota-mes" aria-labelledby="hNota"><div class="card-cab"><h2 id="hNota">Nota de ${nomeMes(n.mes)}</h2><span class="m4-acoes"><button type="button" class="btn btn-p btn-fantasma" data-acao="postar-nota">${ic('compartilhar', 16)}Postar</button></span></div>
     ${topoNota(n)}
     <ul class="nota-partes">${PARTES.map(p => linhaParte(p, n)).join('')}</ul>
-    <p class="nota-missao">${ic(m.feito ? 'ok' : 'bandeira', 16)}<span><strong>Missão da semana:</strong> ${m.titulo}</span><span class="m nm-prog">${m.feito ? 'feita' : `${m.progresso.n} de ${m.progresso.de}`}</span></p>
+    ${blocoMissao(h)}
     ${n.paraSubir ? `<p class="nota-subir muted pequeno">Para subir: ${SUBIR[n.paraSubir]}</p>` : ''}
     ${n.parcial ? '<p class="muted pequeno">Parcial: conta só os dias que já passaram. Fecha no último dia do mês.</p>' : ''}</section>`;
 }
 export function abrirNota() {
   const h = hojeISO(), n = minhaNota(h); if (!n) return;
-  const P = n.partes, m = missaoDaSemana(S.D, sabadoDe(h), h);
+  const P = n.partes, feitas = P.missoes.lista.filter(w => w.pts > 0).length;
   const exp = {
     limite: P.limite && `${P.limite.n} de ${P.limite.de} dias dentro do limite do dia.`,
     meta: P.meta && `${Math.round(P.meta.f * 100)}% da meta de guardar do mês.`,
     constancia: `Apareceu em ${P.constancia.n} de ${plural(P.constancia.de, 'dia', 'dias')}.`,
-    missoes: `${plural(P.missoes.lista.filter(x => x.feito).length, 'missão cumprida', 'missões cumpridas')}, 25 pontos cada.`,
+    missoes: `${feitas} de ${plural(P.missoes.lista.length, 'semana', 'semanas')} com a missão cumprida. Fácil vale 10, média 18 e difícil 25 (até 100 no mês).`,
   };
   const partes = PARTES.map(([k, nome]) => `<li><div class="np-cab"><strong>${nome}</strong><span class="m">${P[k] ? `${P[k].pts} de ${P[k].max}` : 'fora'}</span></div>${P[k] ? barra(P[k].pts, P[k].max) : ''}<small class="muted">${P[k] ? exp[k] : 'Precisa do plano montado para contar.'}</small></li>`).join('');
-  const missoes = P.missoes.lista.map(x => `<li class="${x.feito ? 'feito' : ''}">${ic(x.feito ? 'ok' : 'bandeira', 16)}<span>${x.titulo}<small class="muted">semana até ${dm(x.sabado)}</small></span><strong class="m">${x.feito ? 'feita' : `${x.progresso.n} de ${x.progresso.de}`}</strong></li>`).join('');
+  const missoes = P.missoes.lista.map(w => { const m = w.valendo; return `<li class="${w.pts ? 'feito' : ''}">${ic(w.pts ? 'ok' : 'bandeira', 16)}<span>${m ? m.titulo : 'Ainda dá para escolher a missão'}<small class="muted">semana até ${dm(w.sabado)}${m ? ` · ${NIVEL_NOME[m.v]}${w.escolhida ? '' : ' (sem escolha)'}` : ''}</small></span><strong class="m">${w.pts ? `+${w.pts}` : m?.feito === false && w.sabado < h ? 'não deu' : '—'}</strong></li>`; }).join('');
   const hist = Object.entries(S.D.notas || {}).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12);
   abrirDialogo(`Nota de ${nomeMes(n.mes)}`, `${n.nota} de 1000 · ${n.faixa.nome}${n.parcial ? ' · parcial' : ''}`,
     `<p class="muted">A nota vai de 0 a 1000 e fecha no último dia do mês. Durante o mês ela conta só os dias que já passaram.</p>
     <ul class="nota-exp">${partes}</ul>
-    <h3 class="of-sub">Missões de ${nomeMes(n.mes)}</h3><ul class="nota-missoes">${missoes || `<li>${ic('bandeira', 16)}<span>${m.titulo}</span></li>`}</ul>
+    <h3 class="of-sub">Missões de ${nomeMes(n.mes)}</h3><ul class="nota-missoes">${missoes}</ul>
     <h3 class="of-sub">Faixas</h3><p class="muted pequeno">Começando até 399 · No caminho a partir de 400 · Mandando bem 600 · Craque 800 · Lenda 900.</p>
     ${hist.length ? `<h3 class="of-sub">Meses anteriores</h3><ul class="nota-hist">${hist.map(([mm, v]) => `<li><span>${cap(nomeMesAno(mm))}</span><strong class="m">${v}</strong>${faixaHtml(faixaNota(v))}</li>`).join('')}</ul>` : ''}
     <div class="dlg-rodape"><button type="button" class="btn btn-primario" data-acao="postar-nota">${ic('compartilhar', 18)}Postar minha nota</button></div>`);
@@ -145,7 +167,7 @@ export function postarNota() {
   const P = n.partes;
   return storyNota({ mes: nomeMes(n.mes), nota: n.nota, faixa: n.faixa.nome, idFaixa: n.faixa.id, parcial: n.parcial, ate: `${+h.slice(8)} de ${nomeMes(h.slice(0, 7))}`,
     partes: PARTES.map(([k, nome]) => [nome, P[k] ? P[k].pts : null, P[k] ? P[k].max : 0]), fogo: { dias: o.dias, nivel: o.nivel.id, nomeNivel: o.nivel.nome },
-    missoes: { feitas: P.missoes.lista.filter(x => x.feito).length, total: P.missoes.lista.length } });
+    missoes: { feitas: P.missoes.lista.filter(w => w.pts > 0).length, total: P.missoes.lista.length } });
 }
 
 /* ---------- a animação quando a ofensiva sobe ---------- */
