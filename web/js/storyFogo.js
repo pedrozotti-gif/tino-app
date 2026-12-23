@@ -1,16 +1,16 @@
-/* Imagens para postar da ofensiva e da Nota do mês (1080x1920), na paleta do nível do fogo.
+/* Imagens para postar da ofensiva e da Nota do mês (1080x1920), a ofensiva na cor do fogo e a nota na cor da faixa.
    Só dias, pontos e porcentagens: nunca valores em reais. */
 import { PALETA, svgChama } from './fogo.js';
 import { entregar } from './story.js';
-import { svgEmblema } from './emblema.js';
+import { svgEmblema, PALETA_FAIXA } from './emblema.js';
 
 const W = 1080, H = 1920;
 async function fontes() { try { await Promise.all(['800 260px Outfit', '700 64px Outfit', '600 40px Outfit', '500 36px "DM Sans"'].map(f => document.fonts.load(f))); } catch { /* fonte do sistema */ } }
 const imagem = async src => { const i = new Image(); i.src = src; try { await i.decode(); return i; } catch { return null; } };
 const svgImg = svg => imagem('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
 
-function base(x, nivel) {
-  const p = PALETA[nivel] || PALETA.apagado, [c1, c2, c3] = p.fundo;
+function base(x, p) {
+  const [c1, c2, c3] = p.fundo;
   const g = x.createLinearGradient(0, 0, W * .4, H); g.addColorStop(0, c1); g.addColorStop(.55, c2); g.addColorStop(1, c3);
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   const bola = (cx, cy, r, cor) => { const rg = x.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, cor); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
@@ -44,7 +44,7 @@ function novaTela() { const cv = document.createElement('canvas'); cv.width = W;
 
 /* s: { dias, nivel, nomeNivel, recorde, escudos, semana: [{letra, estado}], prox: {nome, nivel, faltam, de} | null, nota: {nota, faixa} | null } */
 export async function storyOfensiva(s) {
-  await fontes(); const [cv, x] = novaTela(), p = base(x, s.nivel);
+  await fontes(); const [cv, x] = novaTela(), p = base(x, PALETA[s.nivel] || PALETA.apagado);
   kicker(x, 'Minha ofensiva no Tino');
   const ch = await svgImg(svgChama(s.nivel, 420)); if (ch) x.drawImage(ch, W / 2 - 175, 190, 350, 420);
   x.fillStyle = '#fff'; x.font = '800 250px Outfit'; x.fillText(String(s.dias), W / 2, 850);
@@ -87,7 +87,7 @@ export async function storyOfensiva(s) {
 
 /* s: { mes, nota, faixa, idFaixa, parcial, ate, partes: [[nome, pts, max] | [nome, null, max]], fogo: {dias, nivel, nomeNivel}, missoes: {feitas, total} } */
 export async function storyNota(s) {
-  await fontes(); const [cv, x] = novaTela(), p = base(x, s.fogo.nivel);
+  await fontes(); const [cv, x] = novaTela(), p = base(x, PALETA_FAIXA[s.idFaixa] || PALETA_FAIXA.comecando);
   kicker(x, `Minha nota de ${s.mes}`);
   /* anel com a nota */
   const cx = W / 2, cy = 560, r = 300, f = s.nota / 1000;

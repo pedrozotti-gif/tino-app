@@ -1200,6 +1200,7 @@ form.anotar, .sempre { min-width: 0; max-width: 100%; } .sempre-chips { max-widt
 /* Mais: os atalhos mais usados no topo, em quadrados */
 .mais-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .atalho-tile { flex-direction: column; align-items: flex-start; gap: 10px; min-height: 128px; padding: 14px; }
+.mais-top > li:not([hidden]) { display: grid; } /* os cartões da mesma linha ficam da mesma altura, com qualquer texto */
 .atalho-tile .atalho-txt { flex: none; }
 @media (min-width: 1100px) { .mais-top { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .aj-sug { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; margin: -4px 0 4px; padding: 12px 14px; border-radius: 14px; background: var(--accent-soft); color: var(--text); font-size: 14.5px; line-height: 1.45; }

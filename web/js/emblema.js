@@ -4,6 +4,14 @@ export const CORES_FAIXA = {
   comecando: ['#F59E0B', '#B45309'], caminho: ['#60A5FA', '#1D4ED8'], bem: ['#A78BFA', '#6D28D9'],
   craque: ['#34D399', '#047857'], lenda: ['#C084FC', '#DB2777'],
 };
+/* a imagem de postar da nota: o mesmo degradê do cartão na tela (.nb-* no app.css). Mudou lá, mude aqui */
+export const PALETA_FAIXA = {
+  comecando: { fundo: ['#B45309', '#983F0E', '#7C2D12'], chama: ['#F59E0B', '#FDE68A'], brilho: 'rgba(253, 186, 64, .4)' },
+  caminho: { fundo: ['#1D4ED8', '#1E44B1', '#1E3A8A'], chama: ['#60A5FA', '#DBEAFE'], brilho: 'rgba(96, 165, 250, .4)' },
+  bem: { fundo: ['#6D28D9', '#5D23B7', '#4C1D95'], chama: ['#A78BFA', '#EDE9FE'], brilho: 'rgba(167, 139, 250, .4)' },
+  craque: { fundo: ['#047857', '#05634A', '#064E3B'], chama: ['#34D399', '#D1FAE5'], brilho: 'rgba(52, 211, 153, .35)' },
+  lenda: { fundo: ['#6D28D9', '#96219B', '#BE185D'], chama: ['#C084FC', '#FBCFE8'], brilho: 'rgba(236, 72, 153, .4)' },
+};
 const estrela = (cx, cy, R, r) => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r : R; return `${(cx + k * Math.cos(a)).toFixed(1)},${(cy + k * Math.sin(a)).toFixed(1)}`; }).join(' ');
 const SIMBOLO = {
   comecando: '<path d="M50 76V50" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path fill="#fff" d="M49 54C49 41 39 34 27 36C27 50 37 56 49 54Z"/><path fill="#fff" d="M51 47C51 32 63 25 75 27C75 42 64 49 51 47Z"/>',
