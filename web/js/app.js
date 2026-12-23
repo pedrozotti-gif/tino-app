@@ -19,6 +19,7 @@ import * as VZ from './telas/vazamentos.js';
 import * as VI from './telas/vida.js';
 import * as PO from './telas/postar.js';
 import * as OF from './telas/ofensiva.js';
+import * as DS from './telas/desafio.js';
 import * as OG from './telas/onde.js';
 import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
 import { vRadar, vComparar, refazerComparador, compararValor } from './telas/mercado.js';
@@ -72,7 +73,7 @@ function desenhar(animar) {
   $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg) + (COM_AVISO.has(atual) ? avisoLegal() : '');
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
-  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') OF.depoisHoje(); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') OF.depoisHoje(); setTimeout(DS.talvezConvite, 0); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
@@ -199,7 +200,7 @@ const ACOES = {
   'partilha-nova': () => A.abrirPartilha(), 'partilha-editar': b => A.abrirPartilha(b.dataset.id), 'partilha-apagar': b => A.apagarPartilha(b.dataset.id), 'partilha-pagou': b => A.partilhaPagou(b.dataset.id, b.dataset.pessoa),
   'colar': () => AU.abrirColar(), 'colar-area': () => AU.colarArea(), 'auto-ok': b => AU.autoOk(b.dataset.id), 'auto-tudo': () => AU.autoTudo(), 'auto-mudou': b => AU.autoMudou(b.dataset.id), 'auto-nao': b => AU.autoNao(b.dataset.id),
   'onde-nivel': b => OG.escolherNivel(b), 'onde-comparar': () => { compararValor(OG.valorOferta()); app.irPara('comparar'); }, 'oferta-ex': b => OG.exemploOferta(b), 'postar-comeco': () => OG.postarComeco(), 'postar-desejo': b => PO.postarDesejo(b.dataset.id), 'postar-desafio': b => PO.postarDesafio(b.dataset.id), 'postar-mes': () => PO.postarMes(), 'entrada-nova': b => VI.abrirEntrada('', b?.dataset?.tipo || ''), 'salario-mudar': () => VI.abrirMudarSalario(), 'salario-desligar': () => VI.desligarSalario(), 'futuro-compartilhar': () => VI.compartilharFuturo(), 'desafio-novo': b => VI.abrirNovoDesafio(b.dataset.tipo), 'desafio-sem': b => VI.abrirNovoDesafio('sem', b.dataset.cat), 'dsf-semana': b => VI.semanaFeita(b.dataset.id), 'dsf-troco': b => VI.trocoSeparado(b.dataset.id), 'dsf-fim': b => VI.encerrarDesafio(b.dataset.id), 'sal-nao': () => H.salarioDepois(), 'vz-cancelei': b => VZ.vzCancelei(b.dataset.k), 'vz-uso': b => VZ.vzUso(b.dataset.k), 'vz-apagar': b => VZ.vzApagar(b.dataset.k), 'lac-estimar': () => H.lacEstimar(), 'lac-nada': () => H.lacNada(), 'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'at-ligar': () => AU.atLigar(), 'at-trocar': () => AU.atLigar(true), 'at-instalar': () => AU.atInstalar(), 'at-copiar': () => AU.atCopiar(), 'at-sync': () => AU.atSync(), 'at-desligar': () => AU.atDesligar(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
-  'ver-ofensiva': () => OF.abrirOfensiva(), 'ver-nota': () => OF.abrirNota(), 'nao-gastei': b => OF.naoGastei(b.dataset.dia), 'of-visto': () => OF.marcoVisto(), 'missao-escolher': b => OF.missaoEscolher(b.dataset.sab, b.dataset.t),
+  'ver-ofensiva': () => OF.abrirOfensiva(), 'ver-nota': () => OF.abrirNota(), 'nao-gastei': b => OF.naoGastei(b.dataset.dia), 'of-visto': () => OF.marcoVisto(), 'missao-escolher': b => OF.missaoEscolher(b.dataset.sab, b.dataset.t), 'dsf-criar': () => DS.abrirCriar(), 'dsf-convidar': b => DS.abrirConvite(b.dataset.id), 'dsf-copiar': b => DS.copiar(b.dataset.id), 'dsf-compartilhar': b => DS.compartilhar(b.dataset.id), 'dsf-atualizar': () => DS.sincronizar(true), 'dsf-gerenciar': b => DS.abrirGerenciar(b.dataset.id), 'dsf-sair': b => DS.sair(b.dataset.id, b), 'dsf-tirar': b => DS.tirar(b.dataset.id, b.dataset.membro, b),
   'postar-ofensiva': () => OF.postarOfensiva(), 'postar-nota': () => OF.postarNota(),
   'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
   'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
@@ -233,7 +234,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (DS.ENVIOS[f.dataset.form] || BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
@@ -304,7 +305,7 @@ addEventListener('storage', ev => { if (ev.key === CONFIG.chaveDados) { carregar
 if (lerPref('privado')) document.body.classList.add('privado');
 if (lerPref('menu') === 'fechado') document.body.classList.add('menu-fechado');
 $('#marca').innerHTML = simbolo('l') + palavra;
-T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
+DS.guardarConviteDoEndereco(); T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
 /* tino/#exemplo abre com dados inventados (demonstração e testes), como o antigo botão da tela inicial */
 if (location.hash === '#exemplo' && !S.D.pronto) trocarTudo(exemplo(), '');
 if (S.movidas) toast(`${S.movidas === 1 ? 'Um envio para corretora que estava como gasto agora conta' : `${S.movidas} envios para corretora que estavam como gasto agora contam`} como investido.`);
@@ -328,3 +329,6 @@ addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); app.instala
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (S.erroDados) toast('Não consegui ler o que estava salvo. Se tiver uma cópia, abra em Ajustes.', 'erro');
 app.atualizarMercado();
+/* desafio entre amigos: manda os pontos e busca o placar a cada 10 minutos com o app aberto (só quem está em algum grupo) */
+setInterval(() => { if (document.visibilityState === 'visible') DS.sincronizar(); }, 10 * 60e3);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') DS.sincronizar(); });

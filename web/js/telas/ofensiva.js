@@ -7,6 +7,7 @@ import { abrirDialogo, mudou } from '../nucleo.js';
 import { storyOfensiva, storyNota } from '../storyFogo.js';
 import { svgChama } from '../fogo.js';
 import { svgEmblema } from '../emblema.js';
+import { linhaNoHoje } from './desafio.js';
 import { diaMais } from '../dia.js';
 import { ofensiva, estadoDoDia, notaDoMes, fecharNotas, sabadosDoMes, NIVEIS, FAIXAS, faixaNota } from '../ofensiva.js';
 import { semanaDeMissoes, garantirCardapios, escolherMissao, NIVEL_NOME } from '../missoes.js';
@@ -126,7 +127,7 @@ export function missaoEscolher(sab, t) {
 export function cartaoNota(n, h) {
   if (!n) return '';
   return `<section class="card nota-mes" aria-labelledby="hNota"><div class="card-cab"><h2 id="hNota">Nota de ${nomeMes(n.mes)}</h2><span class="m4-acoes"><button type="button" class="btn btn-p btn-fantasma" data-acao="postar-nota">${ic('compartilhar', 16)}Postar</button></span></div>
-    ${topoNota(n)}
+    ${topoNota(n)}${linhaNoHoje()}
     <ul class="nota-partes">${PARTES.map(p => linhaParte(p, n)).join('')}</ul>
     ${blocoMissao(h)}
     ${n.paraSubir ? `<p class="nota-subir muted pequeno">Para subir: ${SUBIR[n.paraSubir]}</p>` : ''}

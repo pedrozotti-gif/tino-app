@@ -64,6 +64,7 @@ export const modelo = () => ({
   vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
   semGasto: [],     // dias em que a pessoa disse "Não gastei nada" (ofensiva de dias): ['2026-12-23', ...]
   notas: {},        // a Nota do mês dos meses que já acabaram (0 a 1000): { '2026-11': 720 }
+  desafio: { chave: null, grupos: [] },   // desafio entre amigos: a chave (64 letras) e os grupos { id, nome, apelido, entrou }
   missoes: {},      // as missões da semana: { sábado: { o: [{ t (tipo), v (nível), n (alvo), c? (categoria, desejo ou pessoa) }], e: tipo escolhido ou null } }
 });
 
@@ -229,6 +230,10 @@ export function normalizar(x) {
   D.economias = lista(x.economias).filter(e => idOk(e.id) && txt(e.desc) && num(e.valor) > 0 && dataOk(e.data)).slice(-60).map(e => ({ id: e.id, desc: txt(e.desc, 60), valor: Math.min(1e6, +e.valor), data: e.data }));
   D.semGasto = [...new Set((Array.isArray(x.semGasto) ? x.semGasto : []).filter(dataOk))].sort().slice(-400);
   D.notas = Object.fromEntries(Object.entries(x.notas && typeof x.notas === 'object' ? x.notas : {}).filter(([k, v]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k) && Number.isInteger(v) && v >= 0 && v <= 1000).sort().slice(-36));
+  const dsf = x.desafio && typeof x.desafio === 'object' ? x.desafio : {};
+  D.desafio = { chave: /^[a-f0-9]{64}$/.test(dsf.chave || '') ? dsf.chave : null,
+    grupos: (Array.isArray(dsf.grupos) ? dsf.grupos : []).filter(g => g && /^[a-z2-9]{10}$/.test(g.id)).filter((g, i, L) => L.findIndex(o => o.id === g.id) === i).slice(0, 5)
+      .map(g => ({ id: g.id, nome: String(g.nome || 'Desafio').slice(0, 30), apelido: String(g.apelido || '').slice(0, 20), entrou: dataOk(g.entrou) ? g.entrou : null })) };
   const NIV = ['facil', 'media', 'dificil'];
   D.missoes = Object.fromEntries(Object.entries(x.missoes && typeof x.missoes === 'object' ? x.missoes : {}).filter(([k, g]) => dataOk(k) && g && Array.isArray(g.o)).sort().slice(-16).map(([k, g]) => {
     const o = g.o.filter(m => m && /^[a-zA-Z]{1,20}$/.test(m.t) && NIV.includes(m.v) && Number.isFinite(+m.n)).slice(0, 3).map(m => ({ t: m.t, v: m.v, n: +m.n, ...(typeof m.c === 'string' && m.c.length <= 60 ? { c: m.c } : {}) }));

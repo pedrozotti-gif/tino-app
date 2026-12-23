@@ -16,6 +16,8 @@
      k:<código> id                         link de ligar, vale 1 hora
      v:<id>  { rev, em, dados }            backup dos aparelhos, cifrado no aparelho (ninguém aqui lê; ver web/js/cofre.js)
      a:<idAtalho> { dono, cats, em }       atalho do iPhone (Central de Controle): a chave dele só ANOTA, na caixa x:<dono>
+     g:<grupo>    { nome, dono, criado }   desafio entre amigos (o código do grupo é o convite)
+     gm:<grupo>:<membro> { apelido, entrou, em, mes, nota, faixa, fogo, nivel, missao, fechadas }   só apelido e pontos, nunca reais
    Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
    ===================================================================== */
 import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA } from '../web/js/gastos.js';
@@ -24,7 +26,7 @@ import { saldoAgora } from '../web/js/contas.js';
 
 const MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
-const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3] }, BALDES = new Map();
+const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3], desafio: [30, 60e3] }, BALDES = new Map();
 export function passouLimite(tipo, quem, agora = Date.now()) {
   const [max, janela] = LIMITES[tipo], k = tipo + ':' + quem, l = (BALDES.get(k) || []).filter(t => agora - t < janela);
   l.push(agora); BALDES.set(k, l);
@@ -102,6 +104,7 @@ async function atender(req, envBruto, ctx) {
       if (u.pathname.startsWith('/app/') && req.method === 'POST') return await doApp(req, env, u.pathname.slice(5));
       if (u.pathname.startsWith('/cofre/') && req.method === 'POST') return await doCofre(req, env, u.pathname.slice(7));
       if (u.pathname.startsWith('/atalho/') && req.method === 'POST') return await doAtalho(req, env, u.pathname.slice(8));
+      if (u.pathname.startsWith('/desafio/') && req.method === 'POST') return await doDesafio(req, env, u.pathname.slice(9));
     } catch (e) {
       return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
     }
@@ -247,6 +250,118 @@ async function doAtalho(req, env, rota) {
       desc: String(corpo.desc ?? '').trim().slice(0, 80), origem: 'atalho', em: agora };
     x.itens.push(item); await gravar(env, 'x:' + a.dono, x);
     return json({ ok: true, texto: `Anotado: ${reais(valor)} em ${cat.nome}${aviso}` });
+  }
+  return json({ erro: 'Não conheço esse pedido.' }, 404);
+}
+/* ---------- desafio entre amigos ----------
+   Um grupo compara a Nota do mês (0 a 1000), a ofensiva e a missão da semana. Aqui só passam apelido e pontos:
+   nenhum valor em reais. Quem tem o código do grupo (o link de convite) pode entrar; o grupo tem no máximo 30 pessoas.
+   A chave de cada pessoa (64 letras) fica no aparelho dela; aqui só o resumo, como nas outras rotas. */
+export const MAX_MEMBROS = 30;
+const NIVEIS_FOGO = new Set(['apagado', 'faisca', 'chama', 'rosa', 'roxo', 'azul', 'verde', 'ouro', 'lenda']);
+const FAIXAS_NOTA = new Set(['comecando', 'caminho', 'bem', 'craque', 'lenda']);
+const TTL_MEMBRO = 150 * 86400, TTL_GRUPO = 400 * 86400;
+const MES_OK = /^\d{4}-(0[1-9]|1[0-2])$/, GRUPO_OK = /^[a-z2-9]{10}$/;
+export const limparApelido = s => String(s ?? '').replace(/[\u0000-\u001f\u007f<>"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+const inteiro = (v, max) => Number.isInteger(+v) && +v >= 0 && +v <= max ? +v : 0;
+/* os pontos que o app manda, sem nada além do combinado */
+export function limparPontos(p) {
+  if (!p || typeof p !== 'object' || !MES_OK.test(p.mes)) return null;
+  const m = p.missao && typeof p.missao === 'object' ? p.missao : {};
+  const fechadas = Object.fromEntries(Object.entries(p.fechadas && typeof p.fechadas === 'object' ? p.fechadas : {})
+    .filter(([k, v]) => MES_OK.test(k) && Number.isInteger(v) && v >= 0 && v <= 1000).sort().slice(-12));
+  return { mes: p.mes, nota: inteiro(p.nota, 1000), faixa: FAIXAS_NOTA.has(p.faixa) ? p.faixa : 'comecando', fogo: inteiro(p.fogo, 3650),
+    nivel: NIVEIS_FOGO.has(p.nivel) ? p.nivel : 'apagado', missao: { feitas: inteiro(m.feitas, 6), total: inteiro(m.total, 6), semana: m.semana === true }, fechadas };
+}
+async function membrosDoGrupo(env, g) {
+  const L = [];
+  let cursor; do {
+    const r = await env.KV.list({ prefix: `gm:${g}:`, cursor });
+    for (const k of r.keys) { const v = await ler(env, k.name); if (v) L.push({ id: k.name.slice(g.length + 4), ...v }); }
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor && L.length < MAX_MEMBROS + 5);
+  return L;
+}
+/* troféu de cada mês fechado: a maior nota, se pelo menos 2 pessoas fecharam aquele mês */
+export function trofeus(membros) {
+  const meses = [...new Set(membros.flatMap(m => Object.keys(m.fechadas || {})))].sort(), T = {};
+  for (const mes of meses) {
+    const L = membros.filter(m => m.fechadas?.[mes] != null).sort((a, b) => b.fechadas[mes] - a.fechadas[mes] || (a.entrou || '').localeCompare(b.entrou || ''));
+    if (L.length >= 2 && L[0].fechadas[mes] > 0) T[mes] = { membro: L[0].id, apelido: L[0].apelido, nota: L[0].fechadas[mes] };
+  }
+  return T;
+}
+const curto = id => id.slice(0, 8);
+function placarDo(g, meta, membros, eu) {
+  const T = trofeus(membros), conta = {};
+  for (const t of Object.values(T)) conta[t.membro] = (conta[t.membro] || 0) + 1;
+  return {
+    id: g, nome: meta.nome, souDono: meta.dono === eu, total: membros.length,
+    trofeus: Object.entries(T).slice(-12).map(([mes, t]) => ({ mes, apelido: t.apelido, nota: t.nota, eu: t.membro === eu })),
+    membros: membros.map(m => ({ id: curto(m.id), eu: m.id === eu, dono: m.id === meta.dono, apelido: m.apelido, mes: m.mes || null, nota: m.nota ?? 0, faixa: m.faixa || 'comecando',
+      fogo: m.fogo || 0, nivel: m.nivel || 'apagado', missao: m.missao || { feitas: 0, total: 0, semana: false }, em: m.em || 0, trofeus: conta[m.id] || 0 })),
+  };
+}
+const codigoGrupo = () => { const A = 'abcdefghijkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(10)); return [...b].map(x => A[x % A.length]).join(''); };
+async function doDesafio(req, env, rota) {
+  if (rota === 'ola') return json({ ok: true, desafio: 1 });   /* o app pergunta se esta nuvem já tem o desafio */
+  const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
+  if (!id) return json({ erro: 'Chave inválida.' }, 401);
+  if (passouLimite('desafio', id)) return json({ erro: 'Muitos pedidos seguidos. Espere um minutinho.' }, 429);
+  const corpo = await req.json().catch(() => ({})) || {};
+  const gravarMembro = (g, v) => gravar(env, `gm:${g}:${id}`, v, { expirationTtl: TTL_MEMBRO });
+  if (rota === 'criar') {
+    const nome = limparApelido(corpo.nome).slice(0, 30) || 'Desafio', apelido = limparApelido(corpo.apelido), pts = limparPontos(corpo.pontos);
+    if (!apelido) return json({ erro: 'Escolha um apelido.' }, 400);
+    let g = codigoGrupo(); for (let i = 0; i < 3 && (await env.KV.get('g:' + g)); i++) g = codigoGrupo();
+    const meta = { nome, dono: id, criado: hojeBR() };
+    await gravar(env, 'g:' + g, meta, { expirationTtl: TTL_GRUPO });
+    await gravarMembro(g, { apelido, entrou: hojeBR(), em: Date.now(), ...(pts || {}) });
+    return json(placarDo(g, meta, await membrosDoGrupo(env, g), id));
+  }
+  const g = String(corpo.id || '').toLowerCase();
+  if (rota === 'sincronizar') {
+    const ids = (Array.isArray(corpo.ids) ? corpo.ids : []).map(x => String(x).toLowerCase()).filter(x => GRUPO_OK.test(x)).slice(0, 5), pts = limparPontos(corpo.pontos), grupos = {};
+    for (const x of ids) {
+      const meta = await ler(env, 'g:' + x);
+      if (!meta) { grupos[x] = { erro: 'Esse desafio acabou.', sumiu: true }; continue; }
+      const eu = await ler(env, `gm:${x}:${id}`);
+      if (!eu) { grupos[x] = { erro: 'Você não está mais neste desafio.', sumiu: true }; continue; }
+      if (pts) await gravarMembro(x, { ...eu, ...pts, em: Date.now() });
+      await gravar(env, 'g:' + x, meta, { expirationTtl: TTL_GRUPO });   /* grupo ativo não vence */
+      grupos[x] = placarDo(x, meta, await membrosDoGrupo(env, x), id);
+    }
+    return json({ grupos });
+  }
+  if (!GRUPO_OK.test(g)) return json({ erro: 'Esse convite não existe. Confira o link.' }, 404);
+  const meta = await ler(env, 'g:' + g);
+  if (!meta) return json({ erro: 'Esse convite não existe mais. Peça um link novo.' }, 404);
+  if (rota === 'ver') {
+    const L = await membrosDoGrupo(env, g);
+    return json({ id: g, nome: meta.nome, total: L.length, cheio: L.length >= MAX_MEMBROS, dentro: L.some(m => m.id === id) });
+  }
+  if (rota === 'entrar') {
+    const apelido = limparApelido(corpo.apelido), pts = limparPontos(corpo.pontos);
+    if (!apelido) return json({ erro: 'Escolha um apelido.' }, 400);
+    const L = await membrosDoGrupo(env, g), ja = L.find(m => m.id === id);
+    if (!ja && L.length >= MAX_MEMBROS) return json({ erro: `Esse desafio já tem ${MAX_MEMBROS} pessoas.` }, 409);
+    if (L.some(m => m.id !== id && semAcentoMin(m.apelido) === semAcentoMin(apelido))) return json({ erro: 'Já tem alguém com esse apelido no grupo. Escolha outro.' }, 409);
+    await gravarMembro(g, { ...(ja || { entrou: hojeBR() }), apelido, em: Date.now(), ...(pts || {}) });
+    return json(placarDo(g, meta, await membrosDoGrupo(env, g), id));
+  }
+  if (rota === 'sair') {
+    await env.KV.delete(`gm:${g}:${id}`);
+    const L = await membrosDoGrupo(env, g);
+    if (!L.length) await env.KV.delete('g:' + g);
+    else if (meta.dono === id) { const novo = [...L].sort((a, b) => (a.entrou || '').localeCompare(b.entrou || ''))[0]; await gravar(env, 'g:' + g, { ...meta, dono: novo.id }, { expirationTtl: TTL_GRUPO }); }
+    return json({ ok: true });
+  }
+  if (rota === 'remover') {
+    if (meta.dono !== id) return json({ erro: 'Só quem criou o desafio pode tirar alguém.' }, 403);
+    const L = await membrosDoGrupo(env, g), alvo = L.find(m => curto(m.id) === String(corpo.membro || '') && m.id !== id);
+    if (!alvo) return json({ erro: 'Essa pessoa não está no grupo.' }, 404);
+    await env.KV.delete(`gm:${g}:${alvo.id}`);
+    return json(placarDo(g, meta, await membrosDoGrupo(env, g), id));
   }
   return json({ erro: 'Não conheço esse pedido.' }, 404);
 }

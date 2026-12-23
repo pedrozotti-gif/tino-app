@@ -1390,3 +1390,48 @@ html { overflow-x: clip; }                      /* nada mais largo que a tela: o
 .mb-estado .link { min-height: 36px; }
 .missao-bloco .muted.pequeno { margin: 0; }
 @media (max-width: 420px) { .mb-op { grid-template-columns: 1fr; } .mb-op .mb-ja { grid-column: 1; } }
+/* desafio entre amigos (aba Amigos): o placar do grupo, só nota, fogo e missão */
+.dsf-vazio { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+.dsf-vazio h2 { margin-top: 0; }
+.dsf-vazio p { margin: 4px 0 14px; color: var(--text-2); }
+.dsf-selo { display: block; width: 56px; height: 56px; }
+.dsf-grupos { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+.dsf-grupo { padding: 14px; border-radius: 18px; background: var(--surface-2); }
+.dsf-grupo .card-cab { margin-bottom: 4px; }
+.dsf-nome { margin: 0; font-size: 17px; font-family: var(--font-display); }
+.dsf-frase { margin: 0 0 10px; font-size: 13.5px; color: var(--text-2); }
+.dsf-lista { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.dsf-linha { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border-radius: 14px; background: var(--surface); }
+.dsf-eu { outline: 2px solid var(--accent); outline-offset: -2px; }
+.dsf-pos { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); font-weight: 800; font-size: 14px; color: var(--text); }
+.dsf-ouro { background: #FFE7A3; color: #6B4A00; }
+[data-tema="escuro"] .dsf-ouro { background: #5C4300; color: #FFE08A; }
+.dsf-quem { display: grid; min-width: 0; }
+.dsf-quem strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsf-quem strong small { font-weight: 500; color: var(--text-muted); }
+.dsf-quem > small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text-2); }
+.dsf-quem > small svg { vertical-align: -2px; }
+.dsf-fogo { display: inline-flex; align-items: center; gap: 2px; padding: 1px 7px; border-radius: 999px; background: var(--fogo-bg, var(--surface-2)); color: var(--fogo-fg, var(--text)); font-weight: 700; }
+.dsf-nota { display: inline-flex; align-items: center; gap: 6px; }
+.dsf-nota strong { font-size: 18px; font-weight: 800; min-width: 3.2ch; text-align: right; }
+.dsf-emb { display: block; width: 26px; height: 26px; }
+.dsf-trofeu { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 13.5px; color: var(--text-2); }
+.dsf-trofeu svg { color: #A87600; flex: none; }
+[data-tema="escuro"] .dsf-trofeu svg { color: #FFD15C; }
+.dsf-acoes { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.dsf-acoes .link { min-height: 44px; }
+.dsf .pequeno svg { vertical-align: -2px; }
+.dsf-convite { display: grid; gap: 14px; }
+.dsf-link { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: 14px; word-break: break-all; user-select: all; }
+.dsf-conv-ac { display: grid; gap: 8px; }
+.dsf-ger { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.dsf-ger li { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; }
+.dsf-sair { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.nota-dsf { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 10px; padding: 8px 12px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.nota-dsf > span { flex: 1; }
+.nota-dsf svg:first-child { color: #A87600; }
+[data-tema="escuro"] .nota-dsf svg:first-child { color: #FFD15C; }
+.nota-dsf:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 420px) { .dsf-vazio { grid-template-columns: 1fr; } .dsf-selo { width: 48px; height: 48px; } }
+.dsf-sair .btn-perigo { color: var(--t-coral-fg); border-color: currentColor; }
+.dsf-sair .btn-perigo.confirmar { background: var(--t-coral-bg); }

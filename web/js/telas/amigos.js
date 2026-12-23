@@ -9,6 +9,7 @@ import { chave, abertos, acertoRole, vaquinha, partilhaDoMes, diaDaPartilha } fr
 import { possoComprar } from '../dia.js';
 import { horasDeVida } from '../dores.js';
 import { salvar } from '../estado.js';
+import { cartaoDesafio } from './desafio.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`;
 const pe = (t, antes = '') => `<div class="dlg-rodape">${antes}<button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
@@ -73,7 +74,7 @@ export function vAmigos() {
       <ul class="chips">${p.pessoas.map(n => { const ok = m.pagos.includes(n); return `<li><button type="button" class="chip${ok ? ' on' : ''}" aria-pressed="${ok}" data-acao="partilha-pagou" data-id="${p.id}" data-pessoa="${esc(n)}">${ic(ok ? 'ok' : 'relogio', 16)}${esc(n)}<span class="sr-only">${ok ? ': já pagou' : ': ainda não pagou'}</span></button></li>`; }).join('')}</ul>
       ${m.faltam.length ? `<a class="btn" href="${wa(`Oi! Já caiu ${esc(p.nome)} de ${nomeMes(mes)}: ${fmt(m.parte)} a sua parte.${pix()} Valeu!`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar ${m.faltam.length === 1 ? esc(m.faltam[0]) : plural(m.faltam.length, 'pessoa', 'pessoas')}</a>` : `<p class="pt-ok">${ic('ok', 16)}Todo mundo pagou este mês.</p>`}</li>`; };
 
-  return `${topo('Dividir com amigos', 'Racha, empréstimos, rolê e assinaturas divididas')}<div class="tela-pilha entrar">${heroi}${acoes}
+  return `${topo('Dividir com amigos', 'Racha, empréstimos, rolê e assinaturas divididas')}<div class="tela-pilha entrar">${heroi}${cartaoDesafio()}${acoes}
     ${A.meDevem.length ? `<section class="card" aria-labelledby="hRcL"><h2 id="hRcL">Te devem</h2><ul class="racha">${A.meDevem.map(meDeve).join('')}</ul></section>` : ''}
     ${A.devo.length ? `<section class="card" aria-labelledby="hDevo"><h2 id="hDevo">Você deve</h2><ul class="racha">${A.devo.map(devo).join('')}</ul></section>` : ''}
     ${roles.length ? `<section class="card" aria-labelledby="hRoles"><h2 id="hRoles">Rolês e vaquinhas</h2><ul class="atalhos">${roles.map(cardRole).join('')}</ul></section>` : ''}
