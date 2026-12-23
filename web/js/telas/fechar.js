@@ -6,7 +6,7 @@ import { hojeISO, mesDe, addMes, soma, registroDe, resumoMes, sequencia, mesPara
 import { precoDe } from '../mercado.js';
 import { topo, vazio, abas, minhaCarteira, mudou } from '../nucleo.js';
 import { dividirEntreAtivos, classeReserva } from '../guia.js';
-import { somaPorCategoria, pixPessoas } from '../gastos.js';
+import { somaPorCategoria, pixPessoas, comLimites, metaGuardar } from '../gastos.js';
 import { opcoesMesHtml } from './onde.js';
 
 const PASSOS = ['Ganhos', 'Guardado', 'Gastos', 'Revisão'], mesOk = m => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || '');
@@ -47,7 +47,7 @@ function ganhos() {
 }
 const digitado = () => soma(Object.values(R.novos));
 function resumo() {
-  const b = resumoMes(S.D, R.mes, { renda: R.renda, extra: R.extra, divida: R.divida, gastos: R.gastos, meta: registroDe(S.D, R.mes)?.meta ?? S.D.plano.aporteMensal }), g = b.guardado + digitado();
+  const b = resumoMes(S.D, R.mes, { renda: R.renda, extra: R.extra, divida: R.divida, gastos: R.gastos, meta: registroDe(S.D, R.mes)?.meta ?? metaGuardar(S.D, R.mes) }), g = b.guardado + digitado();
   return { ...b, guardado: g, investido: b.investido + digitado(), ok: b.meta > 0 ? g >= b.meta - .5 : g > 0, taxa: b.renda > 0 ? g / b.renda : null, sobra: b.gastos == null ? null : b.renda - b.gastos - g };
 }
 function guardado() {
@@ -66,7 +66,7 @@ function guardado() {
 }
 const larguraGasto = (v, lim) => lim ? Math.min(100, v / lim * 100) : v > 0 ? 100 : 0;
 function gastos() {
-  const O = S.D.orcamento, ant = S.D.meses.filter(m => m.mes < R.mes && Object.keys(m.gastos).length).at(-1), lim = O.some(c => c.limite > 0), anot = Object.keys(somaPorCategoria(S.D, R.mes)).length, outros = O.find(c => c.id === 'outros');
+  const O = comLimites(S.D, R.mes), ant = S.D.meses.filter(m => m.mes < R.mes && Object.keys(m.gastos).length).at(-1), lim = O.some(c => c.limite > 0), anot = Object.keys(somaPorCategoria(S.D, R.mes)).length, outros = O.find(c => c.id === 'outros');
   return `<h2>Quanto você gastou?</h2><p class="muted">O total de cada categoria, sem precisar ser exato.${outros ? ` Se não separa por categoria, coloque tudo em "${esc(outros.nome)}".` : ''}</p>${anot && (!R.editando || R.pendente) ? `<p class="status-meta ok">${ic('ok', 18)}<span>Já trouxe o que você anotou em ${nomeMes(R.mes)}. Confira e complete o que faltar.</span></p>` : ''}
     <div class="chips f-atalhos">${anot ? '<button type="button" class="chip" data-acao="f-gastos" data-como="anotado">Igual ao que anotei</button>' : ''}${ant ? `<button type="button" class="chip" data-acao="f-gastos" data-como="anterior">Igual a ${nomeMes(ant.mes)}</button>` : ''}${lim ? '<button type="button" class="chip" data-acao="f-gastos" data-como="limite">Igual aos limites</button>' : ''}<button type="button" class="chip" data-acao="f-gastos" data-como="limpar">Limpar</button><button type="button" class="chip" data-acao="abrir-orcamento">${ic('editar', 14)}Categorias e limites</button></div>
     <div class="f-gastos">${O.map(c => { const v = +R.gastos[c.id] || 0, passou = c.limite && v > c.limite; return `<div class="grupo-gasto">${campo({ id: 'f-g-' + c.id, rotulo: `<i class="bola" style="background:var(--${c.cor})"></i>${esc(c.nome)}`, tipo: 'dinheiro', valor: valorInput(R.gastos[c.id]), ph: '0', dica: c.limite ? `limite de ${fmt0(c.limite)}` : '', attrs: `data-fg="${c.id}"` })}${c.limite ? `<div class="trilho" aria-hidden="true"><span id="tr-${c.id}" style="width:${larguraGasto(v, c.limite)}%;background:${passou ? 'var(--negative)' : `var(--${c.cor})`}"></span></div>` : ''}</div>`; }).join('') || '<p class="muted">Nenhuma categoria. Crie a primeira em "Categorias e limites".</p>'}</div>`;
@@ -98,7 +98,7 @@ export function mexeuFechar(t) {
   if (t.id === 'f-nota') { R.nota = t.value; return; }
   if (CAMPOS[t.id]) { if (bom) R[CAMPOS[t.id]] = v; }
   else if (t.dataset.fv) por(R.novos, t.dataset.fv); else if (t.dataset.fq) por(R.qtds, t.dataset.fq); else if (t.dataset.fs) por(R.saldos, t.dataset.fs);
-  else if (t.dataset.fg) { const c = S.D.orcamento.find(x => x.id === t.dataset.fg), tr = $('#tr-' + c.id); por(R.gastos, c.id); if (tr) { const g = R.gastos[c.id] || 0; tr.style.width = larguraGasto(g, c.limite) + '%'; tr.style.background = g > c.limite ? 'var(--negative)' : `var(--${c.cor})`; } }
+  else if (t.dataset.fg) { const c = comLimites(S.D, R.mes).find(x => x.id === t.dataset.fg), tr = $('#tr-' + c.id); por(R.gastos, c.id); if (tr) { const g = R.gastos[c.id] || 0; tr.style.width = larguraGasto(g, c.limite) + '%'; tr.style.background = g > c.limite ? 'var(--negative)' : `var(--${c.cor})`; } }
   else return;
   $('#ladoFechar').innerHTML = lado();
 }
@@ -127,12 +127,12 @@ export function usarSugestao() {
 export function preencherGastos(como) {
   if (como === 'limpar') R.gastos = {};
   if (como === 'anotado') R.gastos = somaPorCategoria(S.D, R.mes);
-  if (como === 'limite') S.D.orcamento.forEach(c => { if (c.limite) R.gastos[c.id] = c.limite; });
+  if (como === 'limite') comLimites(S.D, R.mes).forEach(c => { if (c.limite) R.gastos[c.id] = c.limite; });
   if (como === 'anterior') R.gastos = { ...S.D.meses.filter(m => m.mes < R.mes && Object.keys(m.gastos).length).at(-1).gastos };
 }
 export function deixarGastos() { if (conferir()) salvarMes(true); }
 function salvarMes(pendente) {
-  const x = R, data = x.mes === atual() ? hojeISO() : ultimoDia(x.mes), meta = registroDe(S.D, x.mes)?.meta ?? S.D.plano.aporteMensal;
+  const x = R, data = x.mes === atual() ? hojeISO() : ultimoDia(x.mes), meta = registroDe(S.D, x.mes)?.meta ?? metaGuardar(S.D, x.mes);
   const reg = { mes: x.mes, renda: x.renda || 0, extra: x.extra || 0, divida: x.divida || 0, meta: meta > 0 ? meta : null, gastos: { ...x.gastos }, ...(pendente ? { pendente: true } : {}), ...(x.nota.trim() ? { nota: x.nota.trim() } : {}) };
   mudou(pendente ? `O que você guardou em ${nomeMes(x.mes)} está salvo.` : `${mesLabel(x.mes)} fechado.`, () => {
     const D = S.D, mv = (ativo, tipo, valor, qtd) => D.movimentos.push({ id: novoId(), ativo, data, tipo, valor: Math.round(valor * 100) / 100, ...(qtd > 0 ? { qtd } : {}) });

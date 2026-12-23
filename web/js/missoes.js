@@ -2,7 +2,7 @@
    A pessoa escolhe uma até quarta; sem escolha, vale a fácil. Só contas, sem tela (testadas em testes/ofensiva.test.mjs).
    O cardápio de cada semana fica guardado em D.missoes[sábado] = { o: [{ t, v, n, c? }], e: tipo escolhido ou null }. */
 import { poteDoDia, doDia, diaMais } from './dia.js';
-import { FIXAS, porOrganizar } from './gastos.js';
+import { ehFixa, porOrganizar } from './gastos.js';
 
 export const PTS = { facil: 10, media: 18, dificil: 25 };
 export const NIVEL_NOME = { facil: 'Fácil', media: 'Média', dificil: 'Difícil' };
@@ -18,8 +18,8 @@ function presentes(D) {
   for (const l of D.lancamentos || []) if (ORIGENS.has(l.origem || 'mao')) s.add(l.data);
   return s;
 }
-const variavel = l => !FIXAS.has(l.cat) && l.origem !== 'estimativa';
-const gastoEntre = (D, ini, fim, cat = null) => cent((D.lancamentos || []).filter(l => l.data >= ini && l.data <= fim && variavel(l) && (!cat || l.cat === cat)).reduce((s, l) => s + l.valor, 0));
+const variavel = (D, l) => !ehFixa(D, l.cat) && l.origem !== 'estimativa';
+const gastoEntre = (D, ini, fim, cat = null) => cent((D.lancamentos || []).filter(l => l.data >= ini && l.data <= fim && variavel(D, l) && (!cat || l.cat === cat)).reduce((s, l) => s + l.valor, 0));
 const temCat = (D, d, cat) => (D.lancamentos || []).some(l => l.data === d && l.cat === cat);
 const limiteEm = (D, dia) => poteDoDia(D, dia).limDia;
 function maiorSeguida(dias, ok) { let m = 0, a = 0; for (const d of dias) { a = ok(d) ? a + 1 : 0; m = Math.max(m, a); } return m; }
@@ -65,7 +65,7 @@ const numeroDaSemana = sab => Math.floor(Date.UTC(+sab.slice(0, 4), +sab.slice(5
 export function contexto(D, sabado) {
   const dom = diaMais(sabado, -6), antes = diaMais(dom, -1), pres = presentes(D);
   const cats = {};
-  (D.lancamentos || []).filter(l => l.data >= diaMais(dom, -14) && l.data <= antes && variavel(l) && !['outros', 'pessoas'].includes(l.cat)).forEach(l => { (cats[l.cat] ||= { v: 0, n: 0 }); cats[l.cat].v += l.valor; cats[l.cat].n++; });
+  (D.lancamentos || []).filter(l => l.data >= diaMais(dom, -14) && l.data <= antes && variavel(D, l) && !['outros', 'pessoas'].includes(l.cat)).forEach(l => { (cats[l.cat] ||= { v: 0, n: 0 }); cats[l.cat].v += l.valor; cats[l.cat].n++; });
   const cat = Object.entries(cats).filter(([, x]) => x.n >= 2 && x.v >= 20).sort((a, b) => b[1].v - a[1].v)[0]?.[0] || null;
   const semAnt = semanaDe(antes), diasAnt = semAnt.filter(d => pres.has(d)).length;
   const desejo = (D.desejos || []).find(w => !w.comprado && w.guardado < w.alvo && (w.criado || '') < dom);
@@ -88,13 +88,18 @@ function forte(D, sabado) {
   }
   return n >= 2;
 }
+/* na semana em que a pessoa começou não cabem todos os dias: missão impossível não aparece */
+function cabe(D, sabado, t, n) {
+  const ini = D.vistos?.inicio, dias = ini ? semanaDe(sabado).filter(d => d >= ini).length : 7; if (dias >= 7) return true;
+  return ['anotar', 'zerar', 'zerarSeguidos', 'limite', 'semCat'].includes(t) ? n <= dias : t === 'fds' ? false : ['menosCat', 'semanaMenos'].includes(t) ? dias >= 3 : true;
+}
 export function montarCardapio(D, sabado) {
   const ctx = contexto(D, sabado), rnd = sorteio(numeroDaSemana(sabado) * 7919 + 17);
   const tipos = k => (D.missoes?.[diaMais(sabado, -k)]?.o || []).map(m => m.t);
   const ultima = new Set(tipos(7)), recentes = new Set([...ultima, ...tipos(14)]);
   const sobe = forte(D, sabado);
   /* testa todos os trios (um de cada nível, grupos diferentes) e fica com o que menos repete; o sorteio desempata */
-  const pool = v => Object.entries(TIPOS).filter(([, T]) => T.niveis[v] != null).map(([t, T]) => ({ t, T, r: rnd() })).filter(x => !x.T.precisa || ctx[x.T.precisa]);
+  const pool = v => Object.entries(TIPOS).filter(([, T]) => T.niveis[v] != null).map(([t, T]) => ({ t, T, r: rnd() })).filter(x => (!x.T.precisa || ctx[x.T.precisa]) && cabe(D, sabado, x.t, x.T.niveis[v]));
   const peso = t => ultima.has(t) ? 100 : recentes.has(t) ? 10 : 0;
   let melhor = null;
   for (const f of [...pool('facil'), null]) for (const m of [...pool('media'), null]) for (const d of [...pool('dificil'), null]) {

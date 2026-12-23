@@ -2,6 +2,8 @@
    Regra do produto: aqui só se faz conta com o que o USUÁRIO definiu. Nada escolhe investimento por ele.
    O plano a partir da renda (quanto guardar e em que ordem) fica em plano.js. */
 
+import { metaGuardar } from './gastos.js';
+
 /* ---------- datas (sempre no fuso da pessoa, nunca UTC) ---------- */
 const p2 = n => String(n).padStart(2, '0');
 export const isoDe = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
@@ -83,7 +85,7 @@ export const proventosDoMes = (D, mes) => cent(soma(D.movimentos.filter(m => m.t
 export const registroDe = (D, mes) => D.meses.find(m => m.mes === mes) || null;
 export function resumoMes(D, mes, r = registroDe(D, mes)) {
   const renda = r ? cent((+r.renda || 0) + (+r.extra || 0)) : null, gs = Object.values(r?.gastos || {}), gastos = gs.length ? cent(soma(gs)) : null;
-  const divida = +r?.divida || 0, investido = aporteDoMes(D, mes), guardado = cent(investido + divida), meta = r?.meta ?? D.plano.aporteMensal ?? 0;
+  const divida = +r?.divida || 0, investido = aporteDoMes(D, mes), guardado = cent(investido + divida), meta = r?.meta ?? metaGuardar(D, mes);
   return { registro: r, pendente: !!r?.pendente, renda, gastos, divida, investido, guardado, meta, ok: meta > 0 ? guardado >= meta - .5 : guardado > 0, taxa: renda > 0 ? guardado / renda : null, sobra: renda == null || gastos == null ? null : cent(renda - gastos - guardado) };
 }
 /* meses seguidos na meta. O mês atual só conta se já bateu; se ainda não, não quebra a sequência */

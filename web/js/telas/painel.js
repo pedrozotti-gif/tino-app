@@ -9,7 +9,7 @@ import { APRENDA } from '../aprenda.js';
 import { planoVivo, classeReserva, usouReserva, conquistas } from '../guia.js';
 import { esteMes, mesNoVermelho, meses } from './plano.js';
 import { rotuloFechar } from './fechar.js';
-import { mesAoVivo } from '../gastos.js';
+import { mesAoVivo, comLimites } from '../gastos.js';
 import { resumoVivo, avisosDeLimite } from './gastos.js';
 import { faixaLembrete, textoLembrete } from './extrato.js';
 import { cartaoContas } from './contas.js';
@@ -81,9 +81,9 @@ export const CARTOES = {
       + (p >= 1 ? `<p class="tudo-ok pos centro-txt">${ic('ok', 18)}Reserva completa</p>` : `<div class="anel-pe">${ln('Faltam', `<span class="m">${fmt0(alvo - tem)}</span>`)}${e?.n > 0 ? ln('Previsão', meses(e.n)) : ''}</div>`);
   } },
   gastos: { nome: 'Gastos do mês', dica: 'por categoria, do último mês fechado', html() {
-    const D = S.D, m = D.meses.filter(x => Object.keys(x.gastos).length).at(-1), lim = D.orcamento.reduce((t, c) => t + (c.limite || 0), 0);
+    const D = S.D, m = D.meses.filter(x => Object.keys(x.gastos).length).at(-1), orc = m ? comLimites(D, m.mes) : [], lim = orc.reduce((t, c) => t + (c.limite || 0), 0);
     if (!m) return cab('gastos', 'Gastos do mês') + vazio('recibo', 'Para onde vai o dinheiro?', 'Ao fechar o mês, diga quanto gastou em cada categoria.', `<button type="button" class="btn" data-ir="fechar">${rotuloFechar()}</button>`);
-    const t = resumoMes(D, m.mes).gastos, mx = Math.max(1, ...D.orcamento.map(c => m.gastos[c.id] || 0)), l = D.orcamento.map(c => ({ c, v: m.gastos[c.id] || 0 })), fora = t - l.reduce((x, y) => x + y.v, 0);
+    const t = resumoMes(D, m.mes).gastos, mx = Math.max(1, ...D.orcamento.map(c => m.gastos[c.id] || 0)), l = orc.map(c => ({ c, v: m.gastos[c.id] || 0 })), fora = t - l.reduce((x, y) => x + y.v, 0);
     return `<div class="card-cab"><div><h2 id="h-gastos">Gastos de ${nomeMes(m.mes)}</h2><p class="muted pequeno"><span class="m">${fmt0(t)}</span>${lim ? ` de um limite de <span class="m">${fmt0(lim)}</span>` : ' no total'}</p></div>${link('raiox', 'Raio-X')}</div>
       <ul class="barras b-gastos">${l.filter(x => x.v || x.c.limite).map(({ c, v }) => { const passou = c.limite && v > c.limite + .005; return `<li><div class="cab-b"><span>${esc(c.nome)}</span><span class="${passou ? 'neg' : 'muted'} m">${fmt0(v)}${c.limite ? ` / ${fmt0(c.limite)}` : ''}</span></div><div class="trilho" role="img" aria-label="${esc(c.nome)}: ${fmt0(v)}${c.limite ? ` de ${fmt0(c.limite)}${passou ? ', passou do limite' : ''}` : ''}"><div class="ench" style="width:${Math.min(100, v / (c.limite || mx) * 100)}%;background:${passou ? 'var(--negative)' : `var(--${c.cor})`}"></div></div></li>`; }).join('')}</ul>${fora > .5 ? `<p class="muted pequeno nota">Mais <span class="m">${fmt0(fora)}</span> em categorias que você tirou.</p>` : ''}`;
   } },

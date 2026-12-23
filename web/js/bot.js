@@ -6,7 +6,7 @@
 import { mesDe, addMes } from './calculos.js';
 import { rendaDoMes } from './vida.js';
 import { guardadoMes } from './dia.js';
-import { pixPessoas } from './gastos.js';
+import { pixPessoas, comLimites, metaGuardar, separarPix } from './gastos.js';
 
 const CHAVE_BOT = 'tino-app:bot';
 
@@ -17,14 +17,15 @@ export function fatiaParaBot(D, hoje) {
   return {
     perfil: { nome: D.perfil?.nome || '' },
     guia: D.guia ? { renda: rendaDoMes(D) ?? null, fixas: D.guia.fixas ?? null } : null,
-    plano: { aporteMensal: D.plano?.aporteMensal || 0, diaAporte: D.plano?.diaAporte || null },
+    plano: { aporteMensal: metaGuardar(D, mesDe(hoje)), diaAporte: D.plano?.diaAporte || null },
     caixa: D.caixa ? { valor: D.caixa.valor, em: D.caixa.em, ja: (D.caixa.ja || []).slice(0, 100) } : null,
     /* o que entrou depois do saldo, para o bot somar: só valor e dia */
     entradas: D.caixa ? (D.entradas || []).filter(e => e.origem !== 'extrato' && e.data >= D.caixa.em).slice(-60).map(e => ({ id: e.id, data: e.data, valor: e.valor, ...(e.tipo === 'pessoa' ? { tipo: 'pessoa' } : {}) })) : [],
     /* o total de Pix recebidos de pessoas no mês: o bot faz a mesma conta do app (só a diferença é gasto) */
     pixRecebido: { [mesDe(hoje)]: pixPessoas(D, mesDe(hoje)).recebeu },
     guardadoMes: { [mesDe(hoje)]: guardadoMes(D, mesDe(hoje)) },
-    orcamento: D.orcamento.map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
+    ...(D.planoGastos?.fixos ? { planoGastos: { fixos: D.planoGastos.fixos } } : {}),   // valor fechado não entra no "por dia"
+    orcamento: comLimites(D, mesDe(hoje)).map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
     contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {} })),
     lancamentos: D.lancamentos.filter(l => l.data >= desde).map(l => ({ id: l.id, data: l.data, valor: l.valor, cat: l.cat, desc: l.desc, ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
     regrasGasto: D.regrasGasto || {},
@@ -37,7 +38,7 @@ export function mesclarCaixa(D, itens) {
   for (const i of itens || []) {
     if (typeof i?.id !== 'string') continue;
     vistos.push(i.id);
-    if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length; D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); apagados += n - D.lancamentos.length - D.entradas.length; continue; }
+    if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length; D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); separarPix(D, i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); D.entradas.forEach(e => { if (e.de === i.apagar) delete e.de; }); apagados += n - D.lancamentos.length - D.entradas.length; continue; }
     if (tem.has(i.id) || !(+i.valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.data)) continue;
     /* "recebi 13º 1500" no Telegram: dinheiro que entrou */
     if (i.entrada) { if (!(D.entradas || []).some(e => e.id === i.id)) { D.entradas = [...(D.entradas || []), { id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, desc: String(i.desc || '').slice(0, 60), ...(['decimo', 'ferias', 'comissao', 'bonus', 'outro', 'pessoa'].includes(i.tipo) ? { tipo: i.tipo } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-3000); novos++; } tem.add(i.id); continue; }

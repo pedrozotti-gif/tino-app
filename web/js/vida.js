@@ -13,7 +13,7 @@ const mesesDe = (de, ate) => { let n = 0, m = de; while (m <= ate && n < 600) { 
 
 /* ======================= salário de si mesmo ======================= */
 /* o Pix de pessoas que veio do extrato não é renda: não enche o caixa do salário */
-const ehRenda = e => !(e.tipo === 'pessoa' && e.origem === 'extrato');
+const ehRenda = e => !e.de && !(e.tipo === 'pessoa' && e.origem === 'extrato');
 export const entradasDoMes = (D, mes) => cent(soma((D.entradas || []).filter(e => ehRenda(e) && mesDe(e.data) === mes).map(e => e.valor)));
 
 /* sugestão: 90% da média dos últimos 3 meses com entradas (precisa de 2), ou 90% da renda do plano. Arredonda para baixo em 50 */

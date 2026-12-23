@@ -258,12 +258,12 @@ export function soNovos(itens, guardados) {
 }
 /* tira o que já está no Tino e dá uma categoria para cada gasto. Importar o mesmo arquivo duas vezes não repete nada */
 export function prepararImportacao(gastos, lancamentos, cats, regras = {}) {
-  const k = x => `${x.data}|${x.valor}|${limpo(x.desc)}`, tem = {}, mao = lancamentos.filter(l => l.origem !== 'extrato').map(l => ({ ...l }));
+  const k = x => `${x.data}|${pagouCheio(x)}|${limpo(x.desc)}`, tem = {}, mao = lancamentos.filter(l => l.origem !== 'extrato').map(l => ({ ...l }));
   lancamentos.filter(l => l.origem === 'extrato').forEach(l => { tem[k(l)] = (tem[k(l)] || 0) + 1; });
   const novos = []; let repetidos = 0;
   for (const g of gastos) {
     if (tem[k(g)] > 0) { tem[k(g)]--; repetidos++; continue; }
-    const i = mao.findIndex(l => Math.abs(l.valor - g.valor) < .005 && Math.abs(diasEntre(l.data, g.data)) <= 2);   // a pessoa já tinha anotado
+    const i = mao.findIndex(l => Math.abs(pagouCheio(l) - g.valor) < .005 && Math.abs(diasEntre(l.data, g.data)) <= 2);   // a pessoa já tinha anotado
     if (i >= 0) { mao.splice(i, 1); repetidos++; continue; }
     novos.push({ ...g, ...reconhecer(g.desc, cats, regras, g) });
   }
@@ -287,6 +287,43 @@ export function aplicarRegras(D, novas) {
 }
 /* gastos do extrato que ficaram sem resposta: em "Outros" ou para uma pessoa, sem a pessoa ter dito o que era */
 export const porOrganizar = D => D.lancamentos.filter(l => l.origem === 'extrato' && regraDe(chaveDe(l.desc) || limpo(l.desc), D.regrasGasto) == null && ['outros', 'pessoas'].includes(catDe(l.cat, D.orcamento).id));
+/* fixa: conta de todo mês ou o que a pessoa marcou como valor fechado no plano de gastos. Não entra no "por dia" */
+export const ehFixa = (D, cat) => FIXAS.has(cat) || D.planoGastos?.fixos?.[cat] > 0;
+/* o que entrou no mês além da renda: extras, a sobra dos Pix com pessoas e o que foi anotado acima da renda. Com o salário de si mesmo, tudo vai para o caixa dele */
+export function extrasDoMes(D, mes) {
+  if (D.salario?.valor > 0) return 0;
+  const E = (D.entradas || []).filter(e => mesDe(e.data) === mes), reg = soma(E.filter(e => !e.tipo).map(e => e.valor)), renda = D.guia?.renda || 0;
+  return cent(soma(E.filter(e => e.tipo && e.tipo !== 'pessoa').map(e => e.valor)) + pixPessoas(D, mes).sobra + (renda > 0 ? Math.max(0, reg - renda) : 0));
+}
+const planoVale = (D, mes) => D.planoGastos?.alvos && mes >= mesDe(D.planoGastos.em);
+/* as categorias com o limite daquele mês: o que cabe só com a renda, mais a parte dos extras que pode ser gasta, até o valor que a pessoa escolheu.
+   Quem mudou um limite à mão depois do plano fica com o que pôs */
+export function comLimites(D, mes) {
+  if (!planoVale(D, mes)) return D.orcamento;
+  const { alvos, base, pct } = D.planoGastos, vao = c => c.limite > 0 && base[c.id] === c.limite ? Math.max(0, (alvos[c.id] || 0) - c.limite) : 0;
+  const total = soma(D.orcamento.map(vao)), f = total > 0 ? Math.min(1, extrasDoMes(D, mes) * (1 - pct / 100) / total) : 0;
+  return f > 0 ? D.orcamento.map(c => vao(c) ? { ...c, limite: c.limite + Math.floor(vao(c) * f + 1e-9) } : c) : D.orcamento;
+}
+/* quanto guardar no mês: o valor do plano mais a mesma parte dos extras */
+export const metaGuardar = (D, mes) => cent((D.plano?.aporteMensal || 0) + (planoVale(D, mes) && D.plano?.aporteMensal > 0 ? extrasDoMes(D, mes) * D.planoGastos.pct / 100 : 0));
+
+/* ---------- alguém pagou parte de uma compra ----------
+   O gasto passa a valer só a parte da pessoa (valor) e lembra o preço da compra (bruto). O Pix que pagou (entrada.de) sai do saldo de Pix. */
+export const pagouCheio = l => l.bruto ?? l.valor;
+export const devolvidoPix = (D, id) => cent(soma((D.entradas || []).filter(e => e.de === id).map(e => e.valor)));
+export function porDevolvido(l, bruto, devolvido) { l.valor = Math.max(0, cent(bruto - devolvido)); if (devolvido > .004) l.bruto = cent(bruto); else delete l.bruto; }
+/* compras que este Pix pode ter ajudado a pagar: até 15 dias antes (ou 2 depois), da mais próxima para a mais longe */
+export const comprasDoPix = (D, e) => D.lancamentos.filter(l => catDe(l.cat, D.orcamento).id !== 'pessoas' && l.valor >= e.valor - .005 && diasEntre(l.data, e.data) <= 15 && diasEntre(l.data, e.data) >= -2)
+  .sort((a, b) => Math.abs(diasEntre(a.data, e.data)) - Math.abs(diasEntre(b.data, e.data)) || a.valor - b.valor).slice(0, 12);
+export function ligarPix(D, idPix, idGasto) {
+  const e = (D.entradas || []).find(x => x.id === idPix), l = D.lancamentos.find(x => x.id === idGasto); if (!e || !l || e.de || l.valor < e.valor - .005) return false;
+  porDevolvido(l, pagouCheio(l), pagouCheio(l) - l.valor + e.valor); e.de = l.id; return true;
+}
+export function separarPix(D, idPix) {
+  const e = (D.entradas || []).find(x => x.id === idPix), l = e?.de && D.lancamentos.find(x => x.id === e.de); if (!e?.de) return;
+  delete e.de; if (l) porDevolvido(l, pagouCheio(l), Math.max(0, pagouCheio(l) - l.valor - e.valor));
+}
+
 /* o que foi para investimento ou outra conta da pessoa no mês, já descontado o que voltou */
 /* a caixinha conta como guardado, a não ser que a pessoa tenha dito que é dinheiro do dia a dia */
 export const guardadoNoMes = (D, mes) => { const L = D.guardados.filter(g => !g.nada && !(g.caixinha && D.caixinha === 'dia') && mesDe(g.data) === mes); return { L, total: cent(soma(L.map(g => g.valor))) }; };
@@ -311,7 +348,7 @@ function saldoPix(enviou, recebeu) {
   return { enviou: cent(enviou), recebeu: cent(recebeu), saldo, desconto: cent(desconto), gasto: Math.max(0, cent(-saldo)), sobra: Math.max(0, saldo) };
 }
 export function pixEntre(D, de, ate) {
-  const env = D.lancamentos.filter(l => l.data >= de && l.data <= ate && catDe(l.cat, D.orcamento).id === 'pessoas'), rec = (D.entradas || []).filter(e => e.tipo === 'pessoa' && e.data >= de && e.data <= ate);
+  const env = D.lancamentos.filter(l => l.data >= de && l.data <= ate && catDe(l.cat, D.orcamento).id === 'pessoas'), rec = (D.entradas || []).filter(e => e.tipo === 'pessoa' && !e.de && e.data >= de && e.data <= ate);
   const cobre = D.extrato?.pix || [];
   return { ...saldoPix(soma(env.map(l => l.valor)), soma(rec.map(e => e.valor))), env, rec,
     /* extrato trazido quando o Tino ainda não guardava os Pix recebidos: o saldo estaria errado, então a tela avisa */
@@ -386,10 +423,10 @@ export function folego(tem, itens) { const r = raioX(itens, 0), d = v => v > 0 ?
 
 /* 4. o mês ao vivo */
 export function mesAoVivo(D, hoje) {
-  const mes = mesDe(hoje), dia = +hoje.slice(8), [a, m] = mes.split('-').map(Number), dias = new Date(a, m, 0).getDate(), restam = dias - dia + 1, g = somaPorCategoria(D, mes);
-  const base = g.outros > 0 && !D.orcamento.some(c => c.id === 'outros') ? [...D.orcamento, OUTROS] : D.orcamento;
+  const mes = mesDe(hoje), dia = +hoje.slice(8), [a, m] = mes.split('-').map(Number), dias = new Date(a, m, 0).getDate(), restam = dias - dia + 1, g = somaPorCategoria(D, mes), orc = comLimites(D, mes);
+  const base = g.outros > 0 && !orc.some(c => c.id === 'outros') ? [...orc, OUTROS] : orc;
   const cats = base.map(c => {
-    const v = g[c.id] || 0, lim = c.limite > 0 ? c.limite : null, fixa = FIXAS.has(c.id);
+    const v = g[c.id] || 0, lim = c.limite > 0 ? c.limite : null, fixa = ehFixa(D, c.id);
     return { c, gasto: v, limite: lim, fixa, estado: !lim ? '' : v > lim + .5 ? 'passou' : !fixa && v >= lim * .8 && restam > 3 ? 'perto' : '' };
   });
   const var_ = cats.filter(x => !x.fixa), fix = cats.filter(x => x.fixa), gasto = cent(soma(cats.map(x => x.gasto))), limite = cent(soma(cats.map(x => x.limite))) || null, gVar = soma(var_.map(x => x.gasto)), lVar = soma(var_.map(x => x.limite));
@@ -428,7 +465,7 @@ export function compararMeses(D, hoje) {
   const [b, a] = mesesCheios(D, hoje); if (!b) return null;
   const ids = D.orcamento.map(c => c.id), junta = g => { const r = {}; Object.entries(g).forEach(([k, v]) => { const c = catDe(k, D.orcamento).id; r[c] = (r[c] || 0) + v; }); return r; }, gb = junta(b.gastos), ga = a ? junta(a.gastos) : null;
   const difs = ga ? [...new Set([...ids, ...Object.keys(ga), ...Object.keys(gb)])].map(id => ({ c: catDe(id, D.orcamento), antes: ga[id] || 0, depois: gb[id] || 0, dif: cent((gb[id] || 0) - (ga[id] || 0)) })).filter(x => Math.abs(x.dif) >= 1).sort((x, y) => Math.abs(y.dif) - Math.abs(x.dif)) : [];
-  const com = D.orcamento.filter(c => c.limite > 0), passou = com.filter(c => (gb[c.id] || 0) > c.limite + .5).map(c => ({ c, valor: gb[c.id], mais: cent(gb[c.id] - c.limite) })).sort((x, y) => y.mais - x.mais);
+  const com = comLimites(D, b.mes).filter(c => c.limite > 0), passou = com.filter(c => (gb[c.id] || 0) > c.limite + .5).map(c => ({ c, valor: gb[c.id], mais: cent(gb[c.id] - c.limite) })).sort((x, y) => y.mais - x.mais);
   return { mes: b.mes, anterior: a?.mes || null, seguido: !!a && addMes(b.mes, -1) === a.mes, total: cent(soma(Object.values(gb))), totalAntes: ga ? cent(soma(Object.values(ga))) : null, subiu: difs.filter(x => x.dif > 0), caiu: difs.filter(x => x.dif < 0), limites: com.length, passou };
 }
 /* 7. quando quase tudo é essencial: as contas que mais pesam e quanto 10% a menos faria de diferença */

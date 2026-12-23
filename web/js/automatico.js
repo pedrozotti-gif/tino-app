@@ -73,7 +73,7 @@ export function avisosNovos(itens, lancamentos) {
   const usados = new Set();
   return itens.map(x => {
     if (x.tipo !== 'gasto') return { ...x, repetido: false };
-    const g = lancamentos.find(l => !usados.has(l.id) && Math.abs(l.valor - x.valor) < .005 && Math.abs(diasEntre(l.data, x.data)) <= 2);
+    const g = lancamentos.find(l => !usados.has(l.id) && Math.abs((l.bruto ?? l.valor) - x.valor) < .005 && Math.abs(diasEntre(l.data, x.data)) <= 2);
     if (g) usados.add(g.id); return { ...x, repetido: !!g };
   });
 }

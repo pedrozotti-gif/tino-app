@@ -3,6 +3,7 @@
 import { mesDe, addMes } from './calculos.js';
 import { poteDoDia, guardadoMes, doDia, diaMais } from './dia.js';
 import { semanaDeMissoes } from './missoes.js';
+import { metaGuardar } from './gastos.js';
 
 /* o dia conta quando a pessoa agiu: anotou (à mão, Telegram, atalho, aviso do banco) ou disse que não gastou */
 const ORIGENS = new Set(['mao', 'bot', 'atalho', 'aviso']);
@@ -80,7 +81,7 @@ export function notaDoMes(D, mes, hoje) {
   if (lim == null) partes.limite = null;
   else { const n = lista.filter(d => doDia(D, d) <= lim + .005).length; partes.limite = { pts: Math.round(400 * n / lista.length), max: 400, n, de: lista.length }; }
   /* meta de guardar (300) */
-  const meta = D.plano?.aporteMensal || 0;
+  const meta = metaGuardar(D, mes);
   if (!(meta > 0)) partes.meta = null;
   else { const f = Math.min(1, Math.max(0, guardadoMes(D, mes) / meta)); partes.meta = { pts: Math.round(300 * f), max: 300, f }; }
   /* constância (200): hoje só entra depois de feito */

@@ -39,7 +39,7 @@ export const modelo = () => ({
   metas: [],        // { id, nome, valor, prazo, conta: 'tudo' | 'classe:ID' | 'ativo:ID' }
   meses: [],        // { mes, renda, extra, divida, meta, gastos: { categoria: R$ }, pendente?, nota? }: o que a pessoa informou ao fechar o mês
   orcamento: CONFIG.gastos.map(c => ({ id: c.id, nome: c.nome, cor: c.cor, grupo: c.grupo, limite: null })),   // grupo: 'essencial' | 'ajustavel'; limite (R$) ou null
-  lancamentos: [],  // gastos um a um: { id, data, valor, cat, desc, origem: 'mao' | 'extrato' | 'auto' (conta que entrou sozinha) | 'aviso' (aviso do banco colado) | 'bot' (Telegram) | 'atalho' (atalho do iPhone) | 'estimativa' (dias sem anotar) }
+  lancamentos: [],  // gastos um a um: { id, data, valor (só a parte da pessoa), bruto? (preço da compra, se devolveram uma parte), cat, desc, origem: 'mao' | 'extrato' | 'auto' (conta que entrou sozinha) | 'aviso' (aviso do banco colado) | 'bot' (Telegram) | 'atalho' (atalho do iPhone) | 'estimativa' (dias sem anotar) }
   guardados: [],    // o que o extrato mostrou indo para investimento ou outra conta da pessoa: { id, data, valor (+ guardou, − tirou), desc, nada? (não é gasto nem guardado) }
   regrasGasto: {},  // o que a pessoa corrigiu: { 'nome de quem recebeu': categoria, 'meu' (conta da própria pessoa) ou 'pessoas' }
   contas: [],       // o que vence todo mês: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { mes: id do gasto, 'antes' ou 'sim' }, auto (entra sozinha no dia), desde (ligada em), espera (não lançar antes de) }
@@ -63,7 +63,7 @@ export const modelo = () => ({
   desafios: [],     // desafios de guardar: { id, tipo: '52' | 'troco' | 'sem', inicio, mult?, cat?, desejo?, feitos? (semanas), guardado? (R$), fim? }
   economias: [],   // o que a pessoa cortou com a ajuda do Tino: { id, desc, valor (por mês), data }
   vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
-  planoGastos: null, // o plano de gastos aceito: { em: data, paga: [categorias que ela paga], fica: [as que não abre mão] }. Os limites ficam em orcamento
+  planoGastos: null, // o plano de gastos aceito: { em: data, paga: [categorias que ela paga], fica: [as que não abre mão], fixos: { cat: R$ fechado }, varia: { cat: R$ que ela mudou }, pct: % para guardar, alvos: { cat: R$ escolhido }, base: { cat: limite sem extras } }. O limite do mês sai de comLimites (gastos.js)
   semGasto: [],     // dias em que a pessoa disse "Não gastei nada" (ofensiva de dias): ['2026-12-23', ...]
   notas: {},        // a Nota do mês dos meses que já acabaram (0 a 1000): { '2026-11': 720 }
   desafio: { chave: null, grupos: [] },   // desafio entre amigos: a chave (64 letras) e os grupos { id, nome, apelido, entrou }
@@ -149,8 +149,8 @@ export function normalizar(x) {
     }
   }
   const vl = new Set();
-  D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && num(l.valor) > 0 && +l.valor <= 1e8)
-    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso', 'bot', 'atalho', 'estimativa'].includes(l.origem) ? l.origem : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+  D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && (num(l.valor) > 0 || (num(l.valor) === 0 && num(l.bruto) > 0)) && +l.valor <= 1e8)
+    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, ...(num(l.bruto) > +l.valor && +l.bruto <= 1e8 ? { bruto: +l.bruto } : {}), cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso', 'bot', 'atalho', 'estimativa'].includes(l.origem) ? l.origem : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   D.regrasGasto = Object.fromEntries(Object.entries(x.regrasGasto && typeof x.regrasGasto === 'object' ? x.regrasGasto : {}).filter(([k, v]) => chaveOk(k) && idOk(v)).slice(-500));
   D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && (l.caixinha === true || !CAIXINHA.test(txt(l.desc, 80))) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}), ...(l.caixinha === true ? { caixinha: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   /* versão 0.9: envio para corretora que entrou como gasto ("Pix para Clear Corretora") é a pessoa investindo. Passa para o guardado */
@@ -224,7 +224,7 @@ export function normalizar(x) {
   D.salario = num(x.salario?.valor) > 0 && mesOk(x.salario.desde) ? { valor: Math.min(1e7, +x.salario.valor), desde: x.salario.desde, caixa0: faixa(num(x.salario.caixa0), -1e9, 1e9) ?? 0 } : null;
   const ven = new Set();
   D.caixinha = ['reserva', 'dia'].includes(x.caixinha) ? x.caixinha : null;
-  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-3000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60), ...(TIPOS_EXTRA.includes(e.tipo) ? { tipo: e.tipo } : {}), ...(e.origem === 'extrato' ? { origem: 'extrato' } : {}) })).sort((a, b) => a.data.localeCompare(b.data));
+  D.entradas = lista(x.entradas).filter(e => idOk(e.id) && !ven.has(e.id) && ven.add(e.id) && dataOk(e.data) && num(e.valor) > 0 && +e.valor <= 1e8).slice(-3000).map(e => ({ id: e.id, data: e.data, valor: +e.valor, desc: txt(e.desc, 60), ...(TIPOS_EXTRA.includes(e.tipo) ? { tipo: e.tipo } : {}), ...(e.origem === 'extrato' ? { origem: 'extrato' } : {}), ...(e.tipo === 'pessoa' && D.lancamentos.some(l => l.id === e.de && l.bruto) ? { de: e.de } : {}) })).sort((a, b) => a.data.localeCompare(b.data));
   const vdf = new Set();
   D.desafios = lista(x.desafios).filter(d => idOk(d.id) && !vdf.has(d.id) && vdf.add(d.id) && ['52', 'troco', 'sem'].includes(d.tipo) && dataOk(d.inicio)).slice(-20).map(d => ({
     id: d.id, tipo: d.tipo, inicio: d.inicio, ...(d.tipo === '52' ? { mult: [1, 2, 5, 10].includes(+d.mult) ? +d.mult : 1, feitos: [...new Set((Array.isArray(d.feitos) ? d.feitos : []).map(Number).filter(k => Number.isInteger(k) && k >= 1 && k <= 52))] } : {}),
@@ -232,7 +232,8 @@ export function normalizar(x) {
   })).filter(d => d.tipo !== 'sem' || d.cat);
   D.economias = lista(x.economias).filter(e => idOk(e.id) && txt(e.desc) && num(e.valor) > 0 && dataOk(e.data)).slice(-60).map(e => ({ id: e.id, desc: txt(e.desc, 60), valor: Math.min(1e6, +e.valor), data: e.data }));
   const pg = x.planoGastos, idsPg = L => (Array.isArray(L) ? L : []).filter(i => D.orcamento.some(c => c.id === i));
-  D.planoGastos = pg && typeof pg === 'object' && dataOk(pg.em) ? { em: pg.em, paga: idsPg(pg.paga), fica: idsPg(pg.fica).slice(0, 2) } : null;
+  const reaisPg = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => D.orcamento.some(c => c.id === k) && num(v) >= 0 && +v <= 1e8).map(([k, v]) => [k, +v]));
+  D.planoGastos = pg && typeof pg === 'object' && dataOk(pg.em) ? { em: pg.em, paga: idsPg(pg.paga), fica: idsPg(pg.fica), ...(pg.alvos && pg.base ? { fixos: reaisPg(pg.fixos), varia: reaisPg(pg.varia), alvos: reaisPg(pg.alvos), base: reaisPg(pg.base), pct: faixa(num(pg.pct), 0, 90) ?? 0 } : {}) } : null;
   D.semGasto = [...new Set((Array.isArray(x.semGasto) ? x.semGasto : []).filter(dataOk))].sort().slice(-400);
   D.notas = Object.fromEntries(Object.entries(x.notas && typeof x.notas === 'object' ? x.notas : {}).filter(([k, v]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k) && Number.isInteger(v) && v >= 0 && v <= 1000).sort().slice(-36));
   const dsf = x.desafio && typeof x.desafio === 'object' ? x.desafio : {};
