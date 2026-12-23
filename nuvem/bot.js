@@ -431,7 +431,7 @@ export async function tratar(env, upd) {
   if (passouLimite('chat', chat)) { if (BALDES.get('chat:' + chat).length === LIMITES.chat[0] + 1) await dizer(env, chat, 'Calma, muitas mensagens seguidas. Espere um minutinho e mande de novo.'); return; }
   if (cmd.startsWith('/start')) return ligar(env, chat, texto.split(/\s+/)[1] || '');
   const id = await env.KV.get('t:' + chat);
-  if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Automático e toque em "Ligar no Telegram".');
+  if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Atalho e Telegram e toque em "Ligar no Telegram".');
   const c = await ler(env, 'c:' + id);
   if (!c || c.chat !== chat) { await env.KV.delete('t:' + chat); return dizer(env, chat, 'Este chat não está mais ligado a um Tino. Abra o app e toque em "Ligar no Telegram".'); }
   const x = (await ler(env, 'x:' + id)) || { itens: [] }, hoje = hojeBR();

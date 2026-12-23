@@ -120,7 +120,7 @@ export function vAuto() {
   const D = S.D, h = hojeISO(), nA = itensAgenda(D, h).length, ios = /iphone|ipad|ipod/i.test(navigator.userAgent), inst = matchMedia('(display-mode: standalone)').matches;
   const conta = c => `<li><div><strong>${esc(c.nome)}</strong><small>${fmt0(c.valor)} · todo dia ${c.dia}</small></div><button type="button" class="chip${c.auto ? ' on' : ''}" aria-pressed="${!!c.auto}" data-acao="conta-auto" data-id="${c.id}"><span class="sr-only">${esc(c.nome)}: </span>${c.auto ? `${ic('ok', 16)}Sozinha` : 'Só lembrar'}</button></li>`;
   const passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
-  return `${topo('Automático', 'O que o Tino faz sozinho por você', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
+  return `${topo('Atalho e Telegram', 'E tudo o que o Tino faz sozinho por você', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
     ${secaoAtalho(ios)}
     ${secaoBot()}
     <section class="card au" aria-labelledby="hAu1"><div class="au-cab"><span class="acao-ic t-coral">${ic('calendario', 22)}</span><div><h2 id="hAu1">Contas que entram sozinhas</h2><p class="muted">No dia do vencimento, o Tino lança o gasto e pergunta na tela Hoje se caiu certo.</p></div></div>
@@ -139,6 +139,27 @@ export function vAuto() {
       <p class="muted au-obs">${ic('info', 16)}<span>${ios ? 'No iPhone, abra o arquivo e toque em <b>Adicionar tudo</b>.' : 'No celular, abra o arquivo com o app de agenda. No Google Agenda pelo computador: Configurações, Importar.'} Mudou alguma conta? Baixe de novo.</span></p></section>
   </div>`;
 }
+
+/* ---------- o convite na tela Hoje: o atalho e o Telegram logo de cara ----------
+   Some sozinho quando os dois estão em uso; "Agora não" esconde por 30 dias. O atalho só aparece no iPhone, onde funciona. */
+export function cartaoConectar(h) {
+  const D = S.D; if (D.exemplo || (D.sugestoes?.conectar || '') >= h) return '';
+  if (NUVEM === undefined) BOT.nuvem().then(n => { NUVEM = n; if (n && document.querySelector('.hoje')) app.redesenhar(); });
+  if (!NUVEM) return '';
+  const at = AT.estadoAtalho(), b = BOT.estadoBot(), L = [];
+  const linha = (alvo, icone, cor, t, bt) => `<li><button type="button" class="con-op t-${cor}" data-acao="conectar" data-v="${alvo}"><span class="lemb-ic">${ic(icone, 20)}</span><span class="con-t"><strong>${t}</strong><span class="con-b">${bt}${ic('seta', 14)}</span></span></button></li>`;
+  /* com a chave criada mas nenhum gasto vindo dele, provavelmente falta instalar no iPhone */
+  if (CONFIG.linkAtalho && /iphone|ipad|ipod/i.test(navigator.userAgent) && !(at.chave && D.lancamentos.some(l => l.origem === 'atalho'))) L.push(linha('hAuAt', 'raio', 'roxo', 'Atalho no iPhone', at.chave ? 'Terminar' : 'Ligar'));
+  if (!b.ligado) L.push(linha('hAu0', 'enviar', 'azul', 'Telegram', b.pedido ? 'Terminar' : 'Ligar'));
+  if (!L.length) return '';
+  return `<section class="card conectar" aria-labelledby="hCon"><div class="con-cab"><h2 id="hCon">Anote sem abrir o Tino</h2><button type="button" class="link" data-acao="conectar-nao">Agora não</button></div><ul class="con-lista">${L.join('')}</ul></section>`;
+}
+export function conectar(alvo) {
+  app.irPara('auto');
+  const t = document.getElementById(alvo); if (!t) return;
+  t.tabIndex = -1; t.focus({ preventScroll: true }); t.closest('.card').scrollIntoView({ block: 'start' });
+}
+export const conectarDepois = () => mudou('Combinado. Fica em Mais › Atalho e Telegram.', () => { S.D.sugestoes = { ...S.D.sugestoes, conectar: somaDias(hojeISO(), 30) }; });
 
 export const ENVIOS = { colar: salvarColar };
 

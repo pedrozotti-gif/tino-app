@@ -19,7 +19,7 @@ import { textoLembrete } from './extrato.js';
 import { poteDoDia, retrospectiva, fixasDoMes, mesEmNumeros } from '../dia.js';
 import { abertos, partilhaDoMes, diaDaPartilha } from '../amigos.js';
 import { minhaOfensiva, minhaNota, seloOfensiva, cartaoOfensiva, cartaoNota } from './ofensiva.js';
-import { cartaoConferir } from './automatico.js';
+import { cartaoConferir, cartaoConectar } from './automatico.js';
 
 const M0 = v => `<span class="m">${fmt0(v)}</span>`;
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -145,6 +145,7 @@ export function vHoje() {
   /* esquerda: o que fazer agora (o dia, o aviso, o próximo passo). Direita: o mês e os lembretes. Assim as colunas fecham juntas */
   return `${topo(saudacao() + (n ? `, ${esc(n)}` : ''), quando, seloOfensiva(O))}
   <div class="hoje hoje-2col entrar"><div class="hoje-col">
+    ${cartaoConectar(h)}
     ${heroi(P)}
     ${cartaoOfensiva(O, h)}
     ${aviso}
