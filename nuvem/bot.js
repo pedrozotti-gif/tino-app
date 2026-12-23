@@ -230,15 +230,22 @@ async function doAtalho(req, env, rota) {
   if (rota === 'anotar') {
     const valor = lerValor(corpo.valor);
     if (valor == null) return json({ erro: 'Não entendi o valor. Digite só o número, por exemplo 30,50.' }, 400);
-    const pedido = semAcentoMin(corpo.cat), cats = a.cats || [];
-    const cat = cats.find(c => semAcentoMin(c.nome) === pedido || semAcentoMin(c.id) === pedido) || cats.find(c => c.id === 'outros') || { id: 'outros', nome: 'Outros' };
+    /* o iPhone às vezes manda a escolha como lista ou dicionário: pega o nome de dentro */
+    let bruto = corpo.cat;
+    if (Array.isArray(bruto)) bruto = bruto[0];
+    if (bruto && typeof bruto === 'object') bruto = bruto.nome ?? bruto.name ?? Object.values(bruto)[0];
+    const pedido = semAcentoMin(bruto), cats = a.cats || [];
+    const achada = pedido && (cats.find(c => semAcentoMin(c.nome) === pedido || semAcentoMin(c.id) === pedido)
+      || cats.find(c => semAcentoMin(c.nome).includes(pedido) || pedido.includes(semAcentoMin(c.nome))));
+    const cat = achada || cats.find(c => c.id === 'outros') || { id: 'outros', nome: 'Outros' };
+    const aviso = achada || !pedido ? '' : ` (não achei a categoria "${String(bruto).slice(0, 30)}")`;
     const x = (await ler(env, 'x:' + a.dono)) || { itens: [] }, agora = Date.now();
     x.itens = x.itens.filter(i => !(i.em && agora - i.em > TRINTA_DIAS));
     if (x.itens.length >= MAX_CAIXA) return json({ erro: 'Tem muita coisa esperando. Abra o Tino uma vez para ele buscar, e depois continue anotando.' }, 429);
     const item = { id: 'at' + agora.toString(36) + Math.random().toString(36).slice(2, 6), data: hojeBR(agora), valor, cat: cat.id,
       desc: String(corpo.desc ?? '').trim().slice(0, 80), origem: 'atalho', em: agora };
     x.itens.push(item); await gravar(env, 'x:' + a.dono, x);
-    return json({ ok: true, texto: `Anotado: ${reais(valor)} em ${cat.nome}` });
+    return json({ ok: true, texto: `Anotado: ${reais(valor)} em ${cat.nome}${aviso}` });
   }
   return json({ erro: 'Não conheço esse pedido.' }, 404);
 }
