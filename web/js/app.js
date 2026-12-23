@@ -28,6 +28,7 @@ import { vAjustes, exportar, exportarCsv } from './telas/ajustes.js';
 import * as P from './telas/plano.js';
 import * as M from './telas/fechar.js';
 import * as E from './telas/gastos.js';
+import * as PG from './telas/planogastos.js';
 import * as X from './telas/extrato.js';
 import * as Q from './telas/contas.js';
 import * as V from './telas/dividas.js';
@@ -177,7 +178,7 @@ const ACOES = {
   'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
   'usar-sugestao': b => { const c = document.getElementById('p-aporte'); if (c) { c.value = String(b.dataset.v).replace('.', ','); c.focus(); toast('Valor colocado. Toque em Salvar para confirmar.'); } },
   'organizar': () => E.abrirOrganizar(), 'extrato-guia': () => X.abrirGuia(), 'extrato-depois': () => X.lembrarDepois(),
-  'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'pix-pessoas': () => E.abrirPixPessoas(), 'pix-apagar': b => E.apagarPix(b.dataset.id), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
+  'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'pix-pessoas': () => E.abrirPixPessoas(), 'pg-abrir': () => PG.abrirPlanoGastos(), 'pg-chip': b => PG.tocarChip(b), 'pg-ver': () => PG.verPlano(), 'pg-perguntas': () => PG.perguntas(), 'pg-passo': b => PG.mexerPasso(b), 'pg-usar': () => PG.usarPlano(), 'pix-apagar': b => E.apagarPix(b.dataset.id), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
   'q-resp': b => respondeu(b.dataset.q, b.dataset.v),
   'q-voltar': () => { if (!S.D.pronto && history.state?.q) return history.back(); const f = P.passoFluxo(); if (f.i > 0) P.irFluxo(P.passoAtras()); else return app.irPara('painel'); desenhar(true); },
   'q-mudar': b => P.abrirPergunta(b.dataset.q),
@@ -263,6 +264,7 @@ document.addEventListener('change', async ev => {
   const t = ev.target;
   if (t.name === 'r-ritmo') P.trocarRitmo(t.value);
   if (t.name === 'q-falta') { P.gastosPergunta.mexeu(); P.mexeuFluxo(t); }
+  if (PG.mudouCampo(t)) return;
   if (['imp', 'ent', 'trab', 'caixa'].some(k => t.dataset?.[k] !== undefined)) { E.mexeuImportacao(); P.mexeuNaRevisao(); }
   if (t.dataset?.novo) setTimeout(() => { if (t.isConnected) P.salvarNovo(t); });   // espera o foco ir para o próximo campo
   if (t.id === 'an-cat') E.mexeuAnotar(t);
