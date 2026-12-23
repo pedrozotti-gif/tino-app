@@ -214,10 +214,15 @@ async function doAtalho(req, env, rota) {
   const json = rota === 'anotar' ? (o, s) => textoPuro(o.texto || o.erro, s) : (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
   /* colar no iPhone às vezes traz espaço, quebra de linha ou letra maiúscula: vale a chave de 64 letras que estiver no meio */
   const id = await idDaChave(((req.headers.get('Authorization') || '').toLowerCase().match(/[a-f0-9]{64}/) || [''])[0]);
-  if (!id) return json({ erro: ATALHO_SEM_CHAVE }, 401);
+  if (!id) {
+    /* diz o que chegou (nunca a chave): ajuda quem monta o atalho a achar o erro */
+    const cab = req.headers.get('Authorization');
+    const motivo = !cab ? ' (não chegou o cabeçalho Authorization)' : ` (chegou o cabeçalho, mas sem a chave inteira: ${(cab.replace(/^\s*bearer:?/i, '').match(/[a-f0-9]/gi) || []).length} de 64 letras e números)`;
+    return json({ erro: ATALHO_SEM_CHAVE + motivo }, 401);
+  }
   if (passouLimite('atalho', id)) return json({ erro: 'Muitos gastos seguidos. Espere um minutinho.' }, 429);
   const a = await ler(env, 'a:' + id);
-  if (!a?.dono) return json({ erro: ATALHO_SEM_CHAVE }, 401);
+  if (!a?.dono) return json({ erro: ATALHO_SEM_CHAVE + ' (a chave chegou inteira, mas não está ligada: copie de novo no Tino)' }, 401);
   if (rota === 'categorias') return json({ cats: (a.cats || []).map(c => c.nome) });
   if (rota === 'anotar') {
     const corpo = await req.json().catch(() => ({})), valor = lerValor(corpo.valor);
