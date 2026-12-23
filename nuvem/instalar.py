@@ -107,7 +107,7 @@ def main():
     except RuntimeError as e:
         sys.exit(f"Não consegui {passo}: {e}")
     (RAIZ / "web" / "nuvem.json").write_text(json.dumps({"url": url, "bot": bot, "desafio": 1}, indent=1) + "\n", encoding="utf-8")
-    print(f"Pronto. O bot está em {url}\nO app já sabe onde ele está (web/nuvem.json). Abra o Tino, Mais > Automático > Ligar no Telegram.")
+    print(f"Pronto. O bot está em {url}\nO app já sabe onde ele está (web/nuvem.json). Abra o Tino, Mais > Atalho e Telegram > Ligar no Telegram.")
 
 
 if __name__ == "__main__":

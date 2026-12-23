@@ -1481,11 +1481,12 @@ body:has(.pg-tela) .fab { display: none; } body:has(.pg-pe) > .toast { bottom: 1
 @media (max-width: 350px) { .pg-lin { grid-template-columns: 1fr; } .pg-passo { justify-content: start; } }
 
 /* ---------- Hoje: ligar o atalho e o Telegram ---------- */
-.conectar { display: grid; gap: 4px; padding: 8px 14px 14px; }
-.con-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; } .con-cab h2 { font: 600 16px/1.3 var(--font-display); margin: 0; } .con-cab .link { min-height: 44px; }
+.conectar { display: grid; gap: 4px; padding: 8px 14px 14px; background: var(--g-menta); border-color: transparent; color: #fff; }   /* verde nos dois temas: destaca sem brigar com o roxo do valor do dia */
+.con-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; } .con-cab h2 { font: 600 18px/1.3 var(--font-display); margin: 0; color: #fff; } .con-cab .link { min-height: 44px; color: #fff; font-size: 14px; }
 .con-lista { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.con-op { width: 100%; height: 100%; min-height: 60px; display: flex; align-items: center; gap: 10px; padding: 10px; text-align: left; border-radius: 16px; border: 1px solid var(--card-border); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
-.con-op:hover { background: var(--surface-hover); } .con-op:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.con-op { width: 100%; height: 100%; min-height: 60px; display: flex; align-items: center; gap: 10px; padding: 10px; text-align: left; border-radius: 16px; border: 0; background: #fff; color: #1A1523; font: inherit; cursor: pointer; }
+.con-op .lemb-ic { background: #D1FAE5; color: #047857; }
+.con-op:hover { background: #ECFDF5; } .conectar :is(.con-op, .link):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .con-t { display: grid; min-width: 0; } .con-t strong { font-size: 14px; font-weight: 600; line-height: 1.25; }
-.con-b { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text); font-size: 13.5px; font-weight: 600; }
-@media (max-width: 360px) { .con-lista { grid-template-columns: 1fr; } .con-op { min-height: 52px; padding: 6px 10px; } .con-t { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; } }
+.con-b { display: inline-flex; align-items: center; gap: 4px; color: #047857; font-size: 14px; font-weight: 700; }
+@media (max-width: 360px) { .con-cab h2 { font-size: 16px; } .con-lista { grid-template-columns: 1fr; } .con-op { min-height: 52px; padding: 6px 10px; } .con-t { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; } }

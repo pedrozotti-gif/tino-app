@@ -36,7 +36,7 @@ No chat do Claude Code, digite:
 Ele cria o banco de dados (D1), envia o bot, liga a mensagem das 9h e conecta o Telegram. No fim, grava `web/nuvem.json`, só com o endereço e o nome do bot, sem nada secreto. Pode rodar de novo sempre que o bot mudar.
 
 ## 5. Testar
-Abra o Tino e vá em **Mais > Automático > Ligar no Telegram**. No Telegram, toque em **Começar**. Depois mande `uber 18,90` e veja o gasto aparecer no app em até 15 segundos.
+Abra o Tino e vá em **Mais > Atalho e Telegram > Ligar no Telegram**. No Telegram, toque em **Começar**. Depois mande `uber 18,90` e veja o gasto aparecer no app em até 15 segundos.
 
 ## Quanto aguenta no plano grátis
 - **Pedidos:** 100 mil por dia na Cloudflare. Cada mensagem é um pedido. Com o app aberto, ele confere o Telegram a cada 15 segundos (a cada 1 minuto se ficar parado).
