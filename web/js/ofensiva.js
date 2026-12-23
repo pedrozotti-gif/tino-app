@@ -95,7 +95,7 @@ export function sabadosDoMes(mes) {
 }
 
 /* ---------- a Nota do mês (0 a 1000) ---------- */
-export const FAIXAS = [{ de: 0, nome: 'Começando' }, { de: 400, nome: 'No caminho' }, { de: 600, nome: 'Mandando bem' }, { de: 800, nome: 'Craque' }, { de: 900, nome: 'Lenda' }];
+export const FAIXAS = [{ de: 0, nome: 'Começando', id: 'comecando' }, { de: 400, nome: 'No caminho', id: 'caminho' }, { de: 600, nome: 'Mandando bem', id: 'bem' }, { de: 800, nome: 'Craque', id: 'craque' }, { de: 900, nome: 'Lenda', id: 'lenda' }];
 export const faixaNota = n => [...FAIXAS].reverse().find(f => n >= f.de);
 const fimDoMes = mes => diaMais(addMes(mes, 1) + '-01', -1);
 

@@ -72,7 +72,7 @@ function desenhar(animar) {
   $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg) + (COM_AVISO.has(atual) ? avisoLegal() : '');
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
-  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') OF.depoisHoje(); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }

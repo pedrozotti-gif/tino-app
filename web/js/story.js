@@ -37,9 +37,14 @@ export async function story(s) {
   try { await logo.decode(); x.drawImage(logo, 90, 1770, 76, 76); } catch { /* sem o símbolo */ }
   x.fillStyle = '#fff'; x.font = '700 52px Outfit'; x.fillText('tino', 184, 1778);
   x.globalAlpha = .8; x.font = '500 32px "DM Sans"'; x.fillText('organizando meu dinheiro', 600, 1792); x.globalAlpha = 1;
+  return entregar(cv, s.arquivo);
+}
+
+/* entrega a imagem: no celular abre o compartilhar (stories, WhatsApp); no computador, baixa o arquivo */
+export async function entregar(cv, arquivo) {
   const blob = await new Promise(k => cv.toBlob(k, 'image/png')); if (!blob) return toast('Não consegui montar a imagem.', 'erro');
-  const arq = new File([blob], s.arquivo, { type: 'image/png' });
+  const arq = new File([blob], arquivo, { type: 'image/png' });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [arq] })) { navigator.share({ files: [arq] }).catch(() => {}); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = s.arquivo; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = arquivo; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast('Imagem pronta: está nos seus downloads. Sem valores em reais, só porcentagens.');
 }

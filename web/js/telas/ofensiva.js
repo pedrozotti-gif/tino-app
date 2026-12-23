@@ -4,9 +4,11 @@ import { ic, plural, nomeMes, cap } from '../util.js';
 import { S, salvar } from '../estado.js';
 import { hojeISO, mesDe } from '../calculos.js';
 import { abrirDialogo, mudou } from '../nucleo.js';
-import { story } from '../story.js';
+import { storyOfensiva, storyNota } from '../storyFogo.js';
+import { svgChama } from '../fogo.js';
+import { svgEmblema } from '../emblema.js';
 import { diaMais } from '../dia.js';
-import { ofensiva, estadoDoDia, notaDoMes, missaoDaSemana, fecharNotas, NIVEIS, MARCOS, faixaNota } from '../ofensiva.js';
+import { ofensiva, estadoDoDia, notaDoMes, missaoDaSemana, fecharNotas, NIVEIS, FAIXAS, faixaNota } from '../ofensiva.js';
 
 const dm = d => `${+d.slice(8)}/${+d.slice(5, 7)}`;
 const nomeMesAno = m => `${nomeMes(m)} de ${m.slice(0, 4)}`;
@@ -91,11 +93,18 @@ function linhaParte([k, nome], n) {
   if (!p) return `<li class="np-fora"><span class="np-nome">${nome}</span><button type="button" class="link" data-ir="plano">Monte o plano para valer</button></li>`;
   return `<li><span class="np-nome">${nome}</span>${barra(p.pts, p.max)}<span class="np-pts m">${p.pts}<small>/${p.max}</small></span></li>`;
 }
+function topoNota(n) {
+  const prox = FAIXAS.find(f => f.de > n.nota), ant = n.faixa.de, f = prox ? (n.nota - ant) / (prox.de - ant) : 1;
+  return `<button type="button" class="nota-topo nb-${n.faixa.id}" data-acao="ver-nota" aria-label="Nota ${n.nota} de 1000, ${n.faixa.nome}. Ver como é calculada">
+    <span class="nota-emb">${svgEmblema(n.faixa.id, 76)}</span>
+    <span class="nota-meio"><span class="nota-linha"><span class="nota-num m">${n.nota}</span><span class="nota-de">de 1000</span></span><span class="nota-faixa-nome">${n.faixa.nome}</span></span>
+    <span class="nota-prox"><span class="np-barra np-clara"><span style="width:${Math.max(4, Math.round(f * 100))}%"></span></span><small>${prox ? `Faltam ${prox.de - n.nota} pontos para ${prox.nome}` : 'A faixa mais alta'}</small></span></button>`;
+}
 export function cartaoNota(n, h) {
   if (!n) return '';
   const m = missaoDaSemana(S.D, sabadoDe(h), h);
   return `<section class="card nota-mes" aria-labelledby="hNota"><div class="card-cab"><h2 id="hNota">Nota de ${nomeMes(n.mes)}</h2><span class="m4-acoes"><button type="button" class="btn btn-p btn-fantasma" data-acao="postar-nota">${ic('compartilhar', 16)}Postar</button></span></div>
-    <button type="button" class="nota-topo" data-acao="ver-nota" aria-label="Nota ${n.nota} de 1000, ${n.faixa.nome}. Ver como é calculada"><span class="nota-num m">${n.nota}</span><span class="nota-de">de 1000</span>${faixaHtml(n.faixa)}</button>
+    ${topoNota(n)}
     <ul class="nota-partes">${PARTES.map(p => linhaParte(p, n)).join('')}</ul>
     <p class="nota-missao">${ic(m.feito ? 'ok' : 'bandeira', 16)}<span><strong>Missão da semana:</strong> ${m.titulo}</span><span class="m nm-prog">${m.feito ? 'feita' : `${m.progresso.n} de ${m.progresso.de}`}</span></p>
     ${n.paraSubir ? `<p class="nota-subir muted pequeno">Para subir: ${SUBIR[n.paraSubir]}</p>` : ''}
@@ -123,17 +132,44 @@ export function abrirNota() {
 }
 
 /* ---------- imagens para postar: dias e pontos, nunca reais ---------- */
-const COR_STORY = { apagado: 'roxo', faisca: 'coral', chama: 'coral', rosa: 'coral', roxo: 'roxo', azul: 'azul', verde: 'menta', ouro: 'coral', lenda: 'roxo' };
+const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 export function postarOfensiva() {
-  const h = hojeISO(), o = minhaOfensiva(h), n = notaDoMes(S.D, mesDe(h), h), prox = MARCOS.find(x => x > o.dias);
-  return story({ arquivo: 'tino-ofensiva.png', cor: COR_STORY[o.nivel.id], cara: o.dias >= 7 ? 'uau' : 'feliz', kicker: 'Minha ofensiva no Tino', titulo: `${plural(o.dias, 'dia', 'dias')} seguidos`,
-    frase: `${o.nivel.nome}. Anotando o meu dinheiro todo dia.`, ...(prox ? { progresso: o.dias / prox, rotuloProgresso: `Próximo marco: ${prox} dias` } : {}),
-    destaques: [['Recorde', plural(o.recorde, 'dia', 'dias')], n ? [`Nota de ${nomeMes(n.mes)}`, `${n.nota} · ${n.faixa.nome}`] : null].filter(Boolean) });
+  const h = hojeISO(), o = minhaOfensiva(h), n = notaDoMes(S.D, mesDe(h), h), prox = NIVEIS.find(x => x.de > o.dias);
+  const semana = Array.from({ length: 7 }, (_, i) => { const d = diaMais(h, i - 6); return { letra: LETRAS[new Date(d + 'T12:00').getDay()], estado: estadoDoDia(o, d, h) }; });
+  const ant = [...NIVEIS].reverse().find(x => x.de <= o.dias);
+  return storyOfensiva({ dias: o.dias, nivel: o.nivel.id, nomeNivel: o.nivel.nome, recorde: o.recorde, escudos: o.escudos, semana,
+    prox: prox && { nome: prox.nome, nivel: prox.id, faltam: prox.de - o.dias, de: prox.de - ant.de }, nota: n && { nota: n.nota, faixa: n.faixa.nome } });
 }
 export function postarNota() {
   const h = hojeISO(), n = minhaNota(h), o = minhaOfensiva(h); if (!n) return;
-  const P = n.partes, feitas = P.missoes.lista.filter(x => x.feito).length;
-  return story({ arquivo: 'tino-nota-do-mes.png', cor: n.nota >= 800 ? 'menta' : 'roxo', cara: n.nota >= 600 ? 'uau' : 'feliz', kicker: `Minha nota de ${nomeMes(n.mes)}`, titulo: `${n.nota} de 1000`,
-    frase: `${n.faixa.nome}${n.parcial ? ' (até agora)' : ''}`, progresso: n.nota / 1000, rotuloProgresso: n.faixa.nome,
-    destaques: [o.dias ? ['Ofensiva', `${plural(o.dias, 'dia', 'dias')} · ${o.nivel.nome}`] : null, P.limite ? ['Dias no limite', `${P.limite.n} de ${P.limite.de}`] : null, ['Missões da semana', `${feitas} de ${P.missoes.lista.length}`]].filter(Boolean) });
+  const P = n.partes;
+  return storyNota({ mes: nomeMes(n.mes), nota: n.nota, faixa: n.faixa.nome, idFaixa: n.faixa.id, parcial: n.parcial, ate: `${+h.slice(8)} de ${nomeMes(h.slice(0, 7))}`,
+    partes: PARTES.map(([k, nome]) => [nome, P[k] ? P[k].pts : null, P[k] ? P[k].max : 0]), fogo: { dias: o.dias, nivel: o.nivel.id, nomeNivel: o.nivel.nome },
+    missoes: { feitas: P.missoes.lista.filter(x => x.feito).length, total: P.missoes.lista.length } });
+}
+
+/* ---------- a animação quando a ofensiva sobe ---------- */
+export function depoisHoje() {
+  const o = minhaOfensiva(), antes = S.D.vistos.fogo;
+  if (antes === String(o.dias)) return;
+  S.D.vistos.fogo = String(o.dias); salvar();
+  if (antes == null || o.dias <= +antes) return;   // primeira vez ou caiu: só guarda
+  animarFogo(+antes, o);
+}
+function animarFogo(de, o) {
+  document.querySelector('.fogo-anim')?.remove();
+  const velho = NIVEIS.slice().reverse().find(x => x.de <= de), mudou = velho.id !== o.nivel.id;
+  const txt = mudou ? `Seu fogo virou ${o.nivel.nome}!` : o.dias === 1 ? 'A ofensiva começou!' : `+1 dia. O fogo continua aceso.`;
+  const faiscas = Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg;--d:${110 + (i % 3) * 28}px;--t:${(i % 4) * 60}ms"></i>`).join('');
+  const el = document.createElement('div');
+  el.className = 'fogo-anim'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+  el.innerHTML = `<div class="fa-cartao fogo-${o.nivel.id}">
+    <div class="fa-chama">${mudou ? `<span class="fa-velha">${svgChama(velho.id, 150)}</span>` : ''}<span class="fa-nova${mudou ? ' fa-troca' : ''}">${svgChama(o.nivel.id, 150)}</span><span class="fa-faiscas" aria-hidden="true">${faiscas}</span></div>
+    <div class="fa-num" aria-hidden="true"><span class="fa-velho m">${de}</span><span class="fa-novo m">${o.dias}</span></div>
+    <p class="fa-dias" aria-hidden="true">${o.dias === 1 ? 'dia de ofensiva' : 'dias de ofensiva'}</p>
+    <p class="fa-txt" aria-hidden="true">${txt}</p><span class="sr-only">Ofensiva: ${plural(o.dias, 'dia', 'dias')}. ${txt}</span></div>`;
+  const fechar = () => { el.classList.add('saindo'); setTimeout(() => el.remove(), 300); document.removeEventListener('keydown', tecla); };
+  const tecla = e => { if (e.key === 'Escape') fechar(); };
+  el.addEventListener('click', fechar); document.addEventListener('keydown', tecla);
+  document.body.append(el); setTimeout(fechar, mudou ? 3400 : 2600);
 }
