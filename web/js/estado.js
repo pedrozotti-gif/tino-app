@@ -62,6 +62,8 @@ export const modelo = () => ({
   desafios: [],     // desafios de guardar: { id, tipo: '52' | 'troco' | 'sem', inicio, mult?, cat?, desejo?, feitos? (semanas), guardado? (R$), fim? }
   economias: [],   // o que a pessoa cortou com a ajuda do Tino: { id, desc, valor (por mês), data }
   vistos: {},       // o que já foi mostrado uma vez: { retro: '2026', semana: '2026-12-20', ... }
+  semGasto: [],     // dias em que a pessoa disse "Não gastei nada" (ofensiva de dias): ['2026-12-23', ...]
+  notas: {},        // a Nota do mês dos meses que já acabaram (0 a 1000): { '2026-11': 720 }
 });
 
 /* ---------- conferência de tudo que vem de fora (arquivo importado, versão antiga) ----------
@@ -224,6 +226,8 @@ export function normalizar(x) {
     ...(d.tipo === 'sem' && idOk(d.cat) ? { cat: d.cat } : {}), ...(idOk(d.desejo) ? { desejo: d.desejo } : {}), guardado: faixa(num(d.guardado), 0, 1e8) ?? 0, ...(dataOk(d.fim) ? { fim: d.fim } : {}),
   })).filter(d => d.tipo !== 'sem' || d.cat);
   D.economias = lista(x.economias).filter(e => idOk(e.id) && txt(e.desc) && num(e.valor) > 0 && dataOk(e.data)).slice(-60).map(e => ({ id: e.id, desc: txt(e.desc, 60), valor: Math.min(1e6, +e.valor), data: e.data }));
+  D.semGasto = [...new Set((Array.isArray(x.semGasto) ? x.semGasto : []).filter(dataOk))].sort().slice(-400);
+  D.notas = Object.fromEntries(Object.entries(x.notas && typeof x.notas === 'object' ? x.notas : {}).filter(([k, v]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(k) && Number.isInteger(v) && v >= 0 && v <= 1000).sort().slice(-36));
   D.vistos = Object.fromEntries(Object.entries(x.vistos && typeof x.vistos === 'object' ? x.vistos : {}).filter(([k, v]) => chaveOk(k) && typeof v === 'string' && v.length <= 20).slice(-40));
   const vistos = new Set(), pad = Object.fromEntries(PAINEL_PADRAO.map(c => [c.id, c]));
   /* painel guardado antes da versão 0.2: os cartões mudaram, então começa pelo padrão novo */

@@ -10,7 +10,7 @@ const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, ''
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 export const diaMais = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); return isoDe(new Date(a, m - 1, d + n)); };
 const variavel = l => !FIXAS.has(l.cat);
-const doDia = (D, dia) => cent(soma(D.lancamentos.filter(l => l.data === dia && variavel(l)).map(l => l.valor)));
+export const doDia = (D, dia) => cent(soma(D.lancamentos.filter(l => l.data === dia && variavel(l)).map(l => l.valor)));
 
 /* As contas fixas do mês: o que a pessoa respondeu no começo ou, sem resposta, as contas a vencer cadastradas */
 export function fixasDoMes(D) {
