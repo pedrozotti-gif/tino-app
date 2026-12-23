@@ -212,7 +212,8 @@ const TRINTA_DIAS = 30 * 864e5;
 async function doAtalho(req, env, rota) {
   /* anotar responde só a frase, em texto puro (até nos erros): o atalho mostra a resposta direto na notificação */
   const json = rota === 'anotar' ? (o, s) => textoPuro(o.texto || o.erro, s) : (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
-  const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
+  /* colar no iPhone às vezes traz espaço, quebra de linha ou letra maiúscula: vale a chave de 64 letras que estiver no meio */
+  const id = await idDaChave(((req.headers.get('Authorization') || '').toLowerCase().match(/[a-f0-9]{64}/) || [''])[0]);
   if (!id) return json({ erro: ATALHO_SEM_CHAVE }, 401);
   if (passouLimite('atalho', id)) return json({ erro: 'Muitos gastos seguidos. Espere um minutinho.' }, 429);
   const a = await ler(env, 'a:' + id);
