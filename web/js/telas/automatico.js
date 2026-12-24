@@ -168,11 +168,11 @@ let NUVEM, ESPERA = false;
 const naTela = () => !!document.getElementById('hAu0');
 function secaoBot() {
   if (NUVEM === undefined) BOT.nuvem().then(n => { NUVEM = n; if (n && naTela()) app.redesenhar(); });
-  const b = BOT.estadoBot(), cab = st => `<div class="au-cab"><span class="acao-ic t-azul">${ic('enviar', 22)}</span><div><h2 id="hAu0">O Tino no Telegram</h2>${st}<p class="muted">Anote um gasto mandando uma mensagem, pergunte quanto ainda dá para gastar e receba as contas do dia às 9h.</p></div></div>`;
+  const b = BOT.estadoBot(), cab = st => `<div class="au-cab"><span class="acao-ic t-azul">${ic('enviar', 22)}</span><div><h2 id="hAu0">O Tino no Telegram</h2>${st}<p class="muted">Anote mandando mensagem ou áudio, até com vários gastos juntos. Pergunte quanto ainda dá para gastar e receba as contas do dia às 9h.</p></div></div>`;
   const abre = `<section class="card au au-bot" aria-labelledby="hAu0">`;
   if (!NUVEM) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
   if (b.ligado) return `${abre}${cab(`<span class="au-tag on">${ic('ok', 14)}Ligado</span>`)}
-      <p class="au-ex muted"><span>Experimente mandar: <b>uber 18,90</b> · <b>recebi pix 50</b> · <b>quanto tenho na conta?</b> · <b>posso comprar 120</b>. Os botões do Telegram trazem as perguntas prontas.</span></p>
+      <p class="au-ex muted"><span>Experimente mandar: <b>um áudio</b> · <b>18 no lanche e 30 de uber</b> · <b>uber 18,90</b> · <b>recebi pix 50</b> · <b>quanto tenho na conta?</b> · <b>posso comprar 120</b>. Os botões do Telegram trazem as perguntas prontas.</span></p>
       <div class="au-botoes"><a class="btn btn-primario" href="https://t.me/${esc(NUVEM.bot)}" target="_blank" rel="noopener">${ic('externo', 18)}Abrir o Telegram</a>
       <button type="button" class="btn" data-acao="tg-sync">${ic('atualizar', 18)}Buscar agora</button>
       <button type="button" class="btn btn-fantasma" data-acao="tg-desligar">Desligar</button></div>
