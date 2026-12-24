@@ -13,7 +13,7 @@ Leva uns 10 minutos e é grátis. Os tokens ficam só no seu computador: nunca c
 1. Entre em dash.cloudflare.com. Se ainda não tiver conta, crie uma; o plano grátis basta.
 2. Clique no bonequinho no canto de cima e vá em **My Profile > API Tokens > Create Token**.
 3. Escolha o modelo **Edit Cloudflare Workers**.
-4. Em *Permissions*, clique em **+ Add more** e acrescente **Account > D1 > Edit**.
+4. Em *Permissions*, clique em **+ Add more** e acrescente **Account > D1 > Edit** e **Account > Workers AI > Read** (áudio e frases soltas).
 5. Em *Account Resources*, escolha a sua conta e clique em **Continue to summary > Create Token**.
 6. Copie o token. Ele só aparece uma vez.
 

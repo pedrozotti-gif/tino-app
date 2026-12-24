@@ -3,7 +3,7 @@
 Antes, crie o arquivo nuvem/segredos.json (ele NUNCA vai para o GitHub) assim:
     {"telegram": "<token que o BotFather deu>", "cloudflare": "<API token da Cloudflare>"}
 O token da Cloudflare: My Profile > API Tokens > Create Token > modelo "Edit Cloudflare Workers",
-e acrescente a permissão  Account > D1 > Edit  (é onde o bot guarda os dados).
+e acrescente as permissões  Account > D1 > Edit  (é onde o bot guarda os dados)  e  Account > Workers AI > Read  (áudio e frases soltas).
 Se a conta Cloudflare tiver mais de uma conta, ponha também "conta": "<Account ID>".
 
 Depois rode:  python nuvem/instalar.py
@@ -20,7 +20,7 @@ NOME = "tino-app-bot"   # o Worker; "tino-bot" é do Tino pessoal, na mesma cont
 BANCO = "tino-bot"      # o banco D1 (o Tino pessoal não usa D1)
 API_CF = "https://api.cloudflare.com/client/v4"
 TABELA = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)"   # igual a TABELA em bot.js
-MODULOS = ["nuvem/bot.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js"]
+MODULOS = ["nuvem/bot.js", "nuvem/ia.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js"]
 COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("saldo", "Quanto tenho na conta"), ("gastei", "Quanto gastei hoje e no mês"),
             ("posso", "Posso comprar? Ex.: /posso 120"),
             ("contas", "As próximas contas a vencer"), ("desfazer", "Apaga o último gasto anotado"),
@@ -87,6 +87,7 @@ def main():
         segredo = secrets.token_urlsafe(32)   # o Telegram manda junto; quem não tem, não entra
         meta = {"main_module": MODULOS[0], "compatibility_date": "2026-12-01",
                 "bindings": [{"type": "d1", "name": "DB", "id": banco},
+                             {"type": "ai", "name": "AI"},   # áudio e frases soltas (nuvem/ia.js)
                              {"type": "secret_text", "name": "TG", "text": tok_tg},
                              {"type": "secret_text", "name": "SEGREDO", "text": segredo},
                              {"type": "plain_text", "name": "BOT", "text": bot}]}

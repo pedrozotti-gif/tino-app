@@ -16,13 +16,15 @@
      k:<código> id                         link de ligar, vale 1 hora
      v:<id>  { rev, em, dados }            backup dos aparelhos, cifrado no aparelho (ninguém aqui lê; ver web/js/cofre.js)
      a:<idAtalho> { dono, cats, em }       atalho do iPhone (Central de Controle): a chave dele só ANOTA, na caixa x:<dono>
+     ia:<id>:<dia> { audio, frase }        quantas vezes a IA foi usada no dia (some em 2 dias); o áudio e a frase não ficam guardados
      g:<grupo>    { nome, dono, criado }   desafio entre amigos (o código do grupo é o convite)
      gm:<grupo>:<membro> { apelido, entrou, em, mes, nota, faixa, fogo, nivel, missao, fechadas }   só apelido e pontos, nunca reais
-   Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot).
+   Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot), AI (Workers AI, opcional: áudio e frases soltas, ver ia.js).
    ===================================================================== */
 import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA } from '../web/js/gastos.js';
 import { poteDoDia, possoComprar, mesEmNumeros } from '../web/js/dia.js';
 import { saldoAgora } from '../web/js/contas.js';
+import { ouvir, separar, fraseSolta, numerosPorExtenso, numerosDo, MAX_SEGUNDOS } from './ia.js';
 
 const MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
@@ -72,6 +74,7 @@ const AJUDA = [
   '• contas: as próximas contas a vencer',
   '• desfazer: apaga o último que eu anotei',
   '• avisos: liga ou desliga a mensagem das 9h',
+  '• ia: liga ou desliga o áudio e as frases com vários gastos',
 ].join('\n');
 const TECLADO = { keyboard: [[{ text: 'Quanto posso gastar hoje?' }, { text: 'Quanto tenho na conta?' }], [{ text: 'Quanto gastei?' }, { text: 'Próximas contas' }], [{ text: 'Desfazer o último' }, { text: 'Ajuda' }]], resize_keyboard: true, is_persistent: true };
 /* o que eu respondo quando a mensagem não é gasto nem pergunta que eu conheço */
@@ -426,15 +429,24 @@ const nomeCat = (D, id) => D.orcamento.find(c => c.id === id)?.nome || 'Outros';
 /* ---------- as mensagens do Telegram ---------- */
 export async function tratar(env, upd) {
   if (upd.callback_query) return botao(env, upd.callback_query);
-  const m = upd.message; if (!m || m.chat?.type !== 'private' || typeof m.text !== 'string') return;
-  const chat = m.chat.id, texto = m.text.trim().slice(0, MAX_TEXTO), cmd = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const m = upd.message; if (!m || m.chat?.type !== 'private' || (typeof m.text !== 'string' && !m.voice)) return;
+  const chat = m.chat.id; let texto = String(m.text || '').trim().slice(0, MAX_TEXTO), cmd = semAcentoMin(texto), ouvi = '';
   if (passouLimite('chat', chat)) { if (BALDES.get('chat:' + chat).length === LIMITES.chat[0] + 1) await dizer(env, chat, 'Calma, muitas mensagens seguidas. Espere um minutinho e mande de novo.'); return; }
   if (cmd.startsWith('/start')) return ligar(env, chat, texto.split(/\s+/)[1] || '');
   const id = await env.KV.get('t:' + chat);
   if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Atalho e Telegram e toque em "Ligar no Telegram".');
   const c = await ler(env, 'c:' + id);
   if (!c || c.chat !== chat) { await env.KV.delete('t:' + chat); return dizer(env, chat, 'Este chat não está mais ligado a um Tino. Abra o app e toque em "Ligar no Telegram".'); }
-  const x = (await ler(env, 'x:' + id)) || { itens: [] }, hoje = hojeBR();
+  const hoje = hojeBR();
+  if (m.voice) {
+    const r = await doAudio(env, chat, id, c, m, hoje); if (!r) return;
+    ouvi = `Ouvi: "${r}"\n`; texto = r.replace(/[.!\s]+$/, '');
+  }
+  /* número falado vira número escrito ("gastei dezoito" é gasto, não a pergunta "gastei?"); quem já escreveu número fica como escreveu */
+  if (ouvi || !/\d/.test(texto)) texto = numerosPorExtenso(texto);
+  cmd = semAcentoMin(texto);
+  const x = (await ler(env, 'x:' + id)) || { itens: [] };
+  if (/^\/?ia[.!]?$/.test(cmd)) { if (!env.AI) return dizer(env, chat, NAO_SEI, COM_BOTOES); if (c.ia !== true) return pedirIA(env, chat, m); c.ia = false; await gravar(env, 'c:' + id, c); return dizer(env, chat, 'Combinado: desliguei a IA. Mande "ia" para ligar de novo.'); }
   if (/^\/?(ajuda|help|menu|oi|ola|start)\b/.test(cmd)) return dizer(env, chat, AJUDA, COM_BOTOES);
   if (/^\/?hoje\b|quanto (ainda )?(posso|da|dá) gastar|posso gastar hoje/.test(cmd)) return dizer(env, chat, textoHoje(dadosDeAgora(c, x), hoje), COM_BOTOES);
   if (/^\/?saldo\b|quanto (eu )?(tenho|tem|sobrou)|tenho na conta|meu saldo|saldo da conta|dinheiro na conta/.test(cmd) && !/\d/.test(cmd)) return dizer(env, chat, textoSaldo(dadosDeAgora(c, x), hoje), COM_BOTOES);
@@ -443,7 +455,46 @@ export async function tratar(env, upd) {
   if (/^\/?desfazer\b/.test(cmd)) return desfazer(env, chat, id, x, x.ultimo);
   if (/^\/?avisos?\b/.test(cmd)) { c.avisos = c.avisos === false; await gravar(env, 'c:' + id, c); return dizer(env, chat, c.avisos ? 'Combinado: todo dia às 9h eu mando quanto dá para gastar e as contas do dia.' : 'Combinado: parei a mensagem das 9h. Mande "avisos" para ligar de novo.'); }
   if (/^\/?posso( comprar)?\b/.test(cmd)) return dizer(env, chat, textoPosso(dadosDeAgora(c, x), texto, hoje), COM_BOTOES);
-  return anotar(env, chat, id, c, x, texto, hoje);
+  if (env.AI && fraseSolta(texto)) {
+    if (c.ia == null) return pedirIA(env, chat, m);
+    if (c.ia) {
+      const D = dadosDeAgora(c, x), L = await podeIA(env, id, 'frase', hoje) ? await separar(env, texto, hoje, D.orcamento.length ? D.orcamento : SO_OUTROS, D.regrasGasto).catch(e => { console.log('IA (frase)', e?.message); return null; }) : null;
+      if (L?.length) return guardar(env, chat, id, c, L, hoje, ouvi);
+      if (L) return dizer(env, chat, ouvi + NAO_SEI, COM_BOTOES);
+      /* a IA falhou: com um número só, a regra de sempre resolve; com vários, melhor perguntar do que errar */
+      if (numerosDo(texto).length > 1) return dizer(env, chat, ouvi + 'Não consegui separar esses gastos agora. Mande um por mensagem, assim: lanche 18', COM_BOTOES);
+    }
+  }
+  return anotar(env, chat, id, c, x, texto, hoje, ouvi);
+}
+
+/* ---------- áudio e frases soltas (IA, só para quem deixou) ---------- */
+const SO_OUTROS = [{ id: 'outros', nome: 'Outros' }];
+/* por pessoa e por dia, para uma pessoa só não gastar a cota grátis de todo mundo */
+export const COTA_IA = { audio: 20, frase: 40 };
+async function podeIA(env, id, tipo, hoje) {
+  const k = `ia:${id}:${hoje}`, u = (await ler(env, k)) || {};
+  if ((u[tipo] || 0) >= COTA_IA[tipo]) return false;
+  u[tipo] = (u[tipo] || 0) + 1; await gravar(env, k, u, { expirationTtl: 2 * 86400 }); return true;
+}
+/* o pedido responde à mensagem da pessoa: quando ela toca em "Pode usar", o Telegram manda a mensagem junto e eu anoto na hora */
+const pedirIA = (env, chat, m) => dizer(env, chat, 'Para entender áudio e frases com vários gastos, a gente usa uma IA da Cloudflare, a empresa que hospeda o Tino.\n\nEla recebe só essa mensagem e os nomes das suas categorias. A gente não guarda o áudio, e a Cloudflare não usa nada disso para treinar IA.\n\nPode usar?', {
+  ...(m.message_id ? { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } } : {}),
+  reply_markup: { inline_keyboard: [[{ text: 'Pode usar', callback_data: 'ia:sim' }, { text: 'Agora não', callback_data: 'ia:nao' }]] } });
+/* devolve o que a pessoa falou, ou null se já respondeu */
+async function doAudio(env, chat, id, c, m, hoje) {
+  const diz = t => dizer(env, chat, t, COM_BOTOES).then(() => null);
+  if (!env.AI) return diz('Ainda não entendo áudio. Mande escrito, assim: lanche 18');
+  if (c.ia == null) return pedirIA(env, chat, m).then(() => null);
+  if (!c.ia) return diz('Para eu entender áudio, mande "ia" e ligue a IA. Ou escreva assim: lanche 18');
+  if (!(m.voice.duration <= MAX_SEGUNDOS) || m.voice.file_size > 2e6) return diz('Esse áudio ficou longo. Mande um de até 1 minuto.');
+  if (!await podeIA(env, id, 'audio', hoje)) return diz(`Hoje já foram ${COTA_IA.audio} áudios, que é o máximo por dia. Amanhã volta. Escrito continua valendo: lanche 18`);
+  try {
+    const a = await tg(env, 'getFile', { file_id: m.voice.file_id }), r = await fetch(`https://api.telegram.org/file/bot${env.TG}/${a.file_path}`);
+    if (!r.ok) throw new Error('arquivo ' + r.status);
+    const t = (await ouvir(env, await r.arrayBuffer())).slice(0, MAX_TEXTO);
+    return t || diz('Não ouvi nada nesse áudio. Tente de novo, mais perto do microfone.');
+  } catch (e) { console.log('IA (áudio)', e?.message); return diz('Não consegui ouvir agora. Mande escrito, assim: lanche 18'); }
 }
 
 async function ligar(env, chat, cod) {
@@ -458,35 +509,55 @@ async function ligar(env, chat, cod) {
   return dizer(env, chat, `Pronto${nome ? `, ${nome}` : ''}! Agora eu sou o seu Tino aqui no Telegram.\n\n${AJUDA}`, { reply_markup: TECLADO });
 }
 
-async function anotar(env, chat, id, c, x, texto, hoje) {
-  const D = dadosDeAgora(c, x), a = lerAnotacao(texto, hoje, D.orcamento.length ? D.orcamento : [{ id: 'outros', nome: 'Outros' }], D.regrasGasto);
+async function anotar(env, chat, id, c, x, texto, hoje, ouvi = '') {
+  const D = dadosDeAgora(c, x), a = lerAnotacao(texto, hoje, D.orcamento.length ? D.orcamento : SO_OUTROS, D.regrasGasto);
   /* sem valor: parece um gasto ("mercado") pede o valor; pergunta ou conversa mostra o que eu sei */
-  if (!a.valor) return dizer(env, chat, a.cat && a.cat !== 'outros' && !texto.includes('?') ? `Faltou o valor. Escreva assim: ${texto.split(/\s+/)[0].toLowerCase().slice(0, 20)} 52,30` : NAO_SEI, COM_BOTOES);
-  if (a.data > hoje) return dizer(env, chat, 'Essa data ainda não chegou. Anote quando o gasto acontecer.');
-  if (x.itens.length >= MAX_CAIXA) return dizer(env, chat, 'Tenho muita coisa guardada esperando o app. Abra o Tino uma vez para ele buscar, e depois continue anotando.');
-  /* "recebi 13º 1500": dinheiro que entrou, não gasto. Vai para o app como entrada (extra, se for 13º, férias, comissão ou bônus) */
-  if (/^\s*(recebi|ganhei|caiu|entrou)\b/i.test(texto)) {
-    const tipo = tipoEntrada(texto), desc = maiuscula(String(a.desc || '').replace(/^(recebi|ganhei|caiu|entrou)\s*/i, '') || NOME_EXTRA[tipo] || (tipo ? 'Pix recebido' : 'Dinheiro que entrou')).slice(0, 60);
-    const ent = { id: 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), entrada: true, data: a.data, valor: a.valor, desc, ...(tipo ? { tipo } : {}), em: Date.now() };
-    x.itens.push(ent); x.ultimo = ent.id; await gravar(env, 'x:' + id, x);
-    return dizer(env, chat, `Anotado: entrou ${reais(ent.valor)}${NOME_EXTRA[tipo] ? ` de ${NOME_EXTRA[tipo].toLowerCase()}` : ''}${ent.data !== hoje ? ` (${dm(ent.data)})` : ''}.${NOME_EXTRA[tipo] ? ' Extra conta só neste mês, sem mudar a sua renda de sempre.' : c.fatia?.caixa ? ' Soma no saldo da conta.' : ''}`, { reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + ent.id }]] } });
-  }
-  const item = { id: 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), data: a.data, valor: a.valor, cat: a.cat, desc: maiuscula(a.desc || nomeCat(D, a.cat)).slice(0, 80), em: Date.now() };
-  x.itens.push(item); x.ultimo = item.id; await gravar(env, 'x:' + id, x);
-  const D2 = dadosDeAgora(c, x), P = poteDoDia(D2, hoje), resto = P.modo ? `\n${P.estado === 'passou' ? `Hoje passou ${reais(P.gastoHoje - P.limiteHoje)} do combinado.` : `Ainda dá ${reais(Math.max(0, P.limiteHoje - P.gastoHoje))} hoje.`}` : '';
-  return dizer(env, chat, `Anotado: ${item.desc}, ${reais(item.valor)} em ${nomeCat(D2, item.cat)}${item.data !== hoje ? ` (${dm(item.data)})` : ''}.${resto}`, { reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + item.id }]] } });
+  if (!a.valor) return dizer(env, chat, ouvi + (a.cat && a.cat !== 'outros' && !texto.includes('?') ? `Faltou o valor. Escreva assim: ${texto.split(/\s+/)[0].toLowerCase().slice(0, 20)} 52,30` : NAO_SEI), COM_BOTOES);
+  /* "recebi 13º 1500": dinheiro que entrou, não gasto */
+  const entrada = /^\s*(recebi|ganhei|caiu|entrou)\b/i.test(texto);
+  return guardar(env, chat, id, c, [{ ...a, entrada, desc: entrada ? String(a.desc || '').replace(/^(recebi|ganhei|caiu|entrou)\s*/i, '') : a.desc, tipo: entrada ? tipoEntrada(texto) : null }], hoje, ouvi);
 }
 
+/* grava um ou mais itens de uma vez e conta o que entendeu */
+async function guardar(env, chat, id, c, L, hoje, ouvi = '') {
+  if (L.some(a => a.data > hoje)) return dizer(env, chat, ouvi + 'Essa data ainda não chegou. Anote quando o gasto acontecer.');
+  /* lê a caixa de novo: enquanto a IA pensava, o app ou outra mensagem pode ter mexido nela */
+  const x = (await ler(env, 'x:' + id)) || { itens: [] }, D = dadosDeAgora(c, x);
+  if (x.itens.length + L.length > MAX_CAIXA) return dizer(env, chat, 'Tenho muita coisa guardada esperando o app. Abra o Tino uma vez para ele buscar, e depois continue anotando.');
+  const base = 'tg' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), varios = L.length > 1;
+  const itens = L.map((a, i) => {
+    const comum = { id: varios ? `${base}-${i + 1}` : base, data: a.data, valor: a.valor };
+    if (!a.entrada) return { ...comum, cat: a.cat, desc: maiuscula(a.desc || nomeCat(D, a.cat)).slice(0, 80), em: Date.now() };
+    /* vai para o app como entrada (extra, se for 13º, férias, comissão ou bônus) */
+    const tipo = a.tipo ?? tipoEntrada(a.desc);
+    return { ...comum, entrada: true, desc: maiuscula(a.desc || NOME_EXTRA[tipo] || (tipo ? 'Pix recebido' : 'Dinheiro que entrou')).slice(0, 60), ...(tipo ? { tipo } : {}), em: Date.now() };
+  });
+  const alvo = varios ? `${base}*${L.length}` : base;
+  x.itens.push(...itens); x.ultimo = alvo; await gravar(env, 'x:' + id, x);
+  const D2 = dadosDeAgora(c, x), quando = i => i.data !== hoje ? ` (${dm(i.data)})` : '';
+  const linha = i => i.entrada ? `entrou ${reais(i.valor)}${NOME_EXTRA[i.tipo] ? ` de ${NOME_EXTRA[i.tipo].toLowerCase()}` : varios && i.desc ? `, ${i.desc}` : ''}${quando(i)}` : `${i.desc}, ${reais(i.valor)} em ${nomeCat(D2, i.cat)}${quando(i)}`;
+  const extra = itens.some(i => NOME_EXTRA[i.tipo]), entrou = itens.some(i => i.entrada), gastou = itens.some(i => !i.entrada);
+  const P = gastou && poteDoDia(D2, hoje), resto = P?.modo ? `\n${P.estado === 'passou' ? `Hoje passou ${reais(P.gastoHoje - P.limiteHoje)} do combinado.` : `Ainda dá ${reais(Math.max(0, P.limiteHoje - P.gastoHoje))} hoje.`}` : '';
+  const nota = extra ? ' Extra conta só neste mês, sem mudar a sua renda de sempre.' : entrou && c.fatia?.caixa ? ' Soma no saldo da conta.' : '';
+  const texto = varios ? `Anotado:\n${itens.map(i => '• ' + maiuscula(linha(i))).join('\n')}${nota && '\n' + nota.trim()}${resto}` : `Anotado: ${linha(itens[0])}.${nota}${resto}`;
+  return dizer(env, chat, ouvi + texto, { reply_markup: { inline_keyboard: [[{ text: varios ? 'Desfazer tudo' : 'Desfazer', callback_data: 'desfazer:' + alvo }]] } });
+}
+
+/* "abc*3" são os itens abc-1, abc-2 e abc-3, anotados numa mensagem só */
+const alvosDe = a => { const m = /^(.+)\*(\d)$/.exec(a); return m ? Array.from({ length: +m[2] }, (_, i) => `${m[1]}-${i + 1}`) : [a]; };
 async function desfazer(env, chat, id, x, alvo, msg = null) {
   if (!alvo) return dizer(env, chat, 'Não tem nada recente para desfazer.');
-  const i = x.itens.findIndex(v => v.id === alvo && !v.apagar);
-  if (i >= 0) x.itens.splice(i, 1);
-  else if (!x.itens.some(v => v.apagar === alvo)) x.itens.push({ id: 'tgx' + Date.now().toString(36), apagar: alvo });
-  else return dizer(env, chat, 'Esse já foi desfeito.');
+  const L = alvosDe(alvo); let fez = 0;
+  L.forEach((a, n) => {
+    const i = x.itens.findIndex(v => v.id === a && !v.apagar);
+    if (i >= 0) { x.itens.splice(i, 1); fez++; }
+    else if (!x.itens.some(v => v.apagar === a)) { x.itens.push({ id: 'tgx' + Date.now().toString(36) + (n || ''), apagar: a }); fez++; }
+  });
+  if (!fez) return dizer(env, chat, 'Esse já foi desfeito.');
   if (x.ultimo === alvo) x.ultimo = null;
   await gravar(env, 'x:' + id, x);
   if (msg) await tg(env, 'editMessageText', { chat_id: chat, message_id: msg.message_id, text: (msg.text || '') + '\n\nDesfeito.' }).catch(() => {});
-  else return dizer(env, chat, 'Desfeito: apaguei o último que eu tinha anotado.');
+  else return dizer(env, chat, L.length > 1 ? `Desfeito: apaguei os ${L.length} últimos que eu tinha anotado.` : 'Desfeito: apaguei o último que eu tinha anotado.');
 }
 
 async function botao(env, q) {
@@ -495,6 +566,14 @@ async function botao(env, q) {
   if (!id) return;
   const [acao, alvo] = String(q.data || '').split(':');
   if (acao === 'desfazer') { const x = (await ler(env, 'x:' + id)) || { itens: [] }; return desfazer(env, chat, id, x, alvo, q.message); }
+  if (acao === 'ia') {
+    const c = await ler(env, 'c:' + id); if (!c || c.chat !== chat) return;
+    c.ia = alvo === 'sim'; await gravar(env, 'c:' + id, c);
+    const dela = q.message.reply_to_message, serve = dela && (dela.voice || (dela.text && !/^\/?ia[.!]?$/i.test(dela.text.trim())));
+    await tg(env, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text: c.ia ? 'IA ligada. Pode mandar áudio ou vários gastos numa frase só. Para desligar, mande "ia".' : 'Tudo bem, fica sem IA. Se mudar de ideia, mande "ia".' }).catch(() => {});
+    /* a mensagem que estava esperando: agora vai */
+    if (serve && (c.ia || dela.text)) return tratar(env, { message: { ...dela, chat: { id: chat, type: 'private' } } });
+  }
 }
 
 /* ---------- respostas ---------- */
