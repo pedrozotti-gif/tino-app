@@ -8,9 +8,10 @@ import { CONFIG } from './config.js';
 const PASSOS = {
   painel: [
     { ic: 'sol', t: 'Boas-vindas ao Tino', x: 'Esta é a tela de Hoje. Em 20 segundos eu mostro como ela funciona. Se preferir, pule: dá para rever em Mais.' },
-    { s: '.hoje-heroi', ic: 'ok', t: 'Como está o seu dia', x: 'Quanto ainda dá para gastar hoje sem apertar o resto do mês. Já descontando as contas fixas e o que você quer guardar.' },
-    { s: '.hh-anel', ic: 'tendencia', t: 'O anel do mês', x: 'Quanto ainda sobra do dinheiro do dia a dia do mês. Verde: com folga. Amarelo: apertado.' },
-    { s: '.bolinhas', ic: 'tendencia', t: 'A sua semana', x: 'Cada barra é um dia: a altura é o que você gastou. A linha tracejada é o limite de um dia; barra rosa com ponto de exclamação passou dele.' },
+    { s: '.hj-acao', ic: 'moeda', t: 'Guarde em um toque', x: 'Toque no botão ou no próprio Tino e a moeda cai. Depois é só passar o valor para a sua reserva no banco: o Tino anota, quem move o dinheiro é você.' },
+    { s: '.hj-meta', ic: 'bandeira', t: 'A sua meta', x: 'Quanto falta e em quanto tempo você chega guardando esse valor por dia.' },
+    { s: '.hj-dia', ic: 'ok', t: 'Como está o seu dia', x: 'Quanto ainda cabe gastar hoje. Toque para ver a conta, os últimos 7 dias e o "Posso comprar isso?".' },
+    { s: '.hj-semana', ic: 'tendencia', t: 'A sua semana guardando', x: 'Cada moeda é um dia em que você guardou.' },
     { s: '.c-anotar', ic: 'mais', t: 'Anote em segundos', x: 'Escreva "30 mercado" e pronto. O Tino reconhece a categoria e aprende quando você corrige.' },
     { s: '#fab', ic: 'mais', t: 'O botão +', x: 'Gastou, dividiu uma conta, emprestou ou quer saber se pode comprar algo? Comece por aqui, de qualquer tela.' },
     { s: '.c-proximo', ic: 'bandeira', t: 'Um passo de cada vez', x: 'O que fazer agora para o plano andar. Só um.' },

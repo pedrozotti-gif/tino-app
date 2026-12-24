@@ -96,6 +96,27 @@ export function guardei(destino, valor) {
   mudou(`${fmt(valor)} em ${a.nome}. Muito bem!`, () => S.D.movimentos.push({ id: novoId(), ativo: a.id, data: hojeISO(), tipo: 'compra', valor }), { desdeMes: mesAtual() });
   return true;
 }
+/* a tela Hoje: guarda um valor rápido na meta de agora. Sem plano ainda, vai para a Reserva (criada na hora).
+   Vários toques no mesmo dia viram um registro só, para a Carteira não encher de linhas. aoGravar recebe o id do registro, antes de redesenhar */
+const NOTA_TINO = 'Guardado na tela Hoje';
+export function guardarNoTino(v, destino = 'reserva', aoGravar = () => {}) {
+  if (!(v > 0)) return;
+  mudou('', () => {
+    const D = S.D, classe = D.guia?.[destino] || D.guia?.reserva || classeReserva()?.id || lugar('Reserva', null, {});
+    let a = ondeRegistrar(classe); if (!a) D.ativos.push(a = { id: novoId(), nome: 'Minha reserva', classe, instituicao: '', modo: 'valor' });
+    let m = D.movimentos.find(x => x.ativo === a.id && x.data === hojeISO() && x.tipo === 'compra' && x.nota === NOTA_TINO);
+    if (m) m.valor = Math.round((m.valor + v) * 100) / 100; else D.movimentos.push(m = { id: novoId(), ativo: a.id, data: hojeISO(), tipo: 'compra', valor: v, nota: NOTA_TINO });
+    D.vistos.passar = String(Math.round(((+D.vistos.passar || 0) + v) * 100) / 100); aoGravar(m.id);
+  }, { desdeMes: mesAtual(), fechar: false });
+}
+export function tirarDoTino(id, v) {
+  const m = S.D.movimentos.find(x => x.id === id); if (!m) return false;
+  mudou('', () => {
+    m.valor = Math.round((m.valor - v) * 100) / 100; if (m.valor < .005) S.D.movimentos = S.D.movimentos.filter(x => x !== m);
+    const r = Math.round(((+S.D.vistos.passar || 0) - v) * 100) / 100; if (r > .005) S.D.vistos.passar = String(r); else delete S.D.vistos.passar;
+  }, { desdeMes: mesAtual(), fechar: false });
+  return true;
+}
 /* tela Aporte: reserva e objetivo seguem o plano; o que passa segue a divisão que a própria pessoa definiu */
 export function dividirAporte(v, C) {
   const g = S.D.guia, p = planoVivo(C), d = repartir(v, p.p, p.tem), itens = [];

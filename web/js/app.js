@@ -74,7 +74,7 @@ function desenhar(animar) {
   $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg) + (COM_AVISO.has(atual) ? avisoLegal() : '');
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
-  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') OF.depoisHoje(); setTimeout(DS.talvezConvite, 0); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') { H.depoisHoje(animar); OF.depoisHoje(); } setTimeout(DS.talvezConvite, 0); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
@@ -188,6 +188,7 @@ const ACOES = {
   'abrir-mes': b => { M.largarFechar(); app.irPara('fechar', b.dataset.mes); },
   'abrir-orcamento': () => F.abrirOrcamento(), 'orc-novo': () => F.mexerOrcamento('novo'), 'orc-tira': b => F.mexerOrcamento('tira', +b.dataset.i),
   'guardei': b => guardei(b.dataset.para, +b.dataset.valor) || toast('Não achei onde registrar. Abra Meu plano e salve de novo.', 'erro'),
+  'guardar-tino': () => H.guardarTino(), 'tino-toque': () => H.guardarTino(), 'guardar-mudar': b => H.guardarMudar(b), 'guardar-valor': b => H.guardarValor(b), 'guardar-passei': () => H.guardarPassei(), 'guardar-desfazer': () => H.guardarDesfazer(),
   'quitei': b => pedirDeNovo(b, 'quitei', 'Quitou mesmo?') && mudou('Parabéns! Agora o plano segue para a reserva.', () => { S.D.guia.divida = 'nao'; S.D.guia.ritmo ||= 'forte'; S.D.dividas.forEach(d => { d.quitada ||= hojeISO(); }); }),
   'conta-nova': () => Q.abrirConta(), 'conta-editar': b => Q.abrirConta(b.dataset.id), 'conta-apagar': b => Q.apagarConta(b.dataset.id), 'contas-achadas': () => Q.abrirAchadas(), 'saldo-conta': () => Q.abrirSaldo(),
   'conta-paguei': b => Q.paguei(b.dataset.id, b.dataset.mes), 'conta-desfaz': b => Q.desfazerPago(b.dataset.id, b.dataset.mes),

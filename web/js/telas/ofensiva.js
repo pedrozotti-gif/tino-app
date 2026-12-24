@@ -43,7 +43,7 @@ export function cartaoOfensiva(o, h) {
   if (o.hojeFeito) return '';
   const ontem = diaMais(h, -1), ini = S.D.vistos?.inicio;
   const ontemVazio = !o.presentes.has(ontem) && (!ini || ontem >= ini) && !(S.D.semGasto || []).includes(ontem);
-  const tit = o.dias ? `Mantenha seus ${plural(o.dias, 'dia', 'dias')}` : 'Comece uma ofensiva hoje';
+  const tit = o.dias ? (o.dias === 1 ? 'Mantenha o fogo aceso' : `Mantenha seus ${o.dias} dias`) : 'Comece uma ofensiva hoje';
   const txt = o.dias ? 'Anote um gasto ou diga que não gastou nada, e o fogo continua.' : 'Cada dia em que você anota um gasto ou diz que não gastou conta um dia.';
   return `<section class="card of-hoje" aria-labelledby="hOfHoje">${fogo(o.nivel, 26)}
     <div class="of-txt"><h2 id="hOfHoje">${tit}</h2><p>${txt}</p></div>
@@ -92,11 +92,6 @@ const SUBIR = {
 };
 const barra = (pts, max) => `<span class="np-barra" role="img" aria-label="${pts} de ${max} pontos"><span style="width:${Math.round(pts / max * 100)}%"></span></span>`;
 const faixaHtml = f => `<span class="nota-faixa nf-${f.de}">${f.nome}</span>`;
-function linhaParte([k, nome], n) {
-  const p = n.partes[k];
-  if (!p) return `<li class="np-fora"><span class="np-nome">${nome}</span><button type="button" class="link" data-ir="plano">Monte o plano para valer</button></li>`;
-  return `<li><span class="np-nome">${nome}</span>${barra(p.pts, p.max)}<span class="np-pts m">${p.pts}<small>/${p.max}</small></span></li>`;
-}
 function topoNota(n) {
   const prox = FAIXAS.find(f => f.de > n.nota), ant = n.faixa.de, f = prox ? (n.nota - ant) / (prox.de - ant) : 1;
   return `<button type="button" class="nota-topo nb-${n.faixa.id}" data-acao="ver-nota" aria-label="Nota ${n.nota} de 1000, ${n.faixa.nome}. Ver como é calculada">
@@ -124,14 +119,11 @@ export function missaoEscolher(sab, t) {
   const h = hojeISO(), w = semanaDeMissoes(S.D, sab, h), m = w.ofertas.find(x => x.t === t); if (!m || !w.podeEscolher) return;
   mudou(`Missão escolhida: ${m.titulo}. Vale ${m.pts} pontos.`, () => { escolherMissao(S.D, sab, t, h); });
 }
-export function cartaoNota(n, h) {
-  if (!n) return '';
-  return `<section class="card nota-mes" aria-labelledby="hNota"><div class="card-cab"><h2 id="hNota">Nota de ${nomeMes(n.mes)}</h2><span class="m4-acoes"><button type="button" class="btn btn-p btn-fantasma" data-acao="postar-nota">${ic('compartilhar', 16)}Postar</button></span></div>
-    ${topoNota(n)}${linhaNoHoje()}
-    <ul class="nota-partes">${PARTES.map(p => linhaParte(p, n)).join('')}</ul>
-    ${blocoMissao(h)}
-    ${n.paraSubir ? `<p class="nota-subir muted pequeno">Para subir: ${SUBIR[n.paraSubir]}</p>` : ''}
-    ${n.parcial ? '<p class="muted pequeno">Parcial: conta só os dias que já passaram. Fecha no último dia do mês.</p>' : ''}</section>`;
+/* na Hoje, o fogo e a nota são dois blocos pequenos. O resto abre ao tocar */
+export const blocoFogo = o => `<button type="button" class="hj-bl hj-fogo" data-acao="ver-ofensiva"><span class="hj-t">Seu fogo</span><span class="hj-n"><span class="hj-chama fogo-${o.nivel.id}" aria-hidden="true">${ic('fogo', 24)}</span><span class="m">${o.dias}</span><small>${o.dias === 1 ? 'dia' : 'dias'}</small></span><span class="hj-x">${o.hojeFeito ? 'Hoje já contou' : o.dias ? 'Anote pra manter' : 'Comece hoje'}</span></button>`;
+export const cartaoNota = n => n ? `<button type="button" class="hj-bl nota-mes" data-acao="ver-nota" aria-label="Nota de ${nomeMes(n.mes)}: ${n.nota} de 1000, ${n.faixa.nome}. Ver como subir"><span class="hj-t">Nota de ${nomeMes(n.mes)}</span><span class="hj-n"><span class="nota-num m">${n.nota}</span><small>de 1000</small></span><span class="hj-x">${n.faixa.nome}</span><span class="nota-emb">${svgEmblema(n.faixa.id, 40)}</span></button>` : '';
+export function cartaoMissao(n, h) {
+  const m = n ? blocoMissao(h) + linhaNoHoje() : ''; return m ? `<section class="hj-missao" aria-label="Missão da semana">${m}</section>` : '';
 }
 export function abrirNota() {
   const h = hojeISO(), n = minhaNota(h); if (!n) return;
@@ -146,7 +138,7 @@ export function abrirNota() {
   const missoes = P.missoes.lista.map(w => { const m = w.valendo; return `<li class="${w.pts ? 'feito' : ''}">${ic(w.pts ? 'ok' : 'bandeira', 16)}<span>${m ? m.titulo : 'Ainda dá para escolher a missão'}<small class="muted">semana até ${dm(w.sabado)}${m ? ` · ${NIVEL_NOME[m.v]}${w.escolhida ? '' : ' (sem escolha)'}` : ''}</small></span><strong class="m">${w.pts ? `+${w.pts}` : m?.feito === false && w.sabado < h ? 'não deu' : '—'}</strong></li>`; }).join('');
   const hist = Object.entries(S.D.notas || {}).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12);
   abrirDialogo(`Nota de ${nomeMes(n.mes)}`, `${n.nota} de 1000 · ${n.faixa.nome}${n.parcial ? ' · parcial' : ''}`,
-    `<p class="muted">A nota vai de 0 a 1000 e fecha no último dia do mês. Durante o mês ela conta só os dias que já passaram.</p>
+    `${topoNota(n)}${n.paraSubir ? `<p class="nota-subir"><strong>Para subir:</strong> ${SUBIR[n.paraSubir]}</p>` : ''}<p class="muted">A nota vai de 0 a 1000 e fecha no último dia do mês. Durante o mês ela conta só os dias que já passaram.</p>
     <ul class="nota-exp">${partes}</ul>
     <h3 class="of-sub">Missões de ${nomeMes(n.mes)}</h3><ul class="nota-missoes">${missoes}</ul>
     <h3 class="of-sub">Faixas</h3><p class="muted pequeno">Começando até 399 · No caminho a partir de 400 · Mandando bem 600 · Craque 800 · Lenda 900.</p>
