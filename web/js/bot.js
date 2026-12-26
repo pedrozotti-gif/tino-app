@@ -7,7 +7,9 @@ import { mesDe, addMes, hojeISO } from './calculos.js';
 import { faltaPagar, lancarParcelas, registrarCompra, apagarCompra } from './cartoes.js';
 import { rendaDoMes } from './vida.js';
 import { guardadoMes } from './dia.js';
-import { pixPessoas, comLimites, metaGuardar, separarPix, somaPorCategoria } from './gastos.js';
+import { pixPessoas, comLimites, metaGuardar, separarPix, somaPorCategoria, reconhecer, limpo } from './gastos.js';
+import { quemPagou } from './automatico.js';
+import { comPessoas } from './estado.js';
 
 const CHAVE_BOT = 'tino-app:bot';
 
@@ -42,11 +44,12 @@ export function fatiaParaBot(D, hoje) {
 /* junta o que veio do Telegram. Devolve os ids que o app já tem (para o bot apagar da caixa) e se algo mudou */
 export function mesclarCaixa(D, itens) {
   const tem = new Set([...D.lancamentos, ...(D.compras || [])].map(l => l.id)), vistos = [], cats = new Set(D.orcamento.map(c => c.id));
-  let novos = 0, apagados = 0, atalho = 0;
+  let novos = 0, apagados = 0, atalho = 0, avisos = 0;
   for (const i of itens || []) {
     if (typeof i?.id !== 'string') continue;
     vistos.push(i.id);
     if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length; if (D.compras?.some(p => p.id === i.apagar)) apagarCompra(D, i.apagar); D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); separarPix(D, i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); D.entradas.forEach(e => { if (e.de === i.apagar) delete e.de; }); apagados += n - D.lancamentos.length - D.entradas.length; continue; }
+    if (i.origem === 'aviso' && !tem.has(i.id) && +i.valor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(i.data)) { if (porAviso(D, i)) { novos++; avisos++; } tem.add(i.id); continue; }
     if (tem.has(i.id) || !(+i.valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.data)) continue;
     /* "recebi 13º 1500" no Telegram: dinheiro que entrou */
     if (i.entrada) { if (!(D.entradas || []).some(e => e.id === i.id)) { D.entradas = [...(D.entradas || []), { id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, desc: String(i.desc || '').slice(0, 60), ...(['decimo', 'ferias', 'comissao', 'bonus', 'outro', 'pessoa'].includes(i.tipo) ? { tipo: i.tipo } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-3000); novos++; } tem.add(i.id); continue; }
@@ -57,7 +60,26 @@ export function mesclarCaixa(D, itens) {
     tem.add(i.id); novos++; if (i.origem === 'atalho') atalho++;
   }
   if (novos) D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
-  return { vistos, novos, apagados, atalho };
+  return { vistos, novos, apagados, atalho, avisos };
+}
+/* um aviso do banco que chegou sozinho. O que já foi anotado de outro jeito no mesmo dia, com o mesmo valor, não entra de novo */
+function porAviso(D, i) {
+  const valor = Math.round(+i.valor * 100) / 100, desc = String(i.desc || '').slice(0, 80), igual = v => Math.abs(v - valor) < .005;
+  if (i.entrada) {
+    if ((D.entradas || []).some(e => e.id === i.id || (igual(e.valor) && e.data === i.data && !/^av/.test(e.id)))) return false;
+    const p = quemPagou(D.racha || [], { tipo: 'entrou', valor, pessoa: i.pessoa }); if (p) D.racha.forEach(r => { if (p.ids.includes(r.id)) r.pago = i.data; });
+    D.entradas = [...(D.entradas || []), { id: i.id, data: i.data, valor, desc: desc.slice(0, 60), ...(i.tipo === 'pessoa' ? { tipo: 'pessoa' } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-3000); return true;
+  }
+  if (D.lancamentos.some(l => l.origem !== 'aviso' && l.data === i.data && igual(l.bruto ?? l.valor))) return false;
+  /* a categoria é decidida aqui, com o que a pessoa já ensinou */
+  const r = reconhecer(desc.replace(/^Pix para /, ''), D.orcamento, D.regrasGasto, { pessoa: !!i.pessoa }); if (r.cat === 'pessoas') comPessoas(D.orcamento);
+  const cartao = cartaoDoAviso(D.cartoes || [], i);
+  D.lancamentos.push({ id: i.id, data: i.data, valor, cat: D.orcamento.some(c => c.id === r.cat) ? r.cat : 'outros', desc, origem: 'aviso', ...(cartao ? { cartao } : {}) }); return true;
+}
+/* o nome do banco diz qual cartão é. Compra no crédito com um cartão só cadastrado é nele */
+export function cartaoDoAviso(cartoes, i) {
+  const b = limpo(i.banco || ''), c = b.length > 1 && cartoes.find(k => { const n = limpo(k.nome); return n.length > 1 && (` ${b} `.includes(` ${n} `) || ` ${n} `.includes(` ${b} `)); });
+  return c ? c.id : i.credito && !b && cartoes.length === 1 ? cartoes[0].id : null;
 }
 
 /* ---------- o estado do bot neste navegador ---------- */

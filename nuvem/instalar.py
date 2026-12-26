@@ -20,7 +20,7 @@ NOME = "tino-app-bot"   # o Worker; "tino-bot" é do Tino pessoal, na mesma cont
 BANCO = "tino-bot"      # o banco D1 (o Tino pessoal não usa D1)
 API_CF = "https://api.cloudflare.com/client/v4"
 TABELA = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)"   # igual a TABELA em bot.js
-MODULOS = ["nuvem/bot.js", "nuvem/ia.js", "nuvem/conversa.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js", "web/js/cartoes.js"]
+MODULOS = ["nuvem/bot.js", "nuvem/ia.js", "nuvem/conversa.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js", "web/js/cartoes.js", "web/js/automatico.js", "web/js/amigos.js"]
 COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("saldo", "Quanto tenho na conta"), ("gastei", "Quanto gastei hoje e no mês"),
             ("posso", "Posso comprar? Ex.: /posso 120"),
             ("contas", "As próximas contas a vencer"), ("desfazer", "Apaga o último gasto anotado"),

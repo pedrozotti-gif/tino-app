@@ -221,13 +221,14 @@ export function lerExtrato(texto, hoje) {
   const pos = L.filter(x => x.v > 0), neg = L.filter(x => x.v < 0);
   /* no extrato da conta, gasto é negativo. Na fatura do cartão, muitos bancos mandam a compra como positivo */
   const cartao = pronto ? c : c || (pos.length > 0 && neg.every(x => ['fatura', 'devolvido'].includes(naoGasto(x.desc)))), invertido = !pronto && cartao && pos.length > neg.length;
-  const fora = {}, gastos = [], recebidos = [], guardado = [], estornos = [], caixinha = [];
+  const fora = {}, pagos = [], gastos = [], recebidos = [], guardado = [], estornos = [], caixinha = [];
   for (const x of L) {
     if (x.data > hoje) { fora.futuro = (fora.futuro || 0) + 1; continue; }
     const saiu = invertido ? x.v > 0 : x.v < 0, q = quemRecebeu(x.desc, saiu), motivo = q.investe ? 'guardado' : naoGasto(q.cabeca), valor = cent(Math.abs(x.v)), L1 = { data: x.data, valor, desc: q.desc, ...(q.pessoa ? { pessoa: true } : {}), ...(q.corretora ? { corretora: q.corretora } : {}), ...(q.mei ? { mei: true } : {}) };
     if (motivo === 'guardado' && !cartao) guardado.push({ data: x.data, valor: saiu ? valor : -valor, desc: q.desc });
     if (motivo === 'caixinha' && !cartao) caixinha.push({ data: x.data, valor: saiu ? valor : -valor, desc: q.desc });
     if (!saiu) { if (!motivo) { const t = tipoExtra(x.desc); recebidos.push(t ? { ...L1, extra: t } : L1); } else if (motivo === 'devolvido' && /estorn|devolu|reembols/.test(q.cabeca)) estornos.push({ ...L1, desc: x.desc }); continue; }
+    if (motivo === 'fatura' && !cartao) pagos.push({ data: x.data, valor });
     if (motivo) { fora[motivo] = (fora[motivo] || 0) + 1; continue; }
     gastos.push(L1);
   }
@@ -235,7 +236,7 @@ export function lerExtrato(texto, hoje) {
   const ds = L.map(x => x.data).filter(d => d <= hoje).sort(), R = recebidos.filter(r => !r.anulado);
   /* a fatura em PDF diz o total: se a soma não bate, a pessoa precisa saber */
   const lido = cent(-soma(L.filter(x => !(x.v > 0 && naoGasto(x.desc) === 'fatura')).map(x => x.v))), diz = cartao && total > 0 && Math.abs(lido - total) > 1 ? { lido, total } : null;
-  return { ...(diz ? { diz } : {}), ...(pronto ? { pronto } : {}), gastos, recebidos: R, guardado, caixinha, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
+  return { ...(pagos.length ? { pagos } : {}), ...(cartao && texto.doCartao ? { doCartao: texto.doCartao } : {}), ...(diz ? { diz } : {}), ...(pronto ? { pronto } : {}), gastos, recebidos: R, guardado, caixinha, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
 }
 /* quanto cai por mês de empresa, salário ou benefício (Pix de pessoas não conta). null = não dá para saber */
 export function rendaDoExtrato(recebidos) {
@@ -291,7 +292,7 @@ export function aplicarRegras(D, novas) {
   return n;
 }
 /* gastos do extrato que ficaram sem resposta: em "Outros" ou para uma pessoa, sem a pessoa ter dito o que era */
-export const porOrganizar = D => D.lancamentos.filter(l => l.origem === 'extrato' && regraDe(chaveDe(l.desc) || limpo(l.desc), D.regrasGasto) == null && ['outros', 'pessoas'].includes(catDe(l.cat, D.orcamento).id));
+export const porOrganizar = D => D.lancamentos.filter(l => ['extrato', 'aviso'].includes(l.origem) && regraDe(chaveDe(l.desc) || limpo(l.desc), D.regrasGasto) == null && ['outros', 'pessoas'].includes(catDe(l.cat, D.orcamento).id));
 /* fixa: conta de todo mês ou o que a pessoa marcou como valor fechado no plano de gastos. Não entra no "por dia" */
 export const ehFixa = (D, cat) => FIXAS.has(cat) || D.planoGastos?.fixos?.[cat] > 0;
 /* o que entrou no mês além da renda: extras, a sobra dos Pix com pessoas e o que foi anotado acima da renda. Com o salário de si mesmo, tudo vai para o caixa dele */

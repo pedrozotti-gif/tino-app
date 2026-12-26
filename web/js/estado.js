@@ -182,7 +182,7 @@ export function normalizar(x) {
   }));
   const vcc = new Set(), diaDe = v => Math.round(faixa(num(v), 1, 31) ?? 1);
   D.cartoes = lista(x.cartoes).filter(c => idOk(c.id) && !vcc.has(c.id) && vcc.add(c.id) && txt(c.nome, 30)).slice(0, 12).map(c => ({
-    id: c.id, nome: txt(c.nome, 30), limite: num(c.limite) > 0 ? din(c.limite) : null, fecha: diaDe(c.fecha), vence: diaDe(c.vence), cor: CORES_DESEJO.includes(c.cor) ? c.cor : 'roxo',
+    id: c.id, nome: txt(c.nome, 30), limite: num(c.limite) > 0 ? din(c.limite) : null, fecha: diaDe(c.fecha), vence: diaDe(c.vence), cor: CORES_DESEJO.includes(c.cor) ? c.cor : 'roxo', ...(c.auto === true ? { auto: true, desde: dataOk(c.desde) ? c.desde : hojeISO() } : {}),
     antes: mesOk(c.antes?.mes) && num(c.antes.valor) > 0 ? { mes: c.antes.mes, valor: din(c.antes.valor) } : null,
     pagas: Object.fromEntries(Object.entries(c.pagas && typeof c.pagas === 'object' ? c.pagas : {}).filter(([m, v]) => mesOk(m) && dataOk(v?.em) && num(v.valor) >= 0).sort(([a], [b]) => a.localeCompare(b)).slice(-24).map(([m, v]) => [m, { em: v.em, valor: din(v.valor) }])),
   }));

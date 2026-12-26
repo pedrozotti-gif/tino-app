@@ -64,7 +64,7 @@ export function lerAvisos(texto, hoje, cats = [], regras = {}) {
     const nome = bonito(limpaNome(lugar(t, entrou))).slice(0, 60), pix = /pix|transfer|enviou|enviad/i.test(t) && !/compra/i.test(t);
     if (entrou) { itens.push({ tipo: 'entrou', valor: cent(valor), data, desc: nome ? `Pix de ${nome}` : 'Dinheiro que entrou', pessoa: nome || null }); continue; }
     const desc = nome ? (pix ? `Pix para ${nome}` : nome) : 'Compra (aviso do banco)';
-    itens.push({ tipo: 'gasto', valor: cent(valor), data, desc, pessoa: pix ? nome || null : null, ...reconhecer(nome || desc, cats, regras, { pessoa: pix && !!nome }) });
+    itens.push({ tipo: 'gasto', valor: cent(valor), data, desc, pessoa: pix ? nome || null : null, ...(/cr[eé]dito/i.test(t) && !/d[eé]bito/i.test(t) && !pix ? { credito: true } : {}), ...reconhecer(nome || desc, cats, regras, { pessoa: pix && !!nome }) });
   }
   return { itens, ignorados, secretos };
 }

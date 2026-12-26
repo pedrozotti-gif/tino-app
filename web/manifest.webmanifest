@@ -13,6 +13,10 @@
     { "src": "marca/app/icone-512.png?v=2", "sizes": "512x512", "type": "image/png" },
     { "src": "marca/app/icone-maskable-512.png?v=2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "share_target": {
+    "action": "./compartilhar", "method": "POST", "enctype": "multipart/form-data",
+    "params": { "title": "titulo", "text": "texto", "files": [{ "name": "arquivo", "accept": ["application/pdf", ".pdf", "text/csv", ".csv", ".ofx", "application/x-ofx", "text/plain", ".txt", "application/vnd.ms-excel", ".xls", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx", "application/zip", ".zip", "application/octet-stream"] }] }
+  },
   "shortcuts": [
     { "name": "Anotar gasto", "short_name": "Anotar", "url": "./#anotar", "icons": [{ "src": "marca/app/icone-192.png?v=2", "sizes": "192x192" }] },
     { "name": "Colar aviso do banco", "short_name": "Colar aviso", "url": "./#colar", "icons": [{ "src": "marca/app/icone-192.png?v=2", "sizes": "192x192" }] },

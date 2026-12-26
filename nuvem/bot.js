@@ -22,7 +22,8 @@
      gm:<grupo>:<membro> { apelido, entrou, em, mes, nota, faixa, fogo, nivel, missao, fechadas }   só apelido e pontos, nunca reais
    Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot), AI (Workers AI, opcional: áudio e frases soltas, ver ia.js).
    ===================================================================== */
-import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA } from '../web/js/gastos.js';
+import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA, reconhecer } from '../web/js/gastos.js';
+import { lerAvisos } from '../web/js/automatico.js';
 import { poteDoDia, possoComprar, mesEmNumeros } from '../web/js/dia.js';
 import { saldoAgora, contasDoMes } from '../web/js/contas.js';
 import { lerCartao, lancarParcelas, registrarCompra, apagarCompra, valorParcela } from '../web/js/cartoes.js';
@@ -226,12 +227,15 @@ const TRINTA_DIAS = 30 * 864e5;
 async function doAtalho(req, env, rota) {
   rota = decodeURIComponent(rota).replace(/[^a-z]/gi, '').toLowerCase();   /* endereço colado com crase ou espaço no fim ainda vale */
   /* anotar responde só a frase, em texto puro (até nos erros): o atalho mostra a resposta direto na notificação */
-  const json = rota === 'anotar' ? (o, s) => textoPuro(o.texto || o.erro, s) : (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
+  const json = rota === 'anotar' || rota === 'aviso' ? (o, s) => textoPuro(o.texto || o.erro, s) : (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
   /* colar no iPhone às vezes traz espaço, quebra de linha ou letra maiúscula: vale a chave de 64 letras que estiver no meio */
   /* a chave vem no cabeçalho Authorization ou, mais fácil de montar no iPhone, no campo "chave" do JSON */
-  const corpo = await req.json().catch(() => ({})) || {};
+  /* o app que manda o aviso do banco (MacroDroid, Atalhos) às vezes manda texto puro ou formulário em vez de JSON */
+  const cru = await req.text().catch(() => ''); let corpo = {};
+  try { corpo = JSON.parse(cru) || {}; } catch { corpo = /x-www-form-urlencoded/i.test(req.headers.get('Content-Type') || '') && /(^|&)(texto|valor)=/.test(cru) ? Object.fromEntries(new URLSearchParams(cru)) : { texto: cru }; }
+  if (typeof corpo !== 'object') corpo = { texto: String(corpo) };
   const achar = t => (String(t || '').toLowerCase().match(/[a-f0-9]{64}/) || [''])[0];
-  const id = await idDaChave(achar(req.headers.get('Authorization')) || achar(corpo.chave));
+  const id = await idDaChave(achar(req.headers.get('Authorization')) || achar(corpo.chave) || (rota === 'aviso' ? achar(new URL(req.url).searchParams.get('c')) : ''));
   if (!id) {
     /* diz o que chegou (nunca a chave): ajuda quem monta o atalho a achar o erro */
     const cab = req.headers.get('Authorization') || (corpo.chave ? String(corpo.chave) : '');
@@ -241,6 +245,7 @@ async function doAtalho(req, env, rota) {
   if (passouLimite('atalho', id)) return json({ erro: 'Muitos gastos seguidos. Espere um minutinho.' }, 429);
   const a = await ler(env, 'a:' + id);
   if (!a?.dono) return json({ erro: ATALHO_SEM_CHAVE + ' (a chave chegou inteira, mas não está ligada: copie de novo no Tino)' }, 401);
+  if (rota === 'aviso') return json({ ok: true, texto: await receberAviso(env, a, corpo) });
   if (rota === 'categorias') return json({ cats: (a.cats || []).map(c => c.nome) });
   if (rota === 'anotar') {
     const valor = lerValor(corpo.valor);
@@ -698,6 +703,37 @@ export function textoManha(D, hoje) {
   if (P.modo && P.estado !== 'acabou') partes.push(`Bom dia! Hoje dá ${reais(Math.max(0, P.limiteHoje - P.gastoHoje))} para gastar.`);
   if (L.length) partes.push(L.map(c => `${c.nome} (${reais(c.valor)}) vence ${c.d === d0 ? 'hoje' : 'amanhã'}.`).join('\n'));
   return partes.length ? partes.join('\n') : null;
+}
+
+/* ---------- o aviso do banco que chega sozinho ----------
+   O celular manda o texto da notificação ou do SMS (ou valor e lugar, no Apple Pay). O texto é lido e jogado fora na hora:
+   ficam só valor, lugar, dia e, se der para saber, o banco. Código e senha são descartados antes de qualquer coisa. */
+const BANCOS_AVISO = /\b(nubank|itau|inter|c6|santander|bradesco|caixa|banco do brasil|xp|picpay|mercado pago|will|neon|pan|btg|next|sicredi|sicoob)\b/;
+async function receberAviso(env, a, corpo) {
+  const hoje = hojeBR(), c = await ler(env, 'c:' + a.dono), D = c?.fatia ? dadosDeAgora(c, null) : null, agora = Date.now();
+  const cats = D?.orcamento?.length ? D.orcamento : a.cats?.length ? a.cats : SO_OUTROS, regras = D?.regrasGasto || {};
+  const texto = String(corpo.texto ?? '').slice(0, 2000), v = corpo.valor != null && corpo.valor !== '' ? lerValor(corpo.valor) : null;
+  const lugar = String(corpo.lugar ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const L = v != null ? [{ tipo: 'gasto', valor: v, data: hoje, desc: lugar || 'Compra (Apple Pay)', ...reconhecer(lugar || 'compra', cats, regras) }] : texto.trim() ? lerAvisos(texto, hoje, cats, regras).itens : [];
+  if (!L.length) return 'Nada para anotar nesse aviso.';
+  const banco = semAcentoMin(v != null ? corpo.cartao : texto).slice(0, v != null ? 40 : 2000), qual = (v != null ? banco : (banco.match(BANCOS_AVISO) || [''])[0]).trim();
+  const x = (await ler(env, 'x:' + a.dono)) || { itens: [] }; x.itens = x.itens.filter(i => !(i.em && agora - i.em > TRINTA_DIAS));
+  /* a mesma compra avisa duas vezes (SMS, notificação e carteira): mesmo valor em 2 minutos é uma só */
+  x.vistos = (x.vistos || []).filter(k => agora - k.em < 2 * 60e3); const novos = [];
+  for (const i of L) {
+    const k = `${i.tipo}${i.valor}`; if (x.vistos.some(z => z.k === k)) continue;
+    if (x.itens.length >= MAX_CAIXA) return 'Tem muita coisa esperando. Abra o Tino uma vez para ele buscar.';
+    x.vistos.push({ k, em: agora });
+    const item = { id: 'av' + agora.toString(36) + Math.random().toString(36).slice(2, 6), data: i.data, valor: i.valor, desc: i.desc.slice(0, 80), origem: 'aviso', em: agora,
+      ...(i.tipo === 'entrou' ? { entrada: true, ...(i.pessoa ? { tipo: 'pessoa', pessoa: i.pessoa } : {}) } : { cat: i.cat, ...(i.pessoa ? { pessoa: i.pessoa } : {}), ...(i.credito ? { credito: true } : {}), ...(qual && (i.credito || v != null) ? { banco: qual } : {}) }) };
+    x.itens.push(item); novos.push(item);
+  }
+  if (!novos.length) return 'Esse eu já tinha anotado.';
+  x.ultimo = novos.at(-1).id; await gravar(env, 'x:' + a.dono, x);
+  const linha = i => i.entrada ? `Entrou ${reais(i.valor)}${i.pessoa ? ` de ${i.pessoa}` : ''}` : `${reais(i.valor)} em ${i.desc} (${cats.find(k => k.id === i.cat)?.nome || 'Outros'})`;
+  /* com o Telegram ligado, a pessoa vê o que entrou e desfaz com um toque */
+  if (c?.chat && c.avisos !== false) for (const i of novos) await dizer(env, c.chat, `Anotei sozinho: ${linha(i)}.`, { disable_notification: true, reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + i.id }]] } }).catch(() => {});
+  return `Anotado: ${novos.map(linha).join('; ')}`;
 }
 
 /* ---------- 9h: a mensagem do dia ---------- */

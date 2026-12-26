@@ -27,6 +27,8 @@ export function precisaPuxar(at, bot) {
 export const estadoAtalho = () => { try { return JSON.parse(localStorage.getItem(CHAVE_ATALHO)) || {}; } catch { return {}; } };
 const gravarAtalho = a => localStorage.setItem(CHAVE_ATALHO, JSON.stringify(a));
 const aleatorio = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+/* o endereço que o celular chama quando chega um aviso do banco. Leva a chave que só anota */
+export const linkAviso = n => { const at = estadoAtalho(); return n?.url && at.chave ? `${n.url}/atalho/aviso?c=${at.chave}` : ''; };
 export const atalhoLigado = () => !!estadoAtalho().chave;
 
 async function pedir(rota, corpo, chaveApp) {
@@ -67,5 +69,5 @@ export async function puxarAtalho(D) {
   const r = await pedir('caixa', {}, at.chaveApp);
   const m = mesclarCaixa(D, r.caixa);
   if (m.vistos.length) await pedir('caixa', { vistos: m.vistos }, at.chaveApp);
-  return { novos: m.novos };
+  return { novos: m.novos, avisos: m.avisos };
 }

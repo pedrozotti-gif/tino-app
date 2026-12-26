@@ -9,7 +9,7 @@ import { app, topo, abrirDialogo, mudou, mascote } from '../nucleo.js';
 import * as BOT from '../bot.js';
 import * as AT from '../atalho.js';
 import { CONFIG } from '../config.js';
-import { lancarParcelas } from '../cartoes.js';
+import { lancarParcelas, pagarSozinhas } from '../cartoes.js';
 
 const MAX_LANC = 3000;
 const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d + n), p = v => String(v).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`; };
@@ -20,6 +20,7 @@ const dm = d => fmtData(d).slice(0, 5);
 export function rodarAuto() {
   const D = S.D, h = hojeISO(); if (!D.pronto) return 0;
   const parc = lancarParcelas(D, h);   // as parcelas que chegaram no dia
+  const pagas = pagarSozinhas(D, h); if (pagas.length) toast(pagas.length === 1 ? `Fatura do ${pagas[0].c.nome} marcada como paga: está no débito automático.` : 'Faturas no débito automático marcadas como pagas.');
   const antes = D.conferir.length; D.conferir = D.conferir.filter(k => diasEntre(k.em, h) <= 5);
   const L = contasDevidas(D, h);
   L.forEach(({ c, mes, data, valor }) => {
@@ -28,8 +29,8 @@ export function rodarAuto() {
     D.conferir.push({ id: g.id, conta: c.id, mes, em: h });
   });
   if (L.length) D.lancamentos = D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
-  if (L.length || parc || antes !== D.conferir.length) salvar();
-  return L.length + parc;
+  if (L.length || parc || pagas.length || antes !== D.conferir.length) salvar();
+  return L.length + parc + pagas.length;
 }
 export function cartaoConferir() {
   const D = S.D, L = D.conferir.map(k => ({ k, g: D.lancamentos.find(l => l.id === k.id) })).filter(x => x.g);
@@ -127,15 +128,11 @@ export function vAuto() {
     ${secaoBot()}
     <section class="card au" aria-labelledby="hAu1"><div class="au-cab"><span class="acao-ic t-coral">${ic('calendario', 22)}</span><div><h2 id="hAu1">Contas que entram sozinhas</h2><p class="muted">No dia do vencimento, o Tino lança o gasto e pergunta na tela Hoje se caiu certo.</p></div></div>
       ${D.contas.length ? `<ul class="au-contas">${D.contas.map(conta).join('')}</ul>` : `<p class="muted">Você ainda não cadastrou contas fixas.</p><button type="button" class="btn" data-ir="contas">${ic('mais', 18)}Cadastrar contas</button>`}</section>
-    <section class="card au" aria-labelledby="hAu2"><div class="au-cab"><span class="acao-ic t-azul">${ic('conversa', 22)}</span><div><h2 id="hAu2">Avisos do banco</h2><p class="muted">Chegou a notificação da compra? Copie e cole no Tino: ele tira o valor, o lugar e a data. Pix recebido de quem te devia vira pagamento.</p></div></div>
-      <button type="button" class="btn btn-primario" data-acao="colar">${ic('copiar', 18)}Colar aviso do banco</button></section>
+    <section class="card au" aria-labelledby="hAu2"><div class="au-cab"><span class="acao-ic t-azul">${ic('conversa', 22)}</span><div><h2 id="hAu2">Avisos do banco</h2><p class="muted">A compra entra no Tino quando o aviso do banco chega no celular. Você configura uma vez e não anota mais.</p></div></div>
+      ${avisoSozinho()}
+      <button type="button" class="btn" data-acao="colar">${ic('copiar', 18)}Colar um aviso à mão</button></section>
     <section class="card au" aria-labelledby="hAu3"><div class="au-cab"><span class="acao-ic t-roxo">${ic('celular', 22)}</span><div><h2 id="hAu3">O Tino no celular</h2><p class="muted">${inst ? 'O Tino já está instalado. Segure o ícone para abrir direto em Anotar gasto.' : 'Com o Tino na tela de início, ele abre como um app e funciona até sem internet.'}</p></div></div>
-      ${inst ? '' : app.instalar ? `<button type="button" class="btn btn-primario" data-acao="instalar">${ic('baixar', 18)}Instalar o Tino</button>` : `<ol class="au-passos">${ios ? passo(1, 'Abra o Tino no <b>Safari</b>.') + passo(2, 'Toque em <b>Compartilhar</b> (o quadrado com a seta).') + passo(3, 'Escolha <b>Adicionar à Tela de Início</b>.') : passo(1, 'Abra o Tino no <b>Chrome</b>.') + passo(2, 'Toque nos <b>três pontinhos</b>, no alto.') + passo(3, 'Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.')}</ol>`}
-      <details class="au-det"><summary>${ic('raio', 16)}Anotar sozinho ao pagar com o iPhone</summary>
-        <p class="muted">O app Atalhos do iPhone avisa o Tino toda vez que você paga por aproximação (Apple Pay).</p>
-        <ol class="au-passos">${passo(1, 'No app <b>Atalhos</b>, abra <b>Automação</b> e toque em <b>+</b>.')}${passo(2, 'Escolha <b>Transação</b>, marque os seus cartões e <b>Executar imediatamente</b>.')}${passo(3, 'Adicione a ação <b>Abrir URLs</b> e cole o link abaixo.')}${passo(4, 'Depois de <b>R$</b>, toque e escolha a variável <b>Valor</b>; no fim, escreva " em " e escolha <b>Comerciante</b>.')}</ol>
-        <button type="button" class="btn" data-acao="copiar-atalho">${ic('copiar', 18)}Copiar o link</button>
-        <p class="muted au-obs">${ic('info', 16)}O link abre o Tino no Safari. Se você instalou o Tino na tela de início, use os dois pelo mesmo lugar para os gastos ficarem juntos.</p></details></section>
+      ${inst ? '' : app.instalar ? `<button type="button" class="btn btn-primario" data-acao="instalar">${ic('baixar', 18)}Instalar o Tino</button>` : `<ol class="au-passos">${ios ? passo(1, 'Abra o Tino no <b>Safari</b>.') + passo(2, 'Toque em <b>Compartilhar</b> (o quadrado com a seta).') + passo(3, 'Escolha <b>Adicionar à Tela de Início</b>.') : passo(1, 'Abra o Tino no <b>Chrome</b>.') + passo(2, 'Toque nos <b>três pontinhos</b>, no alto.') + passo(3, 'Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.')}</ol>`}</section>
     <section class="card au" aria-labelledby="hAu4"><div class="au-cab"><span class="acao-ic t-menta">${ic('sino', 22)}</span><div><h2 id="hAu4">Lembretes na agenda</h2><p class="muted">A agenda do celular avisa na véspera, mesmo com o Tino fechado: contas, dia de guardar e cobranças dos amigos.</p></div></div>
       <button type="button" class="btn btn-primario" data-acao="agenda-baixar" ${nA ? '' : 'aria-disabled="true"'}>${ic('baixar', 18)}${nA ? `Pôr ${plural(nA, 'lembrete', 'lembretes')} na agenda` : 'Nada para pôr na agenda ainda'}</button>
       <p class="muted au-obs">${ic('info', 16)}<span>${ios ? 'No iPhone, abra o arquivo e toque em <b>Adicionar tudo</b>.' : 'No celular, abra o arquivo com o app de agenda. No Google Agenda pelo computador: Configurações, Importar.'} Mudou alguma conta? Baixe de novo.</span></p></section>
@@ -189,7 +186,7 @@ function secaoBot() {
 function juntar(r) {
   if (!r) return;
   const tg = (r.novos || 0) - (r.atalho || 0);
-  if (r.novos || r.apagados) { salvar(); toast(tg > 0 ? `${plural(r.novos, 'gasto chegou', 'gastos chegaram')} do Telegram${r.atalho ? ' e do atalho' : ''}.` : r.atalho ? `${plural(r.atalho, 'gasto chegou', 'gastos chegaram')} pelo atalho.` : 'Gasto desfeito no Telegram.', 'ok'); }
+  if (r.novos || r.apagados) { salvar(); toast(r.avisos && r.avisos === r.novos ? `${plural(r.avisos, 'aviso do banco entrou sozinho', 'avisos do banco entraram sozinhos')}.` : tg > 0 ? `${plural(r.novos, 'gasto chegou', 'gastos chegaram')} do Telegram${r.atalho ? ' e do atalho' : ''}.` : r.atalho ? `${plural(r.atalho, 'gasto chegou', 'gastos chegaram')} pelo atalho.` : 'Gasto desfeito no Telegram.', 'ok'); }
 }
 
 /* ---------- o atalho do iPhone (Central de Controle) ---------- */
@@ -205,7 +202,7 @@ function secaoAtalho(ios) {
   const abre = `<section class="card au au-atalho" aria-labelledby="hAuAt">`;
   const teste = !CONFIG.linkAtalho && modoTesteAtalho();
   if (!NUVEM || (!CONFIG.linkAtalho && !teste)) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
-  if (!ios && !at.chave) return `${abre}${cab('')}<p class="muted au-obs">${ic('info', 16)}Funciona no iPhone (app Atalhos). Abra o Tino no iPhone para ligar. No Android, segure o ícone do Tino e toque em <b>Anotar gasto</b>.</p></section>`;
+  if (!ios && (!at.chave || /android/i.test(navigator.userAgent))) return `${abre}${cab('')}<p class="muted au-obs">${ic('info', 16)}<span>Funciona no iPhone (app Atalhos). Abra o Tino no iPhone para ligar. No Android, segure o ícone do Tino e toque em <b>Anotar gasto</b>.</span></p></section>`;
   if (!at.chave) return `${abre}${cab('')}
       <div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="at-ligar" ${AT_OCUPADO ? 'disabled aria-busy="true"' : ''}>${ic('raio', 18)}${AT_OCUPADO ? 'Ligando…' : 'Ligar o atalho'}</button></div>
       <p class="muted au-obs">${ic('cadeado', 16)}Sem Telegram e sem cadastro. Na nuvem ficam só os nomes das suas categorias e o gasto até o Tino abrir e buscar.</p></section>`;
@@ -221,10 +218,29 @@ function secaoAtalho(ios) {
       <div class="au-botoes"><button type="button" class="btn btn-fantasma" data-acao="at-trocar" ${AT_OCUPADO ? 'disabled' : ''}>Trocar a chave</button>
       <button type="button" class="btn btn-fantasma" data-acao="at-desligar">Desligar</button></div></section>`;
 }
+/* o aviso do banco entra sozinho: um link com a chave que só anota, chamado pelo próprio celular */
+function avisoSozinho() {
+  if (!NUVEM) return ''; const at = AT.estadoAtalho(), ios = /iphone|ipad|ipod/i.test(navigator.userAgent), and = /android/i.test(navigator.userAgent), passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
+  if (!at.chave && !ios && !and) return `<p class="muted au-obs">${ic('info', 16)}Para deixar no automático, abra o Tino no celular em que chegam os avisos.</p>`;
+  if (!at.chave) return `<div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="av-ligar" ${AT_OCUPADO ? 'disabled aria-busy="true"' : ''}>${ic('raio', 18)}${AT_OCUPADO ? 'Ligando…' : 'Deixar no automático'}</button></div><p class="muted au-obs">${ic('cadeado', 16)}O aviso é lido e descartado na hora. Ficam só o valor, o lugar e o dia, até o Tino buscar. Mensagem com código ou senha é descartada.</p>`;
+  const deu = S.D.lancamentos.some(l => l.origem === 'aviso' && /^av/.test(l.id));
+  const gi = `<ol class="au-passos">${passo(1, 'No app <b>Atalhos</b>, abra <b>Automação</b>, toque em <b>+</b> e escolha <b>Transação</b>. Marque os seus cartões e <b>Executar Imediatamente</b>.')}${passo(2, 'Crie um atalho em branco, procure a ação <b>Obter Conteúdo de URL</b> e cole o link no campo da URL.')}${passo(3, 'Abra as opções da ação. Em <b>Método</b>, escolha <b>POST</b>. Em <b>Corpo</b>, <b>JSON</b>.')}${passo(4, 'Adicione três campos de texto: <b>valor</b>, <b>lugar</b> e <b>cartao</b>. Em cada um, escolha <b>Entrada do Atalho</b> e depois <b>Valor</b>, <b>Comerciante</b> e <b>Cartão ou Passe</b>.')}</ol>
+    <p class="muted">O banco manda SMS? Crie outra automação, de <b>Mensagem</b>, que contenha <b>R$</b>. Use a mesma ação e o mesmo link, com um campo só: <b>texto</b>, com a <b>Mensagem</b>.</p><p class="muted au-obs">${ic('info', 16)}O iPhone não deixa ler a notificação de outros apps. Por isso, compra pela internet só entra por SMS, foto ou extrato.</p>`;
+  const ga = `<ol class="au-passos">${passo(1, 'Instale o <b>MacroDroid</b> na Play Store e crie uma macro.')}${passo(2, 'No gatilho, escolha <b>Notificação recebida</b> e marque <b>só os apps dos seus bancos</b>.')}${passo(3, 'Na ação, escolha <b>Requisição HTTP</b>, método <b>POST</b>, e cole o link.')}${passo(4, 'No corpo da requisição, use o botão de variáveis para pôr o <b>título</b> e o <b>texto da notificação</b>. Salve e ligue a macro.')}</ol>`;
+  return `<p>${deu ? `<span class="au-tag on">${ic('ok', 14)}Funcionando</span>` : `<span class="au-tag">Falta configurar o celular</span>`}</p>
+      <div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="av-link">${ic('copiar', 18)}Copiar o meu link</button></div>
+      ${and ? '' : `<details class="au-det" ${ios && !deu ? 'open' : ''}><summary>${ic('celular', 16)}Configurar no iPhone</summary>${gi}</details>`}
+      ${ios ? '' : `<details class="au-det" ${and && !deu ? 'open' : ''}><summary>${ic('celular', 16)}Configurar no Android</summary>${ga}</details>`}
+      <p class="muted au-obs">${ic('cadeado', 16)}<span>O link é só seu e só consegue anotar. ${and ? 'Alguém viu? <button type="button" class="link" data-acao="at-trocar">Troque a chave</button> ou <button type="button" class="link" data-acao="at-desligar">desligue</button>.' : 'Alguém viu? Troque a chave na parte do atalho.'}</span></p>`;
+}
+export function avLink() {
+  const t = AT.linkAviso(NUVEM); if (!t) return;
+  navigator.clipboard?.writeText(t).then(() => toast('Link copiado. Cole na automação do celular.', 'ok'), () => toast('O navegador não deixou copiar. Toque de novo.', 'erro'));
+}
 const naTelaAtalho = () => !!document.getElementById('hAuAt');
 export async function atLigar(troca = false) {
   AT_OCUPADO = true; app.redesenhar();
-  try { await AT.ligarAtalho(S.D); toast(troca ? 'Chave trocada. Instale o atalho de novo: a antiga parou de funcionar.' : 'Pronto. Agora toque em Instalar atalho.', 'ok'); }
+  try { await AT.ligarAtalho(S.D); toast(troca ? 'Chave trocada. A antiga parou de funcionar: refaça o atalho e o link dos avisos.' : 'Ligado. Falta só configurar no celular.', 'ok'); }
   catch { toast('Não consegui falar com a nuvem. Confira a internet e tente de novo.', 'erro'); }
   AT_OCUPADO = false; if (naTelaAtalho()) app.redesenhar();
 }
@@ -242,7 +258,7 @@ export async function atSync(manual = true) {
   try {
     await AT.atualizarCats(S.D).catch(() => {});
     const r = await AT.puxarAtalho(S.D);
-    if (r?.novos) { juntar({ novos: r.novos, atalho: r.novos }); app.redesenhar(); }
+    if (r?.novos) { juntar({ novos: r.novos, atalho: r.novos - (r.avisos || 0), avisos: r.avisos }); app.redesenhar(); }
     else if (manual) toast('Nada novo do atalho por enquanto.');
     return r;
   } catch { if (manual) toast('Não consegui falar com a nuvem. Confira a internet e tente de novo.', 'erro'); return null; }

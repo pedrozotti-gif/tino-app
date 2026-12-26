@@ -130,7 +130,39 @@ export function apagarCartao(D, id) {
   D.cartoes = cartoesDe(D).filter(c => c.id !== id); comprasDe(D).forEach(p => { if (p.cartao === id) p.cartao = null; }); D.lancamentos.forEach(l => { if (l.cartao === id) delete l.cartao; });
 }
 
+/* ---------- pagas sem a pessoa marcar ---------- */
+/* débito automático: no dia do vencimento a fatura fica paga. Só vale do dia em que foi ligado em diante. Devolve as que marcou */
+export function pagarSozinhas(D, hoje) {
+  const L = [];
+  for (const c of cartoesDe(D)) if (c.auto) for (const mes of [addMes(mesDe(hoje), -1), mesDe(hoje)]) {
+    const f = fatura(D, c, mes); if (f.paga || f.total <= .004 || f.vence > hoje || f.vence < (c.desde || hoje)) continue;
+    c.pagas = { ...c.pagas, [mes]: { em: f.vence, valor: f.total } }; L.push({ c, mes });
+  }
+  return L;
+}
+/* o extrato da conta mostra "pagamento de fatura": acha de qual cartão é. Pagou menos que a fatura (o mínimo, por exemplo)? Não marca */
+export function pagarPeloExtrato(D, pagos) {
+  let n = 0;
+  for (const p of pagos || []) {
+    const C = cartoesDe(D).flatMap(c => [-1, 0, 1].map(k => addMes(mesDe(p.data), k)).map(mes => ({ c, mes, f: fatura(D, c, mes) }))).filter(({ f }) => !f.paga && f.total > .004 && p.data >= f.fecha && diasEntre(f.vence, p.data) <= 15);
+    const k = C.find(x => Math.abs(x.f.total - p.valor) < 1) || (cartoesDe(D).length === 1 && C.length === 1 && p.valor >= C[0].f.total ? C[0] : null);
+    if (k) { k.c.pagas = { ...k.c.pagas, [k.mes]: { em: p.data, valor: p.valor } }; n++; }
+  }
+  return n;
+}
+
 /* ---------- a fatura que veio em arquivo ---------- */
+/* de qual cartão é: pelo nome do banco e, se não der, pelo dia em que vence */
+export function cartaoDaFatura(cartoes, d) {
+  const b = limpo(d?.nome || ''), dia = d?.vence ? +d.vence.slice(8) : null;
+  return (b && cartoes.find(c => limpo(c.nome).includes(b))) || (dia && cartoes.find(c => c.vence === dia)) || null;
+}
+/* a fatura já diz quase tudo do cartão. Sem o dia de fechar escrito, vale 7 dias antes de vencer, o mais comum */
+export function cartaoPelaFatura(d) {
+  if (!d?.vence) return null; const v = +d.vence.slice(8), [a, m] = d.vence.split('-').map(Number), x = new Date(a, m - 1, v - 7).getDate(), f = d.fecha && d.fecha !== v ? d.fecha : x;
+  return { nome: d.nome || 'Meu cartão', limite: d.limite || null, fecha: f, vence: v, certo: f === d.fecha };
+}
+
 /* "MAGALU - Parcela 3/6", "TENIS PARC 03/06", "LOJA 3 de 6": devolve { k, n, desc } ou null. Datas como 12/11 não passam: k tem de ser até n e precisa da palavra parcela, ou vir no fim com k menor ou igual a n */
 export function lerParcela(desc) {
   const t = String(desc ?? ''), m = t.match(/[\s–(-]*\b(?:parcelas?|parc\.?|pc)\s*[-:]?\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\)?/i) || t.match(/[\s–(-]+(\d{1,2})\s*\/\s*(\d{1,2})\)?\s*$/);

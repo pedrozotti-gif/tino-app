@@ -141,6 +141,18 @@ const RESUMO = /^(saldo|total|subtotal|limite|valor (total|minimo|do documento)|
 const PARA = /(proximas faturas|compras parceladas ?- ?proxim|lancamentos futuros|parcelas futuras|demais faturas|simulacao|opcoes de (parcelamento|pagamento)|parcele (sua|a) fatura)/, PARA_TITULO = /^(encargos cobrados|limites? de credito|boleto|ficha de compensacao|autenticacao mecanica|recibo do pagador)/;
 const VOLTA = /(lancamentos|transacoes|movimentac|compras|historico|despesas|detalhamento|detalhes da fatura|pagamentos)/;
 
+/* o cartão que a própria fatura descreve: nome do banco, dias e limite */
+const BANCOS_PDF = [['Nubank', /\bnubank\b|\bnu pagamentos/g], ['Itaú', /\bitau(card)?\b/g], ['Inter', /\bbanco inter\b|\binter\b/g], ['C6', /\bc6\b/g], ['Santander', /\bsantander\b/g], ['Bradesco', /\bbradesco\b/g], ['Caixa', /\bcartoes caixa\b|\bcaixa economica\b/g], ['Banco do Brasil', /\bbanco do brasil\b|\bourocard\b/g], ['XP', /\bbanco xp\b|\bcartao xp\b/g], ['PicPay', /\bpicpay\b/g], ['Mercado Pago', /\bmercado pago\b/g], ['Neon', /\bbanco neon\b|\bneon pagamentos\b/g], ['Will', /\bwill (bank|financeira)\b/g]];
+export function dadosDoCartao(tudo) {
+  /* "vencimento: 10/12/2026" ou "10 dez 2026" */
+  const dv = /(?:vencimento|vence)[^\d\n]{0,60}(\d{1,2}) ?(?:\/ ?(\d{1,2}) ?\/ ?(\d{4}|\d{2})|(?:de )?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?: de)? ?(\d{4}))/.exec(tudo); if (!dv) return null;
+  const vence = lerData(`${dv[1]}/${dv[2] || SIGLA.indexOf(dv[4]) + 1}/${dv[3] || dv[5]}`, '9999-12-31'); if (!vence) return null;
+  /* o nome do banco vem no topo ou se repete; uma compra "no Mercado Pago" aparece uma vez só, no meio */
+  const topo = tudo.slice(0, 600), N = BANCOS_PDF.map(([n, re]) => ({ n, i: tudo.search(re), q: (tudo.match(re) || []).length + 5 * (topo.match(re) || []).length })).filter(x => x.q > 1).sort((a, b) => b.q - a.q || a.i - b.i);
+  const f = /(?:fechamento|fechou|melhor (?:dia|data) (?:de|para) compra)[^\d\n]{0,40}(\d{1,2})(?= ?(?:\/|de |\s|$))/.exec(tudo) || /periodo[^\d\n]{0,30}\d{1,2}[ /][a-z\d/ ]{2,12} a (\d{1,2})(?=[ /])/.exec(tudo), l = /limite (?:total|de credito)[^\d\n]{0,40}(\d{1,3}(?:\.\d{3})*,\d{2})/.exec(tudo), dia = f && +f[1];
+  return { vence, nome: N[0]?.n || null, fecha: dia >= 1 && dia <= 31 ? dia : null, limite: l && lerValor(l[1]) >= 50 ? lerValor(l[1]) : null };
+}
+
 /* linhas de todas as páginas -> { L: [{ data, v, desc }], cartao, pronto: true, total } com v negativo no que saiu */
 export function lancamentosDoPdf(paginas, hoje) {
   const T = paginas.flat().map(l => limpo(l.c.map(c => c.s).join(' '))), tudo = T.join('\n');
@@ -194,5 +206,5 @@ export function lancamentosDoPdf(paginas, hoje) {
   /* o saldo de cada linha prova se o dinheiro entrou ou saiu */
   if (!cartao) for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i]; if (a.saldo == null || b.saldo == null) continue; const x = Math.round((b.saldo - a.saldo) * 100) / 100, y = Math.round((a.saldo - b.saldo) * 100) / 100; if (!b.certo && Math.abs(Math.abs(x) - Math.abs(b.v)) < .006) b.v = x; else if (!a.certo && a.data >= b.data && Math.abs(Math.abs(y) - Math.abs(a.v)) < .006) a.v = y; }
   if (!L.length) erro('Li esse PDF, mas não achei a lista de compras nele. Se puder, baixe o arquivo em OFX, CSV ou Excel.');
-  return { L: L.map(({ data, v, desc }) => ({ data, v, desc })), cartao, pronto: true, total: cartao ? total : null, vence: cartao && ref !== hoje && diasEntre(hoje, ref) < 60 ? ref : null };
+  return { L: L.map(({ data, v, desc }) => ({ data, v, desc })), cartao, pronto: true, total: cartao ? total : null, vence: cartao && ref !== hoje && diasEntre(hoje, ref) < 60 ? ref : null, ...(cartao ? { doCartao: dadosDoCartao(tudo) } : {}) };
 }

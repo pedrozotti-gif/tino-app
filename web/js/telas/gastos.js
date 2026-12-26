@@ -9,7 +9,7 @@ import * as G from '../gastos.js';
 import { topo, vazio, abas, termo, minhaCarteira, abrirDialogo, mudou } from '../nucleo.js';
 import { respostasVivas, classeReserva, gravarGuia } from '../guia.js';
 import { listaPesadas } from './gastosplano.js';
-import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, rotuloGuardado, porNoCartao } from './importacao.js';
+import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, rotuloGuardado, porNoCartao, cartaoDaRevisao, faturasPagas } from './importacao.js';
 import { meses as emMeses } from './plano.js';
 import { ABAS_GASTOS } from './contas.js';
 import { ACEITA, faixaLembrete } from './extrato.js';
@@ -168,7 +168,7 @@ const pe = t => `<div class="dlg-rodape"><button type="button" class="btn btn-gh
 export async function abrirImportacao(arquivo) {
   const cats = comPessoas(S.D.orcamento.map(c => ({ ...c }))), I = await lerArquivo(arquivo, cats);
   const outros = I.guardado.length || I.caixinha.length || I.recebidos.some(r => r.extra || r.pessoa);
-  if (!I.novos.length && !outros && I.repetidos) return mudou('Todos os gastos desse arquivo já estão no Tino.', () => Object.assign(S.D.extrato, { em: hojeISO(), depois: null }));
+  if (!I.novos.length && !outros && (I.repetidos || I.pagos.length)) return mudou(I.repetidos ? 'Todos os gastos desse arquivo já estão no Tino.' : 'Só havia pagamento de fatura nesse arquivo.', () => { Object.assign(S.D.extrato, { em: hojeISO(), depois: null }); faturasPagas(S.D, I); });
   if (!I.novos.length && !outros) return toast('Não há gastos nesse arquivo, só entradas e transferências.', 'erro');
   IMP = I; abrirDialogo(I.novos.length ? `Achei ${plural(I.novos.length, 'gasto', 'gastos')}` : 'Nenhum gasto novo', `De ${fmtData(I.de)} a ${fmtData(I.ate)}.`, `<form data-form="importar" novalidate>${revisaoHtml(I, cats)}${pe('Guardar')}`, true);
 }
@@ -185,7 +185,8 @@ function guardarImportacao() {
   mudou(org ? 'Gastos organizados.' : lancamentos.length ? `${plural(lancamentos.length, 'gasto guardado', 'gastos guardados')}.` : 'Extrato guardado.', () => {
     const D = S.D; if (!org) Object.assign(D.extrato, { em: hojeISO(), depois: null });
     if (lancamentos.some(l => l.cat === 'pessoas')) comPessoas(D.orcamento);
-    Object.assign(D.regrasGasto, regras); D.lancamentos = emOrdem([...D.lancamentos.filter(l => !org?.has(l.id)), ...porNoCartao(D, lancamentos, I.noCartao).L]).slice(-MAX_LANC); D.guardados = emOrdem([...D.guardados, ...guardados]).slice(-MAX_LANC);
+    Object.assign(D.regrasGasto, regras); D.lancamentos = emOrdem([...D.lancamentos.filter(l => !org?.has(l.id)), ...porNoCartao(D, lancamentos, cartaoDaRevisao(D, I)).L]).slice(-MAX_LANC); D.guardados = emOrdem([...D.guardados, ...guardados]).slice(-MAX_LANC);
+    if (!org) faturasPagas(D, I);   // o extrato mostra o pagamento: a fatura fica paga
     G.aplicarRegras(D, regras);   // o mesmo lugar em gastos antigos, ainda sem categoria, muda junto
     if (caixinha) D.caixinha = caixinha;
     if (!org) G.guardarPix(D, { extras, quemManda, cobrePix });   // 13º, férias... e Pix de pessoas entram no mês certo

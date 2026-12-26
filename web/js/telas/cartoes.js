@@ -23,7 +23,7 @@ function cartao(x, hoje, so) {
   return `<section class="card ${so ? 's5' : 's6'} cc cor-${c.cor}" aria-labelledby="hcc-${c.id}"><div class="cc-cab"><span class="cc-ic">${ic('cartao', 22)}</span><h2 id="hcc-${c.id}">${nome}</h2><button type="button" class="icone-redondo" data-acao="cartao-editar" data-id="${c.id}" aria-label="Editar ${nome}">${ic('editar', 18)}</button></div>
     ${fech}
     <p class="rotulo">Fatura aberta</p><p class="cc-v"><strong class="m numero">${fmt0(aberta.total)}</strong></p>
-    <p class="muted">Fecha dia ${dm(aberta.fecha)} e vence dia ${dm(aberta.vence)}. ${aberta.paga ? 'Você já marcou como paga.' : ''}</p>${lim}
+    <p class="muted">Fecha dia ${dm(aberta.fecha)} e vence dia ${dm(aberta.vence)}. ${aberta.paga ? 'Ela já está paga.' : c.auto ? 'Está no débito automático.' : ''}</p>${lim}
     <details class="mais"><summary>Ver as compras (${aberta.itens.length + (aberta.antes ? 1 : 0)})</summary>${compras(aberta)}</details>
     ${pagas ? `<p class="muted pequeno">Fatura de ${nomeMes(pagas)} paga. <button type="button" class="link" data-acao="fatura-desfaz" data-id="${c.id}" data-mes="${pagas}">Desmarcar</button></p>` : ''}</section>`;
 }
@@ -60,6 +60,7 @@ export function abrirCartao(id = null) {
     ${campo({ id: 'cc-vence', rotulo: 'Vence no dia', tipo: 'numero', valor: c?.vence ?? '', ph: '10', attrs: 'maxlength="2"' })}
     ${campo({ id: 'cc-antes', rotulo: 'Quanto já tem na fatura aberta', tipo: 'dinheiro', valor: valorInput(c?.antes && c.antes.mes === K.mesFatura(c, hojeISO()) ? c.antes.valor : null), ph: '0', classe: 'inteiro', dica: 'opcional. Só o que você ainda não anotou no Tino' })}</div>
     <fieldset class="escolha-cor"><legend>Cor</legend>${CORES_DESEJO.map(x => `<label class="cor-${x}"><input type="radio" name="cc-cor" value="${x}" ${x === cor ? 'checked' : ''}><span><span class="sr-only">${NOMES_COR[x]}</span></span></label>`).join('')}</fieldset>
+    <label class="caixa-check"><input type="checkbox" id="cc-auto" ${c?.auto ? 'checked' : ''}><span>Está no débito automático <small class="muted">(o Tino marca como paga no vencimento)</small></span></label>
     ${dup ? `<label class="caixa-check"><input type="checkbox" id="cc-dup" value="${dup.id}" checked><span>Tirar "${esc(dup.nome)}" de Contas a pagar <small class="muted">(a fatura já aparece lá sozinha)</small></span></label>` : ''}
     ${pe('Salvar', c ? `<button type="button" class="btn btn-perigo" data-acao="cartao-apagar" data-id="${c.id}">${ic('lixo', 18)}Apagar</button>` : '')}`);
 }
@@ -71,9 +72,9 @@ function salvarCartao(f) {
   if (!dia(fecha)) e['cc-fecha'] = 'Um dia de 1 a 31.';
   if (!dia(vence)) e['cc-vence'] = 'Um dia de 1 a 31.'; else if (dia(fecha) && fecha === vence) e['cc-vence'] = 'O vencimento é alguns dias depois de fechar.';
   if (mostrarErros(f, e)) return;
-  const dup = $('#cc-dup')?.checked ? $('#cc-dup').value : null, x = { nome, limite: limite || null, fecha, vence, cor: f.querySelector('[name=cc-cor]:checked')?.value || 'roxo' };
+  const liga = $('#cc-auto').checked, dup = $('#cc-dup')?.checked ? $('#cc-dup').value : null, x = { nome, limite: limite || null, fecha, vence, cor: f.querySelector('[name=cc-cor]:checked')?.value || 'roxo' };
   x.antes = antes > 0 ? { mes: K.mesFatura(x, hojeISO()), valor: antes } : c?.antes && c.antes.mes !== K.mesFatura(c, hojeISO()) ? c.antes : null;
-  mudou(c ? 'Cartão salvo.' : `${nome} cadastrado.`, () => { if (c) Object.assign(c, x); else D.cartoes.push({ id: novoId(), ...x, pagas: {} }); if (dup) D.contas = D.contas.filter(k => k.id !== dup); });
+  mudou(c ? 'Cartão salvo.' : `${nome} cadastrado.`, () => { const k = c || { id: novoId(), pagas: {} }; Object.assign(k, x); if (!c) D.cartoes.push(k); if (!liga) { delete k.auto; delete k.desde; } else if (!k.auto) { k.auto = true; k.desde = hojeISO(); } if (dup) D.contas = D.contas.filter(k => k.id !== dup); });
 }
 export function pagueiFatura(id, mes) {
   const c = S.D.cartoes.find(x => x.id === id); if (!c) return; const f = K.fatura(S.D, c, mes);

@@ -1,11 +1,11 @@
 /* O extrato depois de lido: o resumo, as perguntas sobre quem o Tino não reconheceu e o que é guardado.
    Serve ao começo (telas/plano.js), a "Importar extrato" e a "Organizar" (telas/gastos.js). Nada entra nos dados antes de a pessoa confirmar. */
 import { $, $$, ic, esc, campo, seletor, fmt, fmt0, fmtData, plural, novoId } from '../util.js';
-import { S } from '../estado.js';
+import { S, CORES_DESEJO } from '../estado.js';
 import { hojeISO, soma, diasEntre } from '../calculos.js';
 import * as G from '../gastos.js';
 import { abrirArquivo } from '../arquivos.js';
-import { ligarFatura, acertarDatas } from '../cartoes.js';
+import { ligarFatura, acertarDatas, cartaoDaFatura, cartaoPelaFatura, pagarPeloExtrato, MAX_CARTOES } from '../cartoes.js';
 
 /* PDF do banco costuma ter senha (quase sempre um pedaço do CPF). Ela é usada aqui e não fica guardada */
 function pedirSenha(errada) {
@@ -36,7 +36,9 @@ export async function lerArquivo(arquivo, cats, I = null) {
   /* gasto que veio de uma fatura: fica marcado, para ligar ao cartão da pessoa */
   if (x.cartao) novos.forEach(n => { n.doCartao = true; });
   const avisos = [...(I?.avisos || []), ...(x.diz ? [`Li ${fmt(x.diz.lido)} em compras e a fatura diz ${fmt(x.diz.total)}. Pode ser juros, saldo de outro mês ou uma linha que não deu para ler. Compare antes de guardar.`] : [])];
-  return { avisos, noCartao: I?.noCartao ?? (S.D.cartoes.length === 1 ? S.D.cartoes[0].id : ''), cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
+  /* de qual cartão é: o que a fatura diz; se ela é de um cartão que o Tino não conhece, ele cadastra */
+  const conhecido = x.cartao ? cartaoDaFatura(S.D.cartoes, x.doCartao) : null, novo = x.cartao && !conhecido && S.D.pronto && S.D.cartoes.length < MAX_CARTOES && (x.doCartao?.nome || !S.D.cartoes.length) ? cartaoPelaFatura(x.doCartao) : null;
+  return { avisos, pagos: [...(I?.pagos || []), ...(x.pagos || [])], cartaoNovo: I?.cartaoNovo || novo, noCartao: I?.noCartao || (conhecido ? conhecido.id : novo ? 'novo' : S.D.cartoes.length === 1 ? S.D.cartoes[0].id : ''), cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
     caixinha: [...(I?.caixinha || []), ...G.soNovos(x.caixinha, [...S.D.guardados, ...(I?.caixinha || [])])], caixa: I?.caixa || S.D.caixinha || 'reserva', comeco: !!I?.comeco,
     fora, repetidos: (I?.repetidos || 0) + repetidos, de: I && I.de < x.de ? I.de : x.de, ate: I && I.ate > x.ate ? I.ate : x.ate, mapa: I?.mapa || {} };
 }
@@ -57,7 +59,7 @@ export function fecharRevisao(I) {
   const L = [], gd = I.guardado.map(g => ({ id: novoId(), ...g })), regras = {};
   I.novos.forEach(n => {
     const cat = catFinal(I, n), k = chave(n); if (!n.certo && cat !== 'nada') regras[k] = cat;
-    if (cat === 'meu' || cat === 'nada') gd.push({ id: novoId(), data: n.data, valor: n.valor, desc: n.desc, ...(cat === 'nada' ? { nada: true } : {}) }); else L.push({ id: n.id || novoId(), data: n.data, valor: n.valor, cat, desc: n.desc, origem: 'extrato', ...(n.cartao ? { cartao: n.cartao } : {}), ...(n.compra ? { compra: n.compra, parc: n.parc } : {}), ...(n.doCartao ? { doCartao: true } : {}) });
+    if (cat === 'meu' || cat === 'nada') gd.push({ id: novoId(), data: n.data, valor: n.valor, desc: n.desc, ...(cat === 'nada' ? { nada: true } : {}) }); else L.push({ id: n.id || novoId(), data: n.data, valor: n.valor, cat, desc: n.desc, origem: n.origem === 'aviso' ? 'aviso' : 'extrato', ...(n.cartao ? { cartao: n.cartao } : {}), ...(n.compra ? { compra: n.compra, parc: n.parc } : {}), ...(n.doCartao ? { doCartao: true } : {}) });
   });
   /* a caixinha só vira guardado se a pessoa conta como reserva */
   if (I.caixa !== 'dia') (I.caixinha || []).forEach(c => gd.push({ id: novoId(), ...c, caixinha: true }));
@@ -142,9 +144,9 @@ export function revisaoHtml(I, cats, soDuvidas = false) {
   const dv = G.duvidas(I.novos), por = {}; I.novos.filter(n => n.certo && !['meu', 'nada'].includes(n.cat)).forEach(n => { const c = G.catDe(n.cat, cats); (por[c.id] ||= { c, v: 0, nomes: new Set() }).v += n.valor; por[c.id].nomes.add(n.desc); });
   const linhas = Object.values(por).sort((a, b) => b.v - a.v), curto = diasEntre(I.de, I.ate) < 25;
   const notas = [...(curto ? [`Este extrato cobre de ${fmtData(I.de)} a ${fmtData(I.ate)}. Com 3 meses, a média fica mais certa.`] : []), ...Object.entries(I.fora).filter(([k]) => FORA[k]).map(([k, n]) => FORA[k](n)), ...(I.repetidos ? [`${plural(I.repetidos, 'gasto já estava', 'gastos já estavam')} no Tino e não ${I.repetidos === 1 ? 'entra' : 'entram'} de novo.`] : [])];
-  const doCartao = !soDuvidas && S.D.cartoes.length && I.novos.some(n => n.doCartao), avisos = !soDuvidas && I.avisos?.length ? I.avisos.map(a => `<p class="status-meta falta">${ic('aviso', 18)}<span>${esc(a)}</span></p>`).join('') : '';
+  const cn = I.cartaoNovo, doCartao = !soDuvidas && (S.D.cartoes.length || cn) && I.novos.some(n => n.doCartao), avisos = !soDuvidas && I.avisos?.length ? I.avisos.map(a => `<p class="status-meta falta">${ic('aviso', 18)}<span>${esc(a)}</span></p>`).join('') : '';
   return `${avisos}${soDuvidas ? '' : `<dl class="fichas" id="impFichas">${fichas(I)}</dl><div id="impComo">${comoHtml(I)}</div>`}
-    ${doCartao ? seletor({ id: 'imp-cartao', rotulo: 'De qual cartão é essa fatura?', opcoes: [...S.D.cartoes.map(c => [c.id, c.nome]), ['', 'Nenhum desses']], valor: I.noCartao, attrs: 'data-nocartao', dica: 'as parcelas que faltam entram nos próximos meses' }) : ''}
+    ${doCartao ? seletor({ id: 'imp-cartao', rotulo: 'De qual cartão é essa fatura?', opcoes: [...S.D.cartoes.map(c => [c.id, c.nome]), ...(cn ? [['novo', `Cadastrar ${cn.nome}`]] : []), ['', S.D.cartoes.length ? 'Nenhum desses' : 'Não cadastrar']], valor: I.noCartao, attrs: 'data-nocartao', dica: cn ? `a fatura diz que ele vence dia ${cn.vence}. ${cn.certo ? `Fecha dia ${cn.fecha}` : `Deve fechar perto do dia ${cn.fecha}: confira depois em Cartão`}` : 'as parcelas que faltam entram nos próximos meses' }) : ''}
     ${dv.length ? `<section class="imp-bloco"><h3>${soDuvidas ? 'O que foi cada um?' : `Me ajude com ${plural(dv.length, 'nome', 'nomes')}`}</h3><p class="muted pequeno">O banco só mostra quem recebeu. Diga o que foi e o Tino lembra nas próximas vezes.</p><ul class="imp-duv">${dv.map((d, i) => duvida(d, i, I, cats)).join('')}</ul></section>` : ''}
     ${soDuvidas ? '' : entradasHtml(I) + trabalhoHtml(I) + caixinhaHtml(I)}
     ${!soDuvidas && linhas.length ? `<section class="imp-bloco"><h3>Já reconheci</h3><ul class="imp-ok">${linhas.map(({ c, v, nomes }) => `<li><i class="bola" style="background:var(--${c.cor})"></i><div><strong>${esc(c.nome)}</strong><small>${esc([...nomes].slice(0, 3).join(', '))}${nomes.size > 3 ? ` e mais ${nomes.size - 3}` : ''}</small></div><strong class="m">${fmt(v)}</strong></li>`).join('')}</ul></section>` : ''}
@@ -160,5 +162,11 @@ export function porNoCartao(D, lancamentos, cartao) {
   const limpa = ({ doCartao, ...l }) => l, dele = cartao ? lancamentos.filter(l => l.doCartao) : [], resto = lancamentos.filter(l => !dele.includes(l)).map(limpa); if (!dele.length) return { L: resto, repetidas: 0 };
   const r = ligarFatura(D, dele.map(limpa), cartao, hojeISO(), novoId); return { L: [...resto, ...r.entram], repetidas: r.repetidas };
 }
+/* cadastra o cartão que a fatura descreveu. Devolve o id para ligar as compras. Só dentro de mudou() */
+export function cartaoDaRevisao(D, I) {
+  if (I.noCartao !== 'novo') return I.noCartao; const c = I.cartaoNovo, id = novoId(); if (!c) return '';
+  D.cartoes.push({ id, nome: c.nome, limite: c.limite, fecha: c.fecha, vence: c.vence, cor: CORES_DESEJO[D.cartoes.length % CORES_DESEJO.length], antes: null, pagas: {} }); return id;
+}
+export const faturasPagas = (D, I) => pagarPeloExtrato(D, I.pagos);
 export const rotuloGuardado = liquido;
 export const seloLocal = () => `<p class="selo-local">${ic('cadeado', 16)}<span>O arquivo é lido aqui, no seu aparelho. Ele não é enviado a ninguém.</span></p>`;
