@@ -210,7 +210,7 @@ export function normalizar(x) {
   Object.entries(x.fotos || {}).forEach(([m, f]) => { if (mesOk(m) && num(f?.total) != null) D.fotos[m] = { total: +f.total }; });
   const vds = new Set();
   D.desejos = lista(x.desejos).filter(d => idOk(d.id) && !vds.has(d.id) && vds.add(d.id) && txt(d.nome) && num(d.alvo) > 0).slice(0, 40).map(d => ({
-    id: d.id, nome: txt(d.nome, 40), alvo: din(d.alvo), guardado: din(d.guardado), criado: dataOk(d.criado) ? d.criado : hojeISO(), comprado: dataOk(d.comprado) ? d.comprado : null, ...(dataOk(d.ult) ? { ult: d.ult } : {}),
+    id: d.id, nome: txt(d.nome, 40), alvo: din(d.alvo), guardado: din(d.guardado), criado: dataOk(d.criado) ? d.criado : hojeISO(), comprado: dataOk(d.comprado) ? d.comprado : null, ...(dataOk(d.ult) ? { ult: d.ult } : {}), ...(mesOk(d.ate) ? { ate: d.ate, porMes: din(d.porMes) || 0 } : {}), ...(dataOk(d.ini?.em) ? { ini: { em: d.ini.em, tem: din(d.ini.tem) || 0 } } : {}), ...(['EUR', 'USD'].includes(d.moeda) ? { moeda: d.moeda } : {}),
     ic: ICONES_DESEJO.includes(d.ic) ? d.ic : 'coracao', cor: CORES_DESEJO.includes(d.cor) ? d.cor : 'roxo',
   }));
   const vrc = new Set();

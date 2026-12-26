@@ -1607,3 +1607,18 @@ body:has(.pg-tela) .fab { display: none; } body:has(.pg-pe) > .toast { bottom: 1
 .bancos input:checked + span { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); } .bancos input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 #ccMais { margin: var(--space-3) 0; } #ccMais .caixa-check { margin-top: var(--space-3); }
 .cc .muted .link { display: inline; min-height: 0; padding: 0; }
+
+/* ---------- monta um plano pra mim ---------- */
+.mp-abrir { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; margin-bottom: var(--space-4); border: 1px solid var(--accent-line); border-radius: 20px; background: var(--accent-soft); color: var(--text); text-align: left; cursor: pointer; }
+.mp-abrir > span:nth-child(2) { flex: 1; min-width: 0; } .mp-abrir strong, .mp-abrir small { display: block; } .mp-abrir small { color: var(--text-2); } .mp-abrir:hover { border-color: var(--accent); }
+.mp-ex { display: flex; flex-wrap: wrap; gap: 8px; margin: var(--space-3) 0; }
+.mp-est, .mp-linha { display: flex; gap: 8px; align-items: flex-start; color: var(--text-2); font-size: 14px; margin: 0; } .mp-est .ic, .mp-linha .ic { flex: none; margin-top: 2px; color: var(--accent-text); } .mp-est { margin: var(--space-3) 0; }
+.mp-prazos { border: 0; padding: 0; margin: var(--space-4) 0; min-width: 0; } .mp-prazos legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.mp-prazos > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mp-prazos label { position: relative; cursor: pointer; } .mp-prazos input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mp-prazos label > span { display: grid; gap: 2px; height: 100%; padding: 14px; border-radius: 18px; background: var(--surface-2); border: 2px solid transparent; } .mp-prazos strong { font-size: 22px; } .mp-prazos small { color: var(--text-2); }
+.mp-prazos input:checked + span { border-color: var(--accent); background: var(--accent-soft); } .mp-prazos input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mp-como { padding: 16px; border-radius: 20px; background: var(--surface-2); } .mp-como h3 { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 16px; } .mp-como p { margin: 0; }
+.mp-como ul { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; } .mp-como li { display: flex; justify-content: space-between; gap: 12px; } .mp-como li small { color: var(--text-2); }
+.mp-vazio { padding: 16px 0; margin: 0; }
+@media (max-width: 560px) { .mp-prazos > div { grid-template-columns: minmax(0, 1fr); } }

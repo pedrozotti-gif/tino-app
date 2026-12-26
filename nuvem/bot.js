@@ -17,6 +17,7 @@
      v:<id>  { rev, em, dados }            backup dos aparelhos, cifrado no aparelho (ninguém aqui lê; ver web/js/cofre.js)
      a:<idAtalho> { dono, cats, em }       atalho do iPhone (Central de Controle): a chave dele só ANOTA, na caixa x:<dono>
      ia:<id>:<dia> { audio, frase, pergunta, foto }   quantas vezes a IA foi usada no dia (some em 2 dias); o áudio, a frase e a foto não ficam guardados
+     pl:<id> { nome, alvo, opcoes }        o último plano montado, para o botão "Salvar" (some em 1 dia)
      q:<id>  { q, ... }                    a última pergunta, para entender "e mês passado?" (some em 15 minutos)
      g:<grupo>    { nome, dono, criado }   desafio entre amigos (o código do grupo é o convite)
      gm:<grupo>:<membro> { apelido, entrou, em, mes, nota, faixa, fogo, nivel, missao, fechadas }   só apelido e pontos, nunca reais
@@ -27,10 +28,12 @@ import { lerAvisos } from '../web/js/automatico.js';
 import { poteDoDia, possoComprar, mesEmNumeros } from '../web/js/dia.js';
 import { saldoAgora, contasDoMes } from '../web/js/contas.js';
 import { lerCartao, lancarParcelas, registrarCompra, apagarCompra, valorParcela } from '../web/js/cartoes.js';
-import { entender, responder, pareceConversa } from './conversa.js';
+import { entender, responder, pareceConversa, semanaDosPlanos } from './conversa.js';
+import '../web/js/planejar.js';
+import { diaMais } from '../web/js/dia.js';
 import { ouvir, separar, qualPergunta, verFoto, fraseSolta, numerosPorExtenso, numerosDo, MAX_SEGUNDOS } from './ia.js';
 
-const MAX_TEXTO = 400, MAX_CAIXA = 300;
+const P = globalThis.Planejar, MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
 const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3], desafio: [30, 60e3] }, BALDES = new Map();
 export function passouLimite(tipo, quem, agora = Date.now()) {
@@ -77,7 +80,7 @@ const AJUDA = [
   '• quanto tenho na conta',
   '• quanto gastei de iFood esse mês?',
   '• onde gastei mais?',
-  '• consigo viajar em julho?',
+  '• quero ir para a Itália em julho (eu monto o plano)',
   '• quanto está a fatura?',
   '• posso comprar 120',
   '• contas: as próximas contas a vencer',
@@ -419,13 +422,15 @@ function limparFatia(f) {
     ...(f.pixRecebido && typeof f.pixRecebido === 'object' ? { pixRecebido: Object.fromEntries(Object.entries(f.pixRecebido).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && +v >= 0 && +v <= 1e8).slice(0, 2).map(([k, v]) => [k, +v])) } : {}),
     guardadoMes: Object.fromEntries(Object.entries(f.guardadoMes && typeof f.guardadoMes === 'object' ? f.guardadoMes : {}).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number.isFinite(+v)).slice(0, 2).map(([k, v]) => [k, +v])),
     planoGastos: f.planoGastos?.fixos && typeof f.planoGastos.fixos === 'object' ? { fixos: Object.fromEntries(Object.entries(f.planoGastos.fixos).slice(0, 40).filter(([, v]) => +v > 0).map(([k, v]) => [k.slice(0, 30), +v])) } : null,
+    ...(+f.tipico?.total > 0 ? { tipico: { total: +f.tipico.total, ajusta: lista(f.tipico.ajusta, 12).filter(g => +g.v > 0).map(g => ({ nome: String(g.nome || '').slice(0, 40), v: +g.v })) } } : {}),
+    ...(+f.reserva?.alvo > 0 ? { reserva: { alvo: +f.reserva.alvo, tem: Math.max(0, +f.reserva.tem || 0) } } : {}),
     orcamento: lista(f.orcamento, 40).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), limite: +c.limite || null })),
     contas: lista(f.contas, 60).map(c => ({ id: String(c.id).slice(0, 30), nome: String(c.nome).slice(0, 40), valor: +c.valor || 0, dia: +c.dia || 1, cat: String(c.cat || 'contas').slice(0, 30), pagas: c.pagas && typeof c.pagas === 'object' ? c.pagas : {} })),
     lancamentos: lista(f.lancamentos, 1500).filter(l => /^\d{4}-\d{2}-\d{2}$/.test(l.data) && +l.valor > 0).map(l => ({ id: String(l.id).slice(0, 40), data: l.data, valor: +l.valor, cat: String(l.cat).slice(0, 30), desc: String(l.desc || '').slice(0, 80), ...(ID_OK.test(l.cartao) ? { cartao: l.cartao } : {}), ...(ID_OK.test(l.compra) && Array.isArray(l.parc) ? { compra: l.compra, parc: [+l.parc[0] || 1, +l.parc[1] || 1] } : {}), ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
     regrasGasto: f.regrasGasto && typeof f.regrasGasto === 'object' ? f.regrasGasto : {},
     desde: DIA_OK.test(f.desde) ? f.desde : null,
     porMes: Object.fromEntries(Object.entries(f.porMes && typeof f.porMes === 'object' ? f.porMes : {}).filter(([m, g]) => MES_OK.test(m) && g && typeof g === 'object').slice(0, 12).map(([m, g]) => [m, Object.fromEntries(Object.entries(g).slice(0, 40).filter(([, v]) => +v > 0).map(([k, v]) => [k.slice(0, 30), +v]))])),
-    desejos: lista(f.desejos, 20).map(d => ({ nome: String(d.nome || '').slice(0, 40), alvo: +d.alvo || 0, guardado: +d.guardado || 0 })),
+    desejos: lista(f.desejos, 20).map(d => ({ nome: String(d.nome || '').slice(0, 40), alvo: +d.alvo || 0, guardado: +d.guardado || 0, ...(MES_OK.test(d.ate) ? { ate: d.ate, porMes: +d.porMes || 0 } : {}), ...(DIA_OK.test(d.ini?.em) ? { ini: { em: d.ini.em, tem: +d.ini.tem || 0 } } : {}), ...(['EUR', 'USD'].includes(d.moeda) ? { moeda: d.moeda } : {}) })),
     cartoes: lista(f.cartoes, 12).filter(c => ID_OK.test(c.id) && dia(c.fecha) && dia(c.vence)).map(c => ({ id: c.id, nome: String(c.nome || 'Cartão').slice(0, 30), limite: +c.limite || null, fecha: +c.fecha, vence: +c.vence, ...(c.semDatas === true ? { semDatas: true } : {}), antes: MES_OK.test(c.antes?.mes) && +c.antes.valor > 0 ? { mes: c.antes.mes, valor: +c.antes.valor } : null,
       pagas: Object.fromEntries(Object.entries(c.pagas && typeof c.pagas === 'object' ? c.pagas : {}).filter(([m, p]) => MES_OK.test(m) && DIA_OK.test(p?.em)).slice(-24).map(([m, p]) => [m, { em: p.em, valor: +p.valor || 0 }])) })),
     compras: lista(f.compras, 200).filter(p => ID_OK.test(p.id) && DIA_OK.test(p.data) && +p.valor > 0 && Number.isInteger(p.n) && p.n >= 2 && p.n <= 48).map(p => ({ id: p.id, desc: String(p.desc || 'Compra').slice(0, 60), valor: +p.valor, n: p.n, data: p.data, cat: String(p.cat).slice(0, 30), cartao: ID_OK.test(p.cartao) ? p.cartao : null, ate: Math.min(p.n, Math.max(0, Math.floor(+p.ate) || 0)), ...(+p.parcela > 0 ? { parcela: +p.parcela } : {}) })),
@@ -437,7 +442,9 @@ export function dadosDeAgora(c, x, hoje = hojeBR()) {
   const f = c?.fatia || {};
   const D = { perfil: { nome: '' }, guia: null, plano: { aporteMensal: 0 }, caixa: null, orcamento: [], contas: [], lancamentos: [], entradas: [], cartoes: [], compras: [], desejos: [], regrasGasto: {}, ...structuredClone(f) };
   const apagar = new Set((x?.itens || []).filter(i => i.apagar).map(i => i.apagar)), ja = new Set([...D.lancamentos, ...D.compras].map(l => l.id));
-  for (const i of x?.itens || []) if (!i.apagar && !i.entrada && !ja.has(i.id) && !apagar.has(i.id)) registrarCompra(D, { id: i.id, data: i.data, valor: i.valor, cat: i.cat, desc: i.desc, n: i.n || 1, cartao: i.cartao || null, origem: 'bot' }, hoje);
+  /* plano salvo aqui e ainda não buscado pelo app */
+  for (const i of x?.itens || []) if (i.desejo && !apagar.has(i.id)) D.desejos.push({ ...i.desejo });
+  for (const i of x?.itens || []) if (!i.apagar && !i.entrada && !i.desejo && !ja.has(i.id) && !apagar.has(i.id)) registrarCompra(D, { id: i.id, data: i.data, valor: i.valor, cat: i.cat, desc: i.desc, n: i.n || 1, cartao: i.cartao || null, origem: 'bot' }, hoje);
   lancarParcelas(D, hoje);   // as parcelas que chegaram no dia, mesmo com o app fechado
   /* "recebi pix 50" anotado aqui e ainda não buscado pelo app: soma no saldo também */
   const jaE = new Set(D.entradas.map(e => e.id));
@@ -539,6 +546,10 @@ async function falar(env, chat, id, D, p, hoje, ouvi = '', texto = '') {
   const pronta = { contas: () => textoContas(D, hoje), saldo: () => textoSaldo(D, hoje), hoje: () => textoHoje(D, hoje), posso: () => textoPosso(D, 'posso ' + texto.replace(/\?/g, ' '), hoje) }[p.q];
   const r = pronta ? { texto: pronta() } : responder(D, p, hoje); if (!r) return dizer(env, chat, ouvi + NAO_SEI, COM_BOTOES);
   if (!pronta) await gravar(env, 'q:' + id, r.espera || p, { expirationTtl: 900 });
+  if (r.plano) {
+    await gravar(env, 'pl:' + id, r.plano, { expirationTtl: 86400 });
+    return dizer(env, chat, ouvi + r.texto, { reply_markup: { inline_keyboard: r.plano.opcoes.map((o, i) => [{ text: `Salvar: até ${P.mesTxt(o.ate, hoje)}, ${reais(o.porMes).slice(0, -3)}/mês`, callback_data: `plano:${i}` }]) } });
+  }
   return dizer(env, chat, ouvi + r.texto, COM_BOTOES);
 }
 
@@ -635,6 +646,15 @@ async function botao(env, q) {
   if (!id) return;
   const [acao, alvo] = String(q.data || '').split(':');
   if (acao === 'desfazer') { const x = (await ler(env, 'x:' + id)) || { itens: [] }; return desfazer(env, chat, id, x, alvo, q.message); }
+  if (acao === 'plano') {
+    const pl = await ler(env, 'pl:' + id), o = pl?.opcoes?.[+alvo], hoje = hojeBR();
+    if (!o) return dizer(env, chat, 'Esse plano já venceu. Me peça de novo, por exemplo: quero ir para a Itália em julho', COM_BOTOES);
+    const x = (await ler(env, 'x:' + id)) || { itens: [] }; if (x.itens.length >= MAX_CAIXA) return dizer(env, chat, 'Tenho muita coisa guardada esperando o app. Abra o Tino uma vez para ele buscar, e depois salve o plano.');
+    const it = { id: 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), desejo: { nome: pl.nome, alvo: pl.alvo, guardado: pl.tem || 0, ate: o.ate, porMes: o.porMes, ini: { em: hoje, tem: pl.tem || 0 }, ic: pl.ic, ...(pl.moeda ? { moeda: pl.moeda } : {}) }, em: Date.now() };
+    x.itens.push(it); x.ultimo = it.id; await gravar(env, 'x:' + id, x); await env.KV.delete('pl:' + id);
+    await tg(env, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text: `${q.message.text || pl.nome}\n\nSalvo: ${pl.nome}, até ${P.mesTxt(o.ate, hoje)}, ${reais(o.porMes).slice(0, -3)} por mês. Toda segunda eu digo quanto separar na semana.${pl.moeda ? ` Também fico de olho no ${NOME_MOEDA[pl.moeda]} e aviso quando ele cair.` : ''}` }).catch(() => {});
+    return;
+  }
   if (acao === 'foto') {
     const c = await ler(env, 'c:' + id); if (!c || c.chat !== chat) return;
     c.foto = alvo === 'sim'; await gravar(env, 'c:' + id, c);
@@ -736,16 +756,39 @@ async function receberAviso(env, a, corpo) {
   return `Anotado: ${novos.map(linha).join('; ')}`;
 }
 
+/* ---------- de olho no euro e no dólar, para quem está juntando para uma viagem ----------
+   Cotação de fechamento do Banco Central, pública e sem cadastro. Só conta o que mudou; não diz para comprar. */
+const NOME_MOEDA = { EUR: 'euro', USD: 'dólar' };
+export async function cotacoes(env, hoje) {
+  const k = 'cambio', g = await ler(env, k); if (g?.dia === hoje) return g.L;
+  const us = d => `${d.slice(5, 7)}-${d.slice(8)}-${d.slice(0, 4)}`, L = {};
+  for (const m of Object.keys(NOME_MOEDA)) try {
+    const r = await fetch(`https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@i,dataFinalCotacao=@f)?@moeda='${m}'&@i='${us(diaMais(hoje, -31))}'&@f='${us(hoje)}'&$format=json&$filter=${encodeURIComponent("tipoBoletim eq 'Fechamento'")}`, { signal: AbortSignal.timeout(8000) });
+    const j = await r.json(); L[m] = P.cambio((j.value || []).map(x => +x.cotacaoVenda));
+  } catch (e) { console.log('câmbio', m, e?.message); }
+  if (Object.values(L).some(Boolean)) await gravar(env, k, { dia: hoje, L }, { expirationTtl: 2 * 86400 });
+  return L;
+}
+export function textoCambio(D, L, segunda) {
+  const ms = [...new Set((D.desejos || []).filter(d => d.moeda && !d.comprado).map(d => d.moeda))].filter(m => L?.[m] && (segunda || L[m].bom));
+  return ms.map(m => { const c = L[m], n = maiuscula(NOME_MOEDA[m]), v = `${n} a ${reais(c.hoje)}`; return c.bom ? `${v}: é o menor valor dos últimos 30 dias.` : `${v}, ${Math.abs(c.mudou) < .5 ? 'quase igual a um mês atrás' : `${String(Math.abs(c.mudou)).replace('.', ',')}% mais ${c.mudou < 0 ? 'barato' : 'caro'} que há um mês`}.`; }).join('\n') || null;
+}
+
 /* ---------- 9h: a mensagem do dia ---------- */
 async function manha(env) {
   if (horaBR() !== 9) return;
-  const hoje = hojeBR(); let cursor;
+  const hoje = hojeBR(), segunda = new Date(hoje + 'T12:00Z').getUTCDay() === 1; let cursor, L;
   do {
     const r = await env.KV.list({ prefix: 't:', cursor });
     for (const k of r.keys) {
       const chat = +k.name.slice(2), id = await env.KV.get(k.name), c = id && await ler(env, 'c:' + id);
       if (!c || c.avisos === false || c.chat !== chat || !c.fatia) continue;
-      const t = textoManha(dadosDeAgora(c, await ler(env, 'x:' + id)), hoje);
+      const D = dadosDeAgora(c, await ler(env, 'x:' + id)), partes = [textoManha(D, hoje), segunda ? semanaDosPlanos(D, hoje) : null];
+      /* fora da segunda, a queda do euro ou do dólar é avisada no máximo uma vez a cada 10 dias */
+      if (D.desejos.some(d => d.moeda && !d.comprado) && (segunda || !(await env.KV.get('cb:' + id)))) {
+        L ||= await cotacoes(env, hoje); const m = textoCambio(D, L, segunda); if (m) { partes.push(m); if (/menor valor/.test(m)) await env.KV.put('cb:' + id, hoje, { expirationTtl: 10 * 86400 }); }
+      }
+      const t = partes.filter(Boolean).join('\n\n');
       if (t) await dizer(env, chat, t).catch(() => {});
     }
     cursor = r.list_complete ? null : r.cursor;

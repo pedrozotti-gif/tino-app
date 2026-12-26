@@ -9,6 +9,9 @@ import { limpo, catDe, lerValor, reconhecer } from '../web/js/gastos.js';
 import { mesDe, addMes, difMes, diasEntre, soma } from '../web/js/calculos.js';
 import { diaMais, poteDoDia, guardadoMes, possoComprar } from '../web/js/dia.js';
 import { situacaoCartao, compromissos, faltaPagar } from '../web/js/cartoes.js';
+import '../web/js/planejar.js';
+
+const P = globalThis.Planejar;
 
 const cent = v => Math.round(v * 100) / 100;
 export function reais(v) {
@@ -36,17 +39,8 @@ export function periodo(t, hoje) {
   if (/\bmes\b/.test(t)) return { de: `${mes}-01`, ate: hoje, rot: `em ${nomeMes(mes)}` };
   return null;
 }
-/* até que mês: "em julho", "até março", "daqui a 6 meses", "no fim do ano", "ano que vem". Sempre para a frente */
-export function prazo(t, hoje) {
-  const mes = mesDe(hoje); let m;
-  if ((m = t.match(/\b(?:em|daqui a?|daqui) (\d{1,2}|um|dois|tres|quatro|cinco|seis) (mes|meses|anos?)\b/))) { const n = +m[1] || { um: 1, dois: 2, tres: 3, quatro: 4, cinco: 5, seis: 6 }[m[1]]; return addMes(mes, m[2].startsWith('ano') ? n * 12 : n); }
-  const i = SEM.findIndex(n => new RegExp(`\\b${n}\\b`).test(t));
-  if (i >= 0) { let a = `${hoje.slice(0, 4)}-${String(i + 1).padStart(2, '0')}`; if (a <= mes) a = addMes(a, 12); return a; }
-  if (/\bmes que vem|proximo mes\b/.test(t)) return addMes(mes, 1);
-  if (/\b(fim|final) do ano\b|\bnatal\b/.test(t)) return mes.endsWith('-12') ? addMes(mes, 12) : `${hoje.slice(0, 4)}-12`;
-  if (/\bano que vem\b/.test(t)) return `${+hoje.slice(0, 4) + 1}-12`;
-  return null;
-}
+/* até que mês: "em julho", "em 20 semanas", "no fim do ano". Mora em planejar.js, que os dois Tinos usam */
+export const prazo = P.prazo;
 
 /* ---------- do que ela está falando: uma categoria ou uma palavra dos gastos ---------- */
 /* apelidos que as pessoas usam para as categorias prontas */
@@ -70,6 +64,13 @@ export function entender(texto, D, hoje, antes = null) {
   if (antes?.falta === 'ate') { const a = prazo(t, hoje); if (a && t.split(' ').length <= 6) return { ...antes, falta: undefined, ate: a }; }
   /* "e mês passado?", "e de uber?" */
   if (antes && !antes.falta && ['gasto', 'maiores'].includes(antes.q) && (m = t.match(/^e (.+?)(?: \?)?$/)) && m[1].split(' ').length <= 5) { const a = alvo(m[1], D); if (per || a) return { ...antes, ...(a ? { cat: undefined, termo: undefined, ...a } : {}), ...(per ? { per } : {}) }; }
+  /* depois de um plano: "9 mil", "e em agosto?" refazem a conta */
+  if (antes?.q === 'plano' && !antes.falta) {
+    const v = P.valorDe(t), a = prazo(t, hoje);
+    if (v >= 100 && /^(custa |e com |com |uns |e se for |na verdade )?(r\$ ?)?\d[\d.,]*( ?mil| ?k)?( reais)?( \?)?$/.test(t)) return { ...antes, valor: v };
+    if (a && !v && t.split(' ').length <= 5) return { ...antes, ate: a };
+  }
+  if (P.ehPedido(texto)) { const r = P.lerPedido(texto, hoje), d = desejoDito(t, D); return { q: 'plano', ...r, ...(d && !r.valor && !r.dest ? { nome: d.nome, valor: d.alvo, tem: d.guardado || 0 } : {}) }; }
   if (!pareceConversa(texto)) return null;
   if (/\b(quem vai|receita|tempo|jogo)\b/.test(t) && !/gast|paguei|dinheiro/.test(t)) return null;
   if (/\bfaturas?\b|\bcartao\b.*\b(quanto|limite|vence|fecha)|\b(quanto|limite|vence|fecha)\b.*\bcartao\b|\blimite (do|no)\b|\b(no|do|meu) cartao\b/.test(t) && !/gastei|compr|parcel/.test(t)) return { q: 'fatura' };
@@ -92,7 +93,7 @@ export function entender(texto, D, hoje, antes = null) {
 const desejoDito = (t, D) => (D.desejos || []).find(d => /\bviaj|viagem/.test(t) && /viag|viaj/.test(limpo(d.nome)) || limpo(d.nome).split(' ').filter(p => p.length > 3).some(p => new RegExp(`\\b${p}\\b`).test(t)));
 
 /* ---------- as contas ---------- */
-const plural = (n, um, v) => `${n} ${n === 1 ? um : v}`;
+const redondo = v => reais(Math.round(v)).slice(0, -3), plural = (n, um, v) => `${n} ${n === 1 ? um : v}`;
 /* os gastos guardados aqui começam em D.desde; antes disso só há o total de cada categoria por mês (D.porMes) */
 function gastosDe(D, p, hoje) {
   const { de, ate } = p.per, serve = l => l.data >= de && l.data <= ate && (!p.cat || catDe(l.cat, D.orcamento).id === p.cat) && (!p.termo || p.termo.split(' ').every(x => limpo(l.desc).includes(x)));
@@ -150,6 +151,7 @@ export function responder(D, p, hoje) {
     return { texto: `Em ${nomeMes(mes)}, você guardou ${reais(v)}.${meta > 0 ? v >= meta - .5 ? ' O combinado do mês está feito!' : ` Faltam ${reais(meta - v)} para o combinado do mês.` : ''}` };
   }
   if (p.q === 'juntar') return juntar(D, p, hoje);
+  if (p.q === 'plano') return montar(D, p, hoje);
   return null;
 }
 const mesmoDia = hoje => { const a = addMes(mesDe(hoje), -1), f = fimDoMes(a), d = `${a}-${hoje.slice(8)}`; return d > f ? f : d; };
@@ -172,6 +174,40 @@ function juntar(D, p, hoje) {
   }
   const c = compromissos(D, hoje, 1)[0]; if (c) l.push(`Lembrando que em ${nomeMes(c.mes)} já há ${reais(c.total)} em parcelas.`);
   return { texto: l.join('\n') };
+}
+
+/* ---------- "monta um plano pra mim" ---------- */
+/* o que a pessoa já guarda por mês e ainda não prometeu para outro plano */
+export const livreParaPlano = D => cent(Math.max(0, (D.plano?.aporteMensal || 0) - soma((D.desejos || []).filter(d => !d.comprado && d.ate && d.guardado < d.alvo).map(d => d.porMes))));
+function montar(D, p, hoje) {
+  if (p.reserva) {
+    const g = D.tipico?.total; if (!(g > 0)) return { texto: 'A reserva costuma ser de 3 a 6 meses dos seus gastos. Ainda não sei quanto você gasta por mês: responda as perguntas do começo no app, e eu monto o plano.' };
+    if (D.reserva?.alvo > 0) { const f = Math.max(0, D.reserva.alvo - D.reserva.tem); return { texto: `A sua reserva: ${reais(D.reserva.tem)} de ${reais(D.reserva.alvo)}.${f ? ` Faltam ${reais(f)}.${D.plano?.aporteMensal > 0 ? ` O seu plano guarda ${reais(D.plano.aporteMensal)} por mês.` : ''}` : ' Está completa!'}\nO passo a passo está no app, em Guardar > Meu plano.` }; }
+    return { texto: `Você gasta uns ${redondo(g)} por mês. Uma reserva de 3 meses são ${redondo(g * 3)}, e de 6 meses, ${redondo(g * 6)}.\nNo app, em Guardar > Meu plano, dá para começar.` };
+  }
+  const e = !p.valor && p.dest ? P.estimar(p.dest, p.dias, p.pessoas) : null, alvo = p.valor || e?.total;
+  if (!alvo) return pergunta({ ...p, nome: p.nome === 'Viagem' ? 'a viagem' : p.nome ? `"${p.nome}"` : null, nomeCerto: p.nome, falta: 'valor' });
+  const nome = p.nomeCerto || p.nome || 'Meu plano', r = P.plano({ alvo, tem: p.tem || 0, hoje, ate: p.ate, guarda: livreParaPlano(D), gastos: D.tipico?.ajusta }), o = r.opcoes[0];
+  if (!o) return { texto: `Você já tem o valor inteiro para ${nome}. É só decidir a hora.` };
+  const l = [`${nome}: ${redondo(alvo)}`];
+  if (e) l.push(`É uma estimativa para ${plural(e.pessoas, 'pessoa', 'pessoas')}, ${plural(e.dias, 'dia', 'dias')}: voo de uns ${redondo(e.voo)} e ${redondo(e.porDia)} por dia, por pessoa. Preço muda muito, confira antes de comprar. Se já sabe o valor, mande só ele.`);
+  if (p.tem) l.push(`Você já tem ${reais(p.tem)}.`);
+  l.push('', 'Quanto guardar:', ...r.opcoes.map(x => `• até ${comAno(x.ate, hoje)}: ${redondo(x.porMes)} por mês, ou ${redondo(x.porSemana)} por semana`), '', ...comoChegar(o, hoje));
+  return { texto: l.join('\n'), plano: { nome, alvo, tem: p.tem || 0, ic: p.viagem ? 'aviao' : 'coracao', ...(e?.moeda || P.DESTINOS.find(d => d.id === p.dest)?.moeda ? { moeda: e?.moeda || P.DESTINOS.find(d => d.id === p.dest).moeda } : {}), opcoes: r.opcoes.map(x => ({ ate: x.ate, porMes: x.porMes })) } };
+}
+/* de onde sai o dinheiro, no primeiro prazo. Sem bronca e sem prometer */
+function comoChegar(o, hoje) {
+  const ate = `Para ${comAno(o.ate, hoje)}`;
+  if (o.jeito === 'cabe') return [`${ate}, cabe no que você já guarda por mês.`];
+  const l = [`${ate}, faltam ${redondo(o.extra)} por mês além do que você já guarda.`];
+  if (o.cortes.length) l.push('Dá para tirar daqui:', ...o.cortes.map(c => `• ${c.nome}: ${redondo(c.v)} a menos (hoje uns ${redondo(c.de)})`));
+  if (o.resta) l.push(o.cortes.length ? `Mesmo assim faltam ${redondo(o.resta)} por mês. Um prazo maior deixa mais leve.` : 'Um prazo maior deixa mais leve.');
+  return l;
+}
+/* segunda-feira: quanto separar nesta semana para cada plano com data */
+export function semanaDosPlanos(D, hoje) {
+  const L = (D.desejos || []).filter(d => !d.comprado && d.ate).map(d => ({ d, a: P.andamento(d, hoje) })).filter(x => x.a && !x.a.pronto).slice(0, 3); if (!L.length) return null;
+  return ['Os seus planos nesta semana:', ...L.map(({ d, a }) => a.venceu ? `• ${d.nome}: a data chegou e faltam ${reais(a.falta)}. Quer escolher outra data no app?` : `• ${d.nome} (${a.pc}%): separe ${redondo(a.porSemana)}${a.emDia ? '.' : '. A conta já foi refeita com o que falta.'}`)].join('\n');
 }
 
 /* ---------- a IA só diz qual pergunta é ---------- */

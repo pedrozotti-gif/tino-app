@@ -7,7 +7,7 @@ import { mesDe, addMes, hojeISO } from './calculos.js';
 import { faltaPagar, lancarParcelas, registrarCompra, apagarCompra } from './cartoes.js';
 import { rendaDoMes } from './vida.js';
 import { guardadoMes } from './dia.js';
-import { pixPessoas, comLimites, metaGuardar, separarPix, somaPorCategoria, reconhecer, limpo } from './gastos.js';
+import { gastoTipico, pixPessoas, comLimites, metaGuardar, separarPix, somaPorCategoria, reconhecer, limpo } from './gastos.js';
 import { quemPagou } from './automatico.js';
 import { comPessoas } from './estado.js';
 import { bancoDe } from './bandeiras.js';
@@ -35,12 +35,18 @@ export function fatiaParaBot(D, hoje) {
     orcamento: comLimites(D, mesDe(hoje)).map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
     contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {} })),
     desde, ...(Object.keys(porMes).length ? { porMes } : {}),
-    ...(D.desejos?.some(d => !d.comprado) ? { desejos: D.desejos.filter(d => !d.comprado).slice(-20).map(d => ({ nome: d.nome, alvo: d.alvo, guardado: d.guardado })) } : {}),
+    ...(D.desejos?.some(d => !d.comprado) ? { desejos: D.desejos.filter(d => !d.comprado).slice(-20).map(d => ({ nome: d.nome, alvo: d.alvo, guardado: d.guardado, ...(d.ate ? { ate: d.ate, porMes: d.porMes || 0 } : {}), ...(d.ini ? { ini: d.ini } : {}), ...(d.moeda ? { moeda: d.moeda } : {}) })) } : {}),
+    ...tipicoParaBot(D, hoje),
     ...(temCartao ? { cartoes: D.cartoes } : {}),
     ...(D.compras?.length ? { compras: D.compras.filter(p => faltaPagar(p) > 0 || D.lancamentos.some(l => l.compra === p.id && l.data >= desde)) } : {}),
     lancamentos: D.lancamentos.filter(l => l.data >= desde).map(l => ({ id: l.id, data: l.data, valor: l.valor, cat: l.cat, desc: l.desc, ...(l.cartao ? { cartao: l.cartao } : {}), ...(l.compra ? { compra: l.compra, parc: l.parc } : {}), ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
     regrasGasto: D.regrasGasto || {},
   };
+}
+/* para o bot montar um plano: quanto a pessoa gasta por mês e em que dá para mexer */
+function tipicoParaBot(D, hoje) {
+  const T = gastoTipico({ ...D, meses: D.meses || [] }, hoje); if (!T) return {};
+  return { tipico: { total: Math.round(T.itens.reduce((t, i) => t + i.valor, 0)), ajusta: T.itens.filter(i => i.grupo === 'ajustavel' && i.id !== 'outros' && i.valor > 0).map(i => ({ nome: i.nome, v: Math.round(i.valor) })) } };
 }
 /* junta o que veio do Telegram. Devolve os ids que o app já tem (para o bot apagar da caixa) e se algo mudou */
 export function mesclarCaixa(D, itens) {
@@ -49,7 +55,18 @@ export function mesclarCaixa(D, itens) {
   for (const i of itens || []) {
     if (typeof i?.id !== 'string') continue;
     vistos.push(i.id);
-    if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length; if (D.compras?.some(p => p.id === i.apagar)) apagarCompra(D, i.apagar); D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); separarPix(D, i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); D.entradas.forEach(e => { if (e.de === i.apagar) delete e.de; }); apagados += n - D.lancamentos.length - D.entradas.length; continue; }
+    if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length + (D.desejos || []).length; if (/^pl/.test(i.apagar)) D.desejos = (D.desejos || []).filter(d => d.id !== i.apagar); if (D.compras?.some(p => p.id === i.apagar)) apagarCompra(D, i.apagar); D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); separarPix(D, i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); D.entradas.forEach(e => { if (e.de === i.apagar) delete e.de; }); apagados += n - D.lancamentos.length - D.entradas.length - (D.desejos || []).length; continue; }
+    /* "quero ir para a Itália" no Telegram: vira um desejo com data */
+    if (i.desejo) {
+      const d = i.desejo, ds = D.desejos ||= [], ok = typeof d.nome === 'string' && d.nome.trim() && +d.alvo > 0 && /^\d{4}-(0[1-9]|1[0-2])$/.test(d.ate);
+      const igual = ok && ds.find(k => !k.comprado && limpo(k.nome) === limpo(d.nome));
+      if (ok && !ds.some(k => k.id === i.id) && (igual || ds.length < 40)) {
+        const novo = { alvo: +d.alvo, ate: d.ate, porMes: +d.porMes || 0, ini: { em: hojeISO(), tem: igual?.guardado || +d.guardado || 0 }, ...(['EUR', 'USD'].includes(d.moeda) ? { moeda: d.moeda } : {}) };
+        if (igual) Object.assign(igual, novo); else ds.push({ id: i.id, nome: d.nome.trim().slice(0, 40), guardado: +d.guardado || 0, criado: hojeISO(), comprado: null, ic: d.ic === 'aviao' ? 'aviao' : 'coracao', cor: d.ic === 'aviao' ? 'azul' : 'roxo', ...novo });
+        novos++;
+      }
+      continue;
+    }
     if (i.origem === 'aviso' && !tem.has(i.id) && +i.valor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(i.data)) { if (porAviso(D, i)) { novos++; avisos++; } tem.add(i.id); continue; }
     if (tem.has(i.id) || !(+i.valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.data)) continue;
     /* "recebi 13º 1500" no Telegram: dinheiro que entrou */

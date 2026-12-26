@@ -10,6 +10,7 @@ import { esteMes, mesNoVermelho } from './plano.js';
 import { situacaoMetas } from '../dia.js';
 import { CARTOES, depoisPainel } from './painel.js';
 import { primeiraCompra } from './onde.js';
+import { linhaPlano } from './montar.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`;
 const pe = (t, antes = '') => `<div class="dlg-rodape">${antes}<button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
@@ -34,6 +35,7 @@ export function vGuardar() {
   const mes = p && !mesNoVermelho(p) ? `<section class="card c-passo" aria-labelledby="hEsteMes"><h2 id="hEsteMes">Este mês</h2>${usouReserva() && p.atual !== 'longo' ? '<p class="apoio">Você usou a reserva, e é para isso que ela existe. O plano já foi refeito para completar de novo.</p>' : ''}${esteMes(p)}</section>` : '';
   const desejos = D.desejos.filter(d => !d.comprado), comprados = D.desejos.filter(d => d.comprado);
   const cDes = `<section class="card" aria-labelledby="hDes"><div class="card-cab"><h2 id="hDes">Desejos</h2><button type="button" class="btn" data-acao="desejo-novo">${ic('mais', 18)}Novo</button></div>
+    <button type="button" class="mp-abrir" data-acao="montar"><span class="atalho-ic">${ic('raio', 22)}</span><span><strong>Monta um plano pra mim</strong><small>Diga o que você quer e o Tino faz a conta</small></span>${ic('seta', 18)}</button>
     ${desejos.length ? `<ul class="desejos">${desejos.map(itemDesejo).join('')}</ul>` : vazio('coracao', 'Juntando para alguma coisa?', 'Um tênis, um fone, uma viagem. Coloque aqui e veja quanto falta.', '')}
     ${comprados.length ? `<details class="mais"><summary>Já comprados (${comprados.length})</summary><ul class="desejos">${comprados.map(itemDesejo).join('')}</ul></details>` : ''}</section>`;
   const cAno = ano.length ? `<section class="card" aria-labelledby="hAno"><div class="card-cab"><h2 id="hAno">Metas de ${D.metasAno.ano}</h2><button type="button" class="link" data-ir="metasano">Ver ${ic('seta', 16)}</button></div><ul class="metas-mini">${ano.map(m => `<li class="mm-${m.estado}"><span>${esc(m.nome)}</span><strong>${m.curto}</strong></li>`).join('')}</ul></section>` : '';
@@ -67,7 +69,7 @@ function itemDesejo(d) {
   return `<li class="desejo cor-${d.cor}${d.comprado ? ' feito' : ''}"><div class="des-cab"><span class="des-icone" role="img" aria-label="${d.comprado ? 'comprado' : `${pc}% juntado`}">${anel}<span class="des-ic">${ic(d.comprado ? 'ok' : d.ic, 22)}</span></span>
     <button type="button" class="des-nome" data-acao="desejo-editar" data-id="${d.id}" aria-label="Editar: ${esc(d.nome)}"><strong>${esc(d.nome)}</strong><small>${d.comprado ? `comprado em ${fmtData(d.comprado)}` : pronto ? 'Já dá para comprar!' : `faltam ${M(falta)}`}</small></button>
     <span class="des-v"><span class="m">${fmt0(d.guardado)}</span> <small>de ${M(d.alvo)}</small></span></div>
-    <div class="des-ac">${d.comprado ? '' : pronto ? `<button type="button" class="btn btn-primario" data-acao="desejo-comprei" data-id="${d.id}">${ic('ok', 18)}Comprei</button>` : `<button type="button" class="btn" data-acao="desejo-por" data-id="${d.id}">${ic('mais', 18)}Separei dinheiro</button>`}<button type="button" class="btn btn-fantasma" data-acao="postar-desejo" data-id="${d.id}">${ic('compartilhar', 18)}Postar</button></div></li>`;
+    ${linhaPlano(d)}<div class="des-ac">${d.comprado ? '' : pronto ? `<button type="button" class="btn btn-primario" data-acao="desejo-comprei" data-id="${d.id}">${ic('ok', 18)}Comprei</button>` : `<button type="button" class="btn" data-acao="desejo-por" data-id="${d.id}">${ic('mais', 18)}Separei dinheiro</button>`}${d.comprado || pronto ? '' : `<button type="button" class="btn btn-fantasma" data-acao="plano-refazer" data-id="${d.id}">${ic('bandeira', 18)}${d.ate ? 'Mudar plano' : 'Pôr uma data'}</button>`}<button type="button" class="btn btn-fantasma" data-acao="postar-desejo" data-id="${d.id}">${ic('compartilhar', 18)}Postar</button></div></li>`;
 }
 export function abrirDesejo(id = null, preco = null) {
   const d = id && S.D.desejos.find(x => x.id === id), icAt = d?.ic || 'coracao', corAt = d?.cor || 'roxo';

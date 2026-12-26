@@ -12,6 +12,7 @@ import * as B from './telas/bolsos.js';
 import * as R from './telas/retro.js';
 import './movimento.js';
 import './roda.js';
+import * as MP from './telas/montar.js';
 import * as A from './telas/amigos.js';
 import * as AU from './telas/automatico.js';
 import { estadoBot } from './bot.js';
@@ -229,7 +230,7 @@ document.addEventListener('click', ev => {
   if (ev.target.id === 'dialogo') return apertou === ev.target && fecharDialogo();
   if (!b) return;
   if (b.dataset.ir) { ev.preventDefault(); return app.irPara(b.dataset.ir, b.dataset.arg || null); }
-  (ACOES[b.dataset.acao] || CC.ACOES[b.dataset.acao] || DO.ACOES[b.dataset.acao] || BK.ACOES[b.dataset.acao])?.(b);
+  (ACOES[b.dataset.acao] || MP.ACOES[b.dataset.acao] || CC.ACOES[b.dataset.acao] || DO.ACOES[b.dataset.acao] || BK.ACOES[b.dataset.acao])?.(b);
 });
 function fecharMais() { const f = $('#folhaMais'); if (f && !f.hidden) { f.hidden = true; $('[data-acao="nav-mais"]').setAttribute('aria-expanded', 'false'); return true; } return false; }
 document.addEventListener('keydown', ev => {
@@ -249,7 +250,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (CC.ENVIOS[f.dataset.form] || DO.ENVIOS[f.dataset.form] || DS.ENVIOS[f.dataset.form] || BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (MP.ENVIOS[f.dataset.form] || CC.ENVIOS[f.dataset.form] || DO.ENVIOS[f.dataset.form] || DS.ENVIOS[f.dataset.form] || BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
