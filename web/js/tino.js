@@ -30,7 +30,23 @@ const medir = () => {
   const solta = (n, x, y, forca, cores) => { if (calmo.matches) return; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.7, v = forca * (.45 + Math.random() * .75); fagulhas.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: Math.random() * 6, w: (Math.random() - .5) * 14, q: .012 + Math.random() * .016, p: .4 + Math.random() * .6, c: cores[i % cores.length], t: .5 + Math.random() * forca * .35 }); } };
   const voa = h => { for (const f of fagulhas) { f.vy += 2.6 * h; f.x += f.vx * h; f.y += f.vy * h; f.a += f.w * h; f.t -= h; } for (let i = fagulhas.length; i--;) if (fagulhas[i].t <= 0) fagulhas.splice(i, 1); };
 
-const olhar = () => { const b = bolas[bolas.length - 1], [x, y] = b && !b.dentro ? [(b.x - .5) * 3, -3] : b ? [(b.x - .5) * 3.4, Math.min(2.4, (b.y - .45) * 4)] : [0, 0]; olho.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`); };
+/* o olho segue o mouse em qualquer lugar da tela. No celular, olha por um instante para onde a pessoa tocou.
+   Moeda caindo vem antes, e sem mouse ele olha as moedas */
+let mira = null, soltaMira = 0, pedido = 0;
+const olhar = () => {
+  if (!olho) return; const b = bolas[bolas.length - 1]; let x = 0, y = 0;
+  if (b && !b.dentro) { x = (b.x - .5) * 3; y = -3; }
+  else if (mira) { const r = cofre.getBoundingClientRect(), dx = mira.x - r.left - r.width / 2, dy = mira.y - r.top - r.height * .4, d = Math.hypot(dx, dy) || 1, f = Math.min(1, d / (r.width * .6)); x = dx / d * f * 2; y = dy / d * f * (dy < 0 ? 3.4 : 2.4); }
+  else if (b) { x = (b.x - .5) * 3.4; y = Math.min(2.4, (b.y - .45) * 4); }
+  olho.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+};
+const mirar = p => { mira = p; if (!pedido && cv?.isConnected) pedido = requestAnimationFrame(() => { pedido = 0; if (cv?.isConnected) olhar(); }); };
+const seguir = ev => {
+  if (calmo.matches || (ev.type === 'pointermove' && ev.pointerType !== 'mouse')) return;
+  clearTimeout(soltaMira); mirar({ x: ev.clientX, y: ev.clientY }); if (ev.pointerType !== 'mouse') soltaMira = setTimeout(mirar, 1400, null);
+};
+addEventListener('pointermove', seguir, { passive: true }); addEventListener('pointerdown', seguir, { passive: true });
+document.documentElement.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') mirar(null); });
 const quadro = t => {
   if (!cv?.isConnected) { rodando = false; return; }
   const dt = Math.min(.034, (t - ult) / 1000 || .016); ult = t; resto += dt; while (resto >= .006) { passo(.006); resto -= .006; } voa(dt); pinta(); olhar();
