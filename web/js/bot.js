@@ -10,6 +10,7 @@ import { guardadoMes } from './dia.js';
 import { pixPessoas, comLimites, metaGuardar, separarPix, somaPorCategoria, reconhecer, limpo } from './gastos.js';
 import { quemPagou } from './automatico.js';
 import { comPessoas } from './estado.js';
+import { bancoDe } from './bandeiras.js';
 
 const CHAVE_BOT = 'tino-app:bot';
 
@@ -78,7 +79,7 @@ function porAviso(D, i) {
 }
 /* o nome do banco diz qual cartão é. Compra no crédito com um cartão só cadastrado é nele */
 export function cartaoDoAviso(cartoes, i) {
-  const b = limpo(i.banco || ''), c = b.length > 1 && cartoes.find(k => { const n = limpo(k.nome); return n.length > 1 && (` ${b} `.includes(` ${n} `) || ` ${n} `.includes(` ${b} `)); });
+  const b = limpo(i.banco || ''), c = b.length > 1 && cartoes.find(k => { const n = limpo(k.nome); return (k.banco && k.banco === bancoDe(b)) || n.length > 1 && (` ${b} `.includes(` ${n} `) || ` ${n} `.includes(` ${b} `)); });
   return c ? c.id : i.credito && !b && cartoes.length === 1 ? cartoes[0].id : null;
 }
 

@@ -4,6 +4,7 @@
    Cada parcela só vira gasto no dia dela. Até lá é compromisso: já sai do "quanto posso gastar" daquele mês. */
 import { soma, mesDe, addMes, diasEntre } from './calculos.js';
 import { limpo, pagouCheio } from './gastos.js';
+import { bancoDe } from './bandeiras.js';
 
 export const MAX_CARTOES = 12, MAX_COMPRAS = 200, MAX_PARCELAS = 48;
 const cent = v => Math.round(v * 100) / 100, p2 = n => String(n).padStart(2, '0');
@@ -62,7 +63,7 @@ export function fatura(D, c, mes) {
 }
 /* aberta: a que recebe a compra de hoje. fechada: a anterior, se ainda não foi paga (some 30 dias depois do vencimento: a pessoa só esqueceu de marcar) */
 export function situacaoCartao(D, c, hoje) {
-  const mes = mesFatura(c, hoje), aberta = fatura(D, c, mes), ant = fatura(D, c, addMes(mes, -1)), fechada = ant.total > .004 && !ant.paga && diasEntre(ant.vence, hoje) <= 30 ? ant : null;
+  const mes = mesFatura(c, hoje), aberta = fatura(D, c, mes), ant = fatura(D, c, addMes(mes, -1)), fechada = !c.semDatas && ant.total > .004 && !ant.paga && diasEntre(ant.vence, hoje) <= 30 ? ant : null;
   const ultima = Math.max(0, ...comprasDe(D).filter(p => p.cartao === c.id).map(p => entreMeses(mes, faturaDaParcela(c, p, p.n))));
   const proximas = Array.from({ length: ultima }, (_, i) => fatura(D, c, addMes(mes, i + 1))).filter(f => f.total > .004);
   const usado = cent((aberta.paga ? 0 : aberta.total) + (fechada?.total || 0) + soma(proximas.map(f => f.total)));
@@ -71,7 +72,7 @@ export function situacaoCartao(D, c, hoje) {
 /* faturas que vencem num mês, no mesmo formato das contas a pagar */
 export function faturasDoMes(D, mes, hoje) {
   return cartoesDe(D).map(c => {
-    const f = fatura(D, c, mes); if (f.total <= .004 && !f.paga) return null;
+    const f = fatura(D, c, mes); if (c.semDatas || f.total <= .004 && !f.paga) return null;
     const n = diasEntre(hoje, f.vence), paga = !!f.paga;
     return { c: { id: 'cartao:' + c.id, nome: `Fatura ${c.nome}`, valor: f.total, dia: c.vence, cat: 'parcelas', pagas: c.pagas || {}, cartao: c.id }, data: f.vence, n, valor: paga ? f.paga.valor : f.total, paga, fecha: f.fecha, estado: paga ? 'paga' : n < 0 ? 'atrasada' : n === 0 ? 'hoje' : n <= 3 ? 'perto' : 'depois' };
   }).filter(Boolean);
@@ -134,7 +135,7 @@ export function apagarCartao(D, id) {
 /* débito automático: no dia do vencimento a fatura fica paga. Só vale do dia em que foi ligado em diante. Devolve as que marcou */
 export function pagarSozinhas(D, hoje) {
   const L = [];
-  for (const c of cartoesDe(D)) if (c.auto) for (const mes of [addMes(mesDe(hoje), -1), mesDe(hoje)]) {
+  for (const c of cartoesDe(D)) if (c.auto && !c.semDatas) for (const mes of [addMes(mesDe(hoje), -1), mesDe(hoje)]) {
     const f = fatura(D, c, mes); if (f.paga || f.total <= .004 || f.vence > hoje || f.vence < (c.desde || hoje)) continue;
     c.pagas = { ...c.pagas, [mes]: { em: f.vence, valor: f.total } }; L.push({ c, mes });
   }
@@ -144,7 +145,7 @@ export function pagarSozinhas(D, hoje) {
 export function pagarPeloExtrato(D, pagos) {
   let n = 0;
   for (const p of pagos || []) {
-    const C = cartoesDe(D).flatMap(c => [-1, 0, 1].map(k => addMes(mesDe(p.data), k)).map(mes => ({ c, mes, f: fatura(D, c, mes) }))).filter(({ f }) => !f.paga && f.total > .004 && p.data >= f.fecha && diasEntre(f.vence, p.data) <= 15);
+    const C = cartoesDe(D).filter(c => !c.semDatas).flatMap(c => [-1, 0, 1].map(k => addMes(mesDe(p.data), k)).map(mes => ({ c, mes, f: fatura(D, c, mes) }))).filter(({ f }) => !f.paga && f.total > .004 && p.data >= f.fecha && diasEntre(f.vence, p.data) <= 15);
     const k = C.find(x => Math.abs(x.f.total - p.valor) < 1) || (cartoesDe(D).length === 1 && C.length === 1 && p.valor >= C[0].f.total ? C[0] : null);
     if (k) { k.c.pagas = { ...k.c.pagas, [k.mes]: { em: p.data, valor: p.valor } }; n++; }
   }
@@ -155,12 +156,22 @@ export function pagarPeloExtrato(D, pagos) {
 /* de qual cartão é: pelo nome do banco e, se não der, pelo dia em que vence */
 export function cartaoDaFatura(cartoes, d) {
   const b = limpo(d?.nome || ''), dia = d?.vence ? +d.vence.slice(8) : null;
-  return (b && cartoes.find(c => limpo(c.nome).includes(b))) || (dia && cartoes.find(c => c.vence === dia)) || null;
+  const id = bancoDe(d?.nome);
+  return (b && cartoes.find(c => limpo(c.nome).includes(b))) || (id && cartoes.find(c => c.banco === id)) || (dia && cartoes.find(c => !c.semDatas && c.vence === dia)) || null;
+}
+/* cartão cadastrado só pelo banco: fechar dia 1 faz a "fatura aberta" ser o que foi gasto neste mês. Nada vence nem é cobrado até a pessoa pôr os dias */
+export const SEM_DATAS = { fecha: 1, vence: 10, semDatas: true };
+export const fechaPorVence = v => v > 7 ? v - 7 : v + 23;
+/* a fatura chegou: os dias e o limite que faltavam entram sozinhos */
+export function completarCartao(c, novo) {
+  if (!c || !novo) return false; let mudou = false;
+  if (c.semDatas) { c.fecha = novo.fecha; c.vence = novo.vence; delete c.semDatas; mudou = true; } if (!c.limite && novo.limite) { c.limite = novo.limite; mudou = true; }
+  return mudou;
 }
 /* a fatura já diz quase tudo do cartão. Sem o dia de fechar escrito, vale 7 dias antes de vencer, o mais comum */
 export function cartaoPelaFatura(d) {
   if (!d?.vence) return null; const v = +d.vence.slice(8), [a, m] = d.vence.split('-').map(Number), x = new Date(a, m - 1, v - 7).getDate(), f = d.fecha && d.fecha !== v ? d.fecha : x;
-  return { nome: d.nome || 'Meu cartão', limite: d.limite || null, fecha: f, vence: v, certo: f === d.fecha };
+  return { nome: d.nome || 'Meu cartão', ...(bancoDe(d.nome) ? { banco: bancoDe(d.nome) } : {}), limite: d.limite || null, fecha: f, vence: v, certo: f === d.fecha };
 }
 
 /* "MAGALU - Parcela 3/6", "TENIS PARC 03/06", "LOJA 3 de 6": devolve { k, n, desc } ou null. Datas como 12/11 não passam: k tem de ser até n e precisa da palavra parcela, ou vir no fim com k menor ou igual a n */

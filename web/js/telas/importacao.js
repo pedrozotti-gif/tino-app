@@ -5,7 +5,7 @@ import { S, CORES_DESEJO } from '../estado.js';
 import { hojeISO, soma, diasEntre } from '../calculos.js';
 import * as G from '../gastos.js';
 import { abrirArquivo } from '../arquivos.js';
-import { ligarFatura, acertarDatas, cartaoDaFatura, cartaoPelaFatura, pagarPeloExtrato, MAX_CARTOES } from '../cartoes.js';
+import { ligarFatura, acertarDatas, cartaoDaFatura, cartaoPelaFatura, pagarPeloExtrato, completarCartao, MAX_CARTOES } from '../cartoes.js';
 
 /* PDF do banco costuma ter senha (quase sempre um pedaço do CPF). Ela é usada aqui e não fica guardada */
 function pedirSenha(errada) {
@@ -38,7 +38,7 @@ export async function lerArquivo(arquivo, cats, I = null) {
   const avisos = [...(I?.avisos || []), ...(x.diz ? [`Li ${fmt(x.diz.lido)} em compras e a fatura diz ${fmt(x.diz.total)}. Pode ser juros, saldo de outro mês ou uma linha que não deu para ler. Compare antes de guardar.`] : [])];
   /* de qual cartão é: o que a fatura diz; se ela é de um cartão que o Tino não conhece, ele cadastra */
   const conhecido = x.cartao ? cartaoDaFatura(S.D.cartoes, x.doCartao) : null, novo = x.cartao && !conhecido && S.D.pronto && S.D.cartoes.length < MAX_CARTOES && (x.doCartao?.nome || !S.D.cartoes.length) ? cartaoPelaFatura(x.doCartao) : null;
-  return { avisos, pagos: [...(I?.pagos || []), ...(x.pagos || [])], cartaoNovo: I?.cartaoNovo || novo, noCartao: I?.noCartao || (conhecido ? conhecido.id : novo ? 'novo' : S.D.cartoes.length === 1 ? S.D.cartoes[0].id : ''), cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
+  return { avisos, pagos: [...(I?.pagos || []), ...(x.pagos || [])], cartaoNovo: I?.cartaoNovo || novo, descrito: I?.descrito || (x.cartao ? cartaoPelaFatura(x.doCartao) : null), noCartao: I?.noCartao || (conhecido ? conhecido.id : novo ? 'novo' : S.D.cartoes.length === 1 ? S.D.cartoes[0].id : ''), cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
     caixinha: [...(I?.caixinha || []), ...G.soNovos(x.caixinha, [...S.D.guardados, ...(I?.caixinha || [])])], caixa: I?.caixa || S.D.caixinha || 'reserva', comeco: !!I?.comeco,
     fora, repetidos: (I?.repetidos || 0) + repetidos, de: I && I.de < x.de ? I.de : x.de, ate: I && I.ate > x.ate ? I.ate : x.ate, mapa: I?.mapa || {} };
 }
@@ -164,8 +164,8 @@ export function porNoCartao(D, lancamentos, cartao) {
 }
 /* cadastra o cartão que a fatura descreveu. Devolve o id para ligar as compras. Só dentro de mudou() */
 export function cartaoDaRevisao(D, I) {
-  if (I.noCartao !== 'novo') return I.noCartao; const c = I.cartaoNovo, id = novoId(); if (!c) return '';
-  D.cartoes.push({ id, nome: c.nome, limite: c.limite, fecha: c.fecha, vence: c.vence, cor: CORES_DESEJO[D.cartoes.length % CORES_DESEJO.length], antes: null, pagas: {} }); return id;
+  if (I.noCartao !== 'novo') { completarCartao(D.cartoes.find(k => k.id === I.noCartao), I.descrito); return I.noCartao; } const c = I.cartaoNovo, id = novoId(); if (!c) return '';
+  D.cartoes.push({ id, nome: c.nome, ...(c.banco ? { banco: c.banco } : {}), limite: c.limite, fecha: c.fecha, vence: c.vence, cor: CORES_DESEJO[D.cartoes.length % CORES_DESEJO.length], antes: null, pagas: {} }); return id;
 }
 export const faturasPagas = (D, I) => pagarPeloExtrato(D, I.pagos);
 export const rotuloGuardado = liquido;
