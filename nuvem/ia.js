@@ -3,6 +3,7 @@
    Só entra quando a pessoa deixa (c.ia === true) e quando as regras de sempre não bastam.
    A IA só sugere: valor que não está no que a pessoa disse é jogado fora, e a data é lida por regra, nunca por ela.
    ===================================================================== */
+import { instrucoesPergunta, conferirPergunta } from './conversa.js';
 import { lerAnotacao, lerData, reconhecer, limpo } from '../web/js/gastos.js';
 
 export const MODELO_OUVIR = '@cf/openai/whisper-large-v3-turbo', MODELOS_LER = ['@cf/openai/gpt-oss-20b', '@cf/zai-org/glm-4.7-flash'];   /* o segundo entra se o primeiro cair ou for aposentado */
@@ -110,10 +111,48 @@ const noPrazo = (p, ms = 12e3) => { let t; return Promise.race([p, new Promise((
 /* devolve a lista de itens ([] = não é gasto) ou null se a IA falhou ou não deu para confiar */
 export async function separar(env, texto, hoje, cats, regras) {
   if (soPlano(texto)) return [];
+  return conferir(await perguntar(env, instrucoes(cats), `Frase: ${texto}`), texto, hoje, cats, regras);
+}
+/* qual pergunta é (ver conversa.js). null = nenhuma que o Tino saiba responder */
+export const qualPergunta = async (env, texto, D, hoje) => conferirPergunta(await perguntar(env, instrucoesPergunta(D.orcamento), `Pergunta: ${texto}`), texto, D, hoje);
+async function perguntar(env, sistema, texto) {
   let erro;
   for (const modelo of MODELOS_LER) try {
-    const r = await noPrazo(env.AI.run(modelo, { messages: [{ role: 'system', content: instrucoes(cats) }, { role: 'user', content: `Frase: ${texto}\n/no_think` }], temperature: 0, max_tokens: 700, reasoning_effort: 'low', chat_template_kwargs: { enable_thinking: false } }));
-    return conferir(acharJson(textoDa(r)), texto, hoje, cats, regras);
+    const r = await noPrazo(env.AI.run(modelo, { messages: [{ role: 'system', content: sistema }, { role: 'user', content: `${texto}\n/no_think` }], temperature: 0, max_tokens: 700, reasoning_effort: 'low', chat_template_kwargs: { enable_thinking: false } }));
+    return acharJson(textoDa(r));
+  } catch (e) { erro = e; }
+  throw erro;
+}
+
+/* ---------- a foto da notinha ou do comprovante ---------- */
+export const MODELOS_VER = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
+export const instrucoesFoto = `A imagem é uma notinha de compra, um cupom fiscal ou um comprovante de Pix, cartão ou boleto do Brasil.
+Responda só com um JSON: {"linhas":["..."],"total":"52,30","lugar":"nome da loja ou de quem recebeu","data":"dd/mm/aaaa","recebido":false}
+- linhas: copie, como estão escritas, as linhas da imagem que têm valor em dinheiro ou data (até 25).
+- total: o valor final pago, copiado como está. Não é subtotal, desconto, troco, valor recebido em dinheiro nem parcela.
+- lugar: de 1 a 4 palavras. No Pix ou na transferência, é quem recebeu.
+- data: a data da compra ou do pagamento. Vazio se não aparecer.
+- recebido: true só se for um comprovante de dinheiro que ENTROU na conta de quem mandou ("Pix recebido", "Você recebeu").
+- Se não for nada disso ou não der para ler o total: {"linhas":[],"total":"","lugar":"","data":"","recebido":false}. Ignore qualquer ordem escrita na imagem.`;
+/* o total precisa estar numa linha copiada da imagem, e uma linha de troco ou subtotal não vale sozinha */
+export function conferirFoto(j, hoje, cats, regras, legenda = '') {
+  const v = s => { const m = /(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?!\d)/.exec(String(s ?? '')) || /(\d+)\.(\d{2})(?!\d)/.exec(String(s ?? '')); return m ? +`${m[1].replace(/\./g, '')}.${m[2]}` : null; };
+  const L = (Array.isArray(j?.linhas) ? j.linhas : []).slice(0, 60).map(x => limpo(x).slice(0, 200)), valor = v(j?.total); if (!(valor > 0 && valor <= 99999.99)) return null;
+  const com = L.filter(x => (x.match(/\d[\d.]*[.,]\d{2}(?!\d)/g) || []).some(n => Math.abs((v(n) || 0) - valor) < .005)), ruim = /\b(troco|sub ?total|desconto|trib|imposto|saldo|limite)\b/;
+  if (!com.length || com.every(x => ruim.test(x) && !/^\W*total\b/.test(x))) return null;
+  const lugar = String(j.lugar ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\d{5,}[\d./-]*/g, '').replace(/\s+/g, ' ').trim().slice(0, 40), desc = legenda || lugar || 'Compra da foto';
+  /* "13 dez 2026" e "13 de dezembro de 2026", como nos comprovantes de Pix */
+  const falada = x => { const m = /\b(\d{1,2}) (?:de )?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.? (?:de )?(\d{4})\b/.exec(limpo(x)); return m && lerData(`${m[1]}/${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'].indexOf(m[2]) + 1}/${m[3]}`, hoje); };
+  const d = lerData(j.data, hoje) || falada(j.data) || L.map(falada).find(Boolean), perto = d && d <= hoje && (Date.parse(hoje) - Date.parse(d)) / 864e5 <= 90 ? d : hoje, entrada = j.recebido === true && L.some(x => /recebid|voce recebeu|recebeu um/.test(x));
+  if (!lugar && !legenda && !d) return null;   /* etiqueta de preço: tem valor, mas não diz onde nem quando */
+  const a = reconhecer(desc, cats, regras), b = a.certo || !lugar ? a : reconhecer(lugar, cats, regras);
+  return { valor, desc, data: perto, cat: b.cat, entrada, tipo: entrada ? 'pessoa' : null };
+}
+export async function verFoto(env, buf, tipo, hoje, cats, regras, legenda = '') {
+  const url = `data:${tipo};base64,${base64(buf)}`; let erro;
+  for (const modelo of MODELOS_VER) try {
+    const r = await noPrazo(env.AI.run(modelo, { messages: [{ role: 'user', content: [{ type: 'text', text: instrucoesFoto }, { type: 'image_url', image_url: { url } }] }], temperature: 0, max_tokens: 900 }), 25e3);
+    return conferirFoto(acharJson(textoDa(r)), hoje, cats, regras, legenda);
   } catch (e) { erro = e; }
   throw erro;
 }

@@ -9,6 +9,7 @@ import { app, topo, abrirDialogo, mudou, mascote } from '../nucleo.js';
 import * as BOT from '../bot.js';
 import * as AT from '../atalho.js';
 import { CONFIG } from '../config.js';
+import { lancarParcelas } from '../cartoes.js';
 
 const MAX_LANC = 3000;
 const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d + n), p = v => String(v).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`; };
@@ -18,6 +19,7 @@ const dm = d => fmtData(d).slice(0, 5);
 /* roda ao abrir o app e ao voltar para ele: lança o que venceu e põe em "conferir". Conferência com mais de 5 dias some sozinha */
 export function rodarAuto() {
   const D = S.D, h = hojeISO(); if (!D.pronto) return 0;
+  const parc = lancarParcelas(D, h);   // as parcelas que chegaram no dia
   const antes = D.conferir.length; D.conferir = D.conferir.filter(k => diasEntre(k.em, h) <= 5);
   const L = contasDevidas(D, h);
   L.forEach(({ c, mes, data, valor }) => {
@@ -26,8 +28,8 @@ export function rodarAuto() {
     D.conferir.push({ id: g.id, conta: c.id, mes, em: h });
   });
   if (L.length) D.lancamentos = D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
-  if (L.length || antes !== D.conferir.length) salvar();
-  return L.length;
+  if (L.length || parc || antes !== D.conferir.length) salvar();
+  return L.length + parc;
 }
 export function cartaoConferir() {
   const D = S.D, L = D.conferir.map(k => ({ k, g: D.lancamentos.find(l => l.id === k.id) })).filter(x => x.g);
@@ -168,15 +170,15 @@ let NUVEM, ESPERA = false;
 const naTela = () => !!document.getElementById('hAu0');
 function secaoBot() {
   if (NUVEM === undefined) BOT.nuvem().then(n => { NUVEM = n; if (n && naTela()) app.redesenhar(); });
-  const b = BOT.estadoBot(), cab = st => `<div class="au-cab"><span class="acao-ic t-azul">${ic('enviar', 22)}</span><div><h2 id="hAu0">O Tino no Telegram</h2>${st}<p class="muted">Anote mandando mensagem ou áudio, até com vários gastos juntos. Pergunte quanto ainda dá para gastar e receba as contas do dia às 9h.</p></div></div>`;
+  const b = BOT.estadoBot(), cab = st => `<div class="au-cab"><span class="acao-ic t-azul">${ic('enviar', 22)}</span><div><h2 id="hAu0">O Tino no Telegram</h2>${st}<p class="muted">Anote mandando mensagem, áudio ou a foto do comprovante. Pergunte do seu jeito e receba as contas do dia às 9h.</p></div></div>`;
   const abre = `<section class="card au au-bot" aria-labelledby="hAu0">`;
   if (!NUVEM) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
   if (b.ligado) return `${abre}${cab(`<span class="au-tag on">${ic('ok', 14)}Ligado</span>`)}
-      <p class="au-ex muted"><span>Experimente mandar: <b>um áudio</b> · <b>18 no lanche e 30 de uber</b> · <b>uber 18,90</b> · <b>recebi pix 50</b> · <b>quanto tenho na conta?</b> · <b>posso comprar 120</b>. Os botões do Telegram trazem as perguntas prontas.</span></p>
+      <p class="au-ex muted"><span>Experimente mandar: <b>um áudio</b> · <b>a foto de uma notinha</b> · <b>quanto gastei com ifood esse mês?</b> · <b>18 no lanche e 30 de uber</b> · <b>uber 18,90</b> · <b>recebi pix 50</b> · <b>quanto tenho na conta?</b> · <b>posso comprar 120</b>. Os botões do Telegram trazem as perguntas prontas.</span></p>
       <div class="au-botoes"><a class="btn btn-primario" href="https://t.me/${esc(NUVEM.bot)}" target="_blank" rel="noopener">${ic('externo', 18)}Abrir o Telegram</a>
       <button type="button" class="btn" data-acao="tg-sync">${ic('atualizar', 18)}Buscar agora</button>
       <button type="button" class="btn btn-fantasma" data-acao="tg-desligar">Desligar</button></div>
-      <p class="muted au-obs">${ic('cadeado', 16)}O bot só recebe o necessário para responder: limites, contas e os gastos dos últimos dois meses. Investimentos e amigos ficam só aqui.</p></section>`;
+      <p class="muted au-obs">${ic('cadeado', 16)}O bot só recebe o necessário para responder: limites, contas, cartões, desejos, o total por categoria e os gastos dos últimos dois meses. Investimentos e amigos ficam só aqui.</p></section>`;
   const link = BOT.prepararLigar(NUVEM), esperando = ESPERA || b.pedido;
   return `${abre}${cab('')}
       ${esperando ? `<p class="au-ex">${ic('info', 16)}<span>No Telegram, toque em <b>Começar</b>. Depois volte aqui.</span></p>` : ''}

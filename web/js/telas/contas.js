@@ -6,16 +6,16 @@ import * as B from '../contas.js';
 import { topo, vazio, abas, abrirDialogo, mudou } from '../nucleo.js';
 import { chaveDe, catDe } from '../gastos.js';
 
-export const ABAS_GASTOS = [['gastos', 'Este mês'], ['contas', 'Contas a pagar'], ['raiox', 'Por categoria']];
+export const ABAS_GASTOS = [['gastos', 'Este mês'], ['contas', 'Contas a pagar'], ['cartoes', 'Cartão'], ['raiox', 'Por categoria']];
 const MAX_CONTAS = 60;
 const M = v => `<span class="m">${fmt0(v)}</span>`, dm = d => fmtData(d).slice(0, 5);
 const ESTADO = { paga: ['verde', 'Paga'], atrasada: ['vermelho', 'Venceu'], hoje: ['amarelo', 'Vence hoje'], perto: ['amarelo', ''], depois: ['cinza', ''] };
 const selo = x => { const [cor, t] = ESTADO[x.estado]; return `<span class="selo ${cor}">${t || (x.n === 1 ? 'Amanhã' : `Em ${x.n} dias`)}</span>`; };
-const botao = x => x.paga
+const botao = x => x.c.compra ? '<small class="muted">entra sozinha</small>' : x.c.cartao ? (x.paga ? `<button type="button" class="link" data-acao="fatura-desfaz" data-id="${x.c.cartao}" data-mes="${mesDe(x.data)}" aria-label="Desmarcar ${esc(x.c.nome)}">Desmarcar</button>` : x.n <= 3 || x.fecha <= hojeISO() ? `<button type="button" class="btn ${x.n <= 3 ? 'btn-primario' : ''}" data-acao="fatura-paguei" data-id="${x.c.cartao}" data-mes="${mesDe(x.data)}" aria-label="Paguei: ${esc(x.c.nome)}">Paguei</button>` : '<small class="muted">ainda aberta</small>') : x.paga
   ? (Object.hasOwn(x.c.pagas, mesDe(x.data)) ? `<button type="button" class="link" data-acao="conta-desfaz" data-id="${x.c.id}" data-mes="${mesDe(x.data)}" aria-label="Desmarcar ${esc(x.c.nome)}">Desmarcar</button>` : '<small class="muted">veio dos gastos</small>')
   : `<button type="button" class="btn ${x.n <= 3 ? 'btn-primario' : ''}" data-acao="conta-paguei" data-id="${x.c.id}" data-mes="${mesDe(x.data)}" aria-label="Paguei: ${esc(x.c.nome)}">Paguei</button>`;
 const item = x => `<li class="${x.paga ? 'paga' : ''}"><span class="ct-dia" aria-hidden="true"><b>${+x.data.slice(8)}</b>${nomeMes(x.data).slice(0, 3)}</span>
-  <button type="button" class="ct-nome" data-acao="conta-editar" data-id="${x.c.id}" aria-label="Editar: ${esc(x.c.nome)}, dia ${+x.data.slice(8)}"><strong>${esc(x.c.nome)}</strong><small>${esc(catDe(x.c.cat, S.D.orcamento).nome)}</small></button>
+  ${x.c.cartao || x.c.compra ? `<button type="button" class="ct-nome" data-ir="cartoes" aria-label="Ver ${esc(x.c.nome)} em Cartão, dia ${+x.data.slice(8)}"><strong>${esc(x.c.nome)}</strong><small>${x.c.cartao ? 'Cartão de crédito' : 'Parcela'}</small></button>` : `<button type="button" class="ct-nome" data-acao="conta-editar" data-id="${x.c.id}" aria-label="Editar: ${esc(x.c.nome)}, dia ${+x.data.slice(8)}"><strong>${esc(x.c.nome)}</strong><small>${esc(catDe(x.c.cat, S.D.orcamento).nome)}</small></button>`}
   ${selo(x)}<strong class="ct-v m">${fmt(x.valor)}</strong><span class="ct-ac">${botao(x)}</span></li>`;
 
 /* o calendário é só um desenho: a lista abaixo diz tudo para quem usa leitor de tela */
@@ -40,9 +40,9 @@ const btnSaldo = (classe = 'btn') => `<button type="button" class="${classe}" da
 export function vContas() {
   const D = S.D, h = hojeISO(), L = B.contasDoMes(D, mesDe(h), h), r = resumoContas(h), A = r.A, achadas = B.acharContas(D, h);
   const nova = `<button type="button" class="btn" data-acao="conta-nova">${ic('mais', 18)}Nova conta</button>`;
-  const cab = topo('Meus gastos', 'O que vence e quanto sobra até o salário', D.contas.length ? nova : '') + abas(ABAS_GASTOS, 'contas', 'Meus gastos');
+  const cab = topo('Meus gastos', 'O que vence e quanto sobra até o salário', D.contas.length || D.cartoes.length ? nova : '') + abas(ABAS_GASTOS, 'contas', 'Meus gastos');
   const faixa = achadas.length ? `<div class="lembrete">${ic('lista', 20)}<div><strong>${achadas.length === 1 ? '1 conta se repete' : `${achadas.length} contas se repetem`} nos seus gastos</strong><p>Confira e o Tino passa a avisar antes de vencer.</p></div><div class="lembrete-ac"><button type="button" class="btn" data-acao="contas-achadas">Conferir</button></div></div>` : '';
-  if (!D.contas.length) return `${cab}${faixa}<section class="card">${vazio('fechar', 'Nenhuma conta cadastrada', 'Coloque aluguel, luz, internet e o que mais vence todo mês. O Tino avisa antes e mostra quanto sobra até o salário.', `<button type="button" class="btn btn-primario" data-acao="conta-nova">${ic('mais', 18)}Cadastrar a primeira</button>`)}</section>`;
+  if (!D.contas.length && !L.length && !A.abertas.length) return `${cab}${faixa}<section class="card">${vazio('fechar', 'Nenhuma conta cadastrada', 'Coloque aluguel, luz, internet e o que mais vence todo mês. O Tino avisa antes e mostra quanto sobra até o salário.', `<button type="button" class="btn btn-primario" data-acao="conta-nova">${ic('mais', 18)}Cadastrar a primeira</button>`)}</section>`;
   const st = (t, x) => `<div><dt>${t}</dt><dd class="m">${x}</dd></div>`, prox = A.abertas.filter(x => mesDe(x.data) > mesDe(h)), pagas = L.filter(x => x.paga), ab = L.filter(x => !x.paga);
   return `${cab}${faixa}<div class="grid entrar contas-tela">
     <section class="card cartao-roxo s7 vivo-heroi" aria-labelledby="h-ct"><h2 id="h-ct" class="rotulo">${r.rot}</h2><div class="valor-heroi"><span class="m">${fmt0(r.v)}</span></div><p class="heroi-frase">${r.x}</p>
@@ -55,7 +55,7 @@ export function vContas() {
 /* no painel: o número e as três próximas */
 export function cartaoContas() {
   const D = S.D, cab = `<div class="card-cab"><h2 id="h-contas">Contas a vencer</h2><button type="button" class="link" data-ir="contas">Todas ${ic('seta', 16)}</button></div>`;
-  if (!D.contas.length) return cab + vazio('fechar', 'O que vence este mês?', 'Cadastre as contas fixas e o Tino avisa antes.', '<button type="button" class="btn" data-acao="conta-nova">Cadastrar</button>');
+  if (!D.contas.length && !B.ateReceber(D, hojeISO()).abertas.length) return cab + vazio('fechar', 'O que vence este mês?', 'Cadastre as contas fixas e o Tino avisa antes.', '<button type="button" class="btn" data-acao="conta-nova">Cadastrar</button>');
   const r = resumoContas(), L = r.A.abertas.slice(0, 3);
   return `${cab}<div class="pn-contas"><div><span class="rotulo">${r.rot}</span><p class="vivo-num"><strong class="m numero ${r.neg ? 'neg' : ''}">${fmt0(r.v)}</strong></p><p class="muted pequeno">${r.x}</p>${r.A.sobra == null ? btnSaldo('link') : ''}</div>
     ${L.length ? `<ul class="contas curta">${L.map(item).join('')}</ul>` : `<p class="tudo-ok pos">${ic('ok', 18)}Nada a pagar ${r.A.recebe ? 'até o salário' : 'até o fim do mês'}.</p>`}</div>`;
@@ -117,7 +117,7 @@ function salvarSaldo(f) {
   if (dia != null && !diaOk(dia)) e['sd-dia'] = 'Um dia de 1 a 31.';
   if (mostrarErros(f, e)) return;
   const h = hojeISO();   /* os gastos de hoje já anotados já saíram desse saldo */
-  mudou('Saldo atualizado. O Hoje agora conta com ele.', () => { S.D.caixa = { valor: v, em: h, ja: [...S.D.lancamentos, ...(S.D.entradas || [])].filter(l => l.data === h).map(l => l.id) }; S.D.plano.diaAporte = dia; });
+  mudou('Saldo atualizado. O Hoje agora conta com ele.', () => { S.D.caixa = { valor: v, em: h, ja: [...[...S.D.lancamentos, ...(S.D.entradas || [])].filter(l => l.data === h).map(l => l.id), ...S.D.cartoes.flatMap(c => Object.entries(c.pagas).filter(([, p]) => p.em === h).map(([m]) => `fatura-${c.id}-${m}`))] }; S.D.plano.diaAporte = dia; });
 }
 export function abrirAchadas() {
   const L = B.acharContas(S.D, hojeISO()); if (!L.length) return toast('Não achei contas que se repetem.', 'erro');

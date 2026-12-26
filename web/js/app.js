@@ -41,8 +41,11 @@ import { hojeISO } from './calculos.js';
 import { CONFIG } from './config.js';
 import * as BK from './telas/backup.js';
 import * as CF from './cofre.js';
+import * as CC from './telas/cartoes.js';
+import * as DO from './telas/dois.js';
+import { sincronizarDois } from './dois.js';
 
-const TELAS = { onde: OG.vOnde, painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, auto: AU.vAuto, vazamentos: VZ.vVazamentos, salario: VI.vSalario, futuro: VI.vFuturo, desafios: VI.vDesafios, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, planogastos: PG.vPlanoGastos, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+const TELAS = { onde: OG.vOnde, painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, dois: DO.vDois, auto: AU.vAuto, vazamentos: VZ.vVazamentos, salario: VI.vSalario, futuro: VI.vFuturo, desafios: VI.vDesafios, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, cartoes: CC.vCartoes, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, planogastos: PG.vPlanoGastos, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
@@ -74,7 +77,7 @@ function desenhar(animar) {
   $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg) + (COM_AVISO.has(atual) ? avisoLegal() : '');
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
-  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') { H.depoisHoje(animar); OF.depoisHoje(); } setTimeout(DS.talvezConvite, 0); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') { H.depoisHoje(animar); OF.depoisHoje(); } setTimeout(DS.talvezConvite, 0); setTimeout(DO.talvezConviteDois, 0); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
@@ -216,7 +219,7 @@ document.addEventListener('click', ev => {
   if (ev.target.id === 'dialogo') return apertou === ev.target && fecharDialogo();
   if (!b) return;
   if (b.dataset.ir) { ev.preventDefault(); return app.irPara(b.dataset.ir, b.dataset.arg || null); }
-  (ACOES[b.dataset.acao] || BK.ACOES[b.dataset.acao])?.(b);
+  (ACOES[b.dataset.acao] || CC.ACOES[b.dataset.acao] || DO.ACOES[b.dataset.acao] || BK.ACOES[b.dataset.acao])?.(b);
 });
 function fecharMais() { const f = $('#folhaMais'); if (f && !f.hidden) { f.hidden = true; $('[data-acao="nav-mais"]').setAttribute('aria-expanded', 'false'); return true; } return false; }
 document.addEventListener('keydown', ev => {
@@ -236,7 +239,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (DS.ENVIOS[f.dataset.form] || BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (CC.ENVIOS[f.dataset.form] || DO.ENVIOS[f.dataset.form] || DS.ENVIOS[f.dataset.form] || BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;
@@ -268,7 +271,7 @@ document.addEventListener('change', async ev => {
   if (PG.mudouCampo(t)) return;
   if (['imp', 'ent', 'trab', 'caixa'].some(k => t.dataset?.[k] !== undefined)) { E.mexeuImportacao(); P.mexeuNaRevisao(); }
   if (t.dataset?.novo) setTimeout(() => { if (t.isConnected) P.salvarNovo(t); });   // espera o foco ir para o próximo campo
-  if (t.id === 'an-cat') E.mexeuAnotar(t);
+  if (t.id === 'an-cat' || t.id === 'an-cartao') E.mexeuAnotar(t);
   if (t.id === 'aj-caixinha') mudou(t.value === 'dia' ? 'Caixinha como dinheiro do dia a dia: não conta mais como guardado.' : 'Caixinha como reserva: conta como guardado.', () => { S.D.caixinha = t.value; });
   if (t.name === 'banco') X.escolherBanco(t.value);
   if (['extrato', 'x-extrato', 'g-extrato'].includes(t.id) && t.files[0]) {
@@ -296,7 +299,7 @@ document.addEventListener('focusin', rosca(true)); document.addEventListener('fo
 /* ---------- janela ---------- */
 addEventListener('popstate', ev => {
   if (!S.D.pronto) { fecharDialogo(); K.irComeco(ev.state?.q); return desenhar(true); }
-  const at = atalhoDoEndereco();
+  DO.guardarConviteDoisDoEndereco(); const at = atalhoDoEndereco();
   fecharDialogo(); P.largarPlano(); lerEndereco(); desenhar(true); if (at) at();
 });
 let tr, larg = innerWidth;
@@ -308,7 +311,7 @@ addEventListener('storage', ev => { if (ev.key === CONFIG.chaveDados) { carregar
 if (lerPref('privado')) document.body.classList.add('privado');
 if (lerPref('menu') === 'fechado') document.body.classList.add('menu-fechado');
 $('#marca').innerHTML = simbolo('l') + palavra;
-DS.guardarConviteDoEndereco(); T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
+DS.guardarConviteDoEndereco(); DO.guardarConviteDoisDoEndereco(); T.ligarTutorial(); carregar(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
 /* tino/#exemplo abre com dados inventados (demonstração e testes), como o antigo botão da tela inicial */
 if (location.hash === '#exemplo' && !S.D.pronto) trocarTudo(exemplo(), '');
 if (S.movidas) toast(`${S.movidas === 1 ? 'Um envio para corretora que estava como gasto agora conta' : `${S.movidas} envios para corretora que estavam como gasto agora contam`} como investido.`);
@@ -324,6 +327,9 @@ const syncCofre = () => { if (CF.cofreLigado() && document.visibilityState === '
 CF.quandoMudarDeFora(() => { if (document.querySelector('dialog[open]') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return; app.redesenhar(); toast('Chegaram mudanças do outro aparelho.', 'ok'); });
 CF.ouvintes.add(() => { if (S.D.pronto) renderNav(); });
 syncCofre(); setInterval(syncCofre, 60e3);
+/* Tino a dois: o mesmo ritmo do backup */
+const syncDois = () => { if (S.D.dois && document.visibilityState === 'visible') sincronizarDois(); };
+syncDois(); setInterval(syncDois, 60e3); document.addEventListener('visibilitychange', syncDois);
 document.addEventListener('visibilitychange', syncCofre);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AU.rodarAuto() && atual === 'painel' && !document.querySelector('dialog[open]')) app.redesenhar(); });
 /* instalar como app: Chrome e Edge avisam que dá; o botão fica na tela Atalho e Telegram */

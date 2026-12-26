@@ -4,12 +4,14 @@ import { hojeISO, mesDe, addMes, diasEntre, soma, aporteDoMes, resumoMes, isoDe 
 import { mesAoVivo, ehFixa, metaGuardar, catDe, guardadoNoMes, pixPessoas, pixEntre } from './gastos.js';
 import { rendaDoMes } from './vida.js';
 import { ateReceber } from './contas.js';
+import { parcelasDoMes } from './cartoes.js';
 
 const cent = v => Math.round(v * 100) / 100;
 const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 export const diaMais = (iso, n) => { const [a, m, d] = iso.split('-').map(Number); return isoDe(new Date(a, m - 1, d + n)); };
-const variavel = (D, l) => !ehFixa(D, l.cat);
+/* da 2ª parcela em diante já estava combinado: não é gasto daquele dia */
+const variavel = (D, l) => !ehFixa(D, l.cat) && !(l.parc && l.parc[0] > 1);
 export const doDia = (D, dia) => cent(soma(D.lancamentos.filter(l => l.data === dia && variavel(D, l)).map(l => l.valor)));
 
 /* As contas fixas do mês: o que a pessoa respondeu no começo ou, sem resposta, as contas a vencer cadastradas */
@@ -18,6 +20,9 @@ export function fixasDoMes(D) {
   const c = soma(D.contas.map(x => x.valor));
   return c > 0 ? cent(c) : null;
 }
+
+/* as parcelas do mês, já lançadas ou não. A 1ª parcela de uma compra em categoria do dia a dia fica fora: ela já conta como gasto do dia */
+export const parcelasNovas = (D, mes) => cent(soma(parcelasDoMes(D, mes).filter(x => !(x.lancada && x.k === 1 && !ehFixa(D, x.p.cat))).map(x => x.valor)));
 
 /* o que já foi guardado no mês: o maior entre a Carteira e o extrato, para não contar duas vezes.
    O bot não tem a Carteira: recebe o número pronto em D.guardadoMes */
@@ -30,17 +35,17 @@ export const guardadoMes = (D, mes) => D.guardadoMes?.[mes] ?? cent(Math.max(D.m
    3. Sem eles, o pote: o que ganha, menos o que o plano guarda, menos as contas fixas. Também é o combinado. */
 export function poteDoDia(D, hoje = hojeISO()) {
   const v = mesAoVivo(D, hoje), { mes, dia, desde } = v, gHoje = doDia(D, hoje);
-  let { dias, restam } = v, modo = null, pote = null, pode = null, conta = null, inicio = desde;
+  let { dias, restam } = v, parcelas = v.parcelas, modo = null, pote = null, pode = null, conta = null, inicio = desde;
   const A = D.caixa ? ateReceber(D, hoje) : null;
   if (A?.saldo && !A.saldo.velho) {
     modo = 'saldo';
     const meta = metaGuardar(D, mes), guardar = cent(Math.max(0, meta - guardadoMes(D, mes)));
-    pode = cent(A.saldo.valor - A.falta - guardar);
+    pode = cent(A.saldo.valor - A.falta - A.noCartao - guardar);
     restam = A.dias;
     /* desde o dia do saldo: o que dava naquele dia, para o ritmo e o limite de um dia */
-    const gDepois = cent(D.caixa.valor - A.saldo.valor);
+    const gDepois = cent(D.caixa.valor - A.saldo.valor - A.saldo.faturas + A.noCartao);
     pote = cent(pode + gDepois); dias = restam + diasEntre(D.caixa.em, hoje); inicio = 1;
-    conta = { saldo: A.saldo.valor, em: D.caixa.em, contas: A.falta, nContas: A.abertas.length, guardar, recebe: A.recebe, fim: A.fim };
+    conta = { saldo: A.saldo.valor, em: D.caixa.em, contas: A.falta, nContas: A.abertas.length, noCartao: A.noCartao, guardar, recebe: A.recebe, fim: A.fim };
   } else if (v.porDia != null) {
     modo = 'limites';
     const lVar = soma(v.cats.filter(x => !x.fixa).map(x => x.limite));
@@ -54,11 +59,12 @@ export function poteDoDia(D, hoje = hojeISO()) {
       const cheio = Math.max(0, renda - (D.plano.aporteMensal || 0) - fixas);
       pote = cent(desde > 1 ? cheio * (dias - desde + 1) / dias : cheio);
       const gVar = soma(D.lancamentos.filter(l => mesDe(l.data) === mes && variavel(D, l)).map(l => l.valor));
-      pode = cent(pote - gVar + pixPessoas(D, mes).desconto);   // o Pix que voltou não é gasto
+      parcelas = parcelasNovas(D, mes);
+      pode = cent(pote - gVar - parcelas + pixPessoas(D, mes).desconto);   // o Pix que voltou não é gasto
     }
   }
   const limDia = modo ? Math.max(0, pote) / Math.max(1, dias - inicio + 1) : null;
-  const r = { modo, conta, velho: !!A?.saldo?.velho, mes, dia, dias, restam, pote, pode, gastoHoje: gHoje, porDia: null, amanha: null, limDia, limiteHoje: null, estado: 'sem', ritmo: null, semana: semana(D, hoje, limDia) };
+  const r = { modo, conta, parcelas: modo === 'saldo' ? 0 : parcelas, velho: !!A?.saldo?.velho, mes, dia, dias, restam, pote, pode, gastoHoje: gHoje, porDia: null, amanha: null, limDia, limiteHoje: null, estado: 'sem', ritmo: null, semana: semana(D, hoje, limDia) };
   if (!modo) return r;
   r.porDia = Math.max(0, pode / restam);
   r.amanha = restam > 1 ? Math.max(0, pode) / (restam - 1) : null;   // null: amanhã já é outro mês
@@ -270,8 +276,8 @@ export function mesEmNumeros(D, hoje = hojeISO()) {
   /* o que a pessoa registrou na Carteira ou o que o extrato mostrou indo para investimento: o maior, para não contar duas vezes */
   const guardou = guardadoMes(D, mes), meta = metaGuardar(D, mes), k = P.conta, ate = k?.recebe ? `até dia ${+k.recebe.slice(8)}` : 'até o fim do mês';
   const conta = !P.modo ? [] : P.modo === 'saldo'
-    ? [['Na conta agora', k.saldo], ...(k.contas > .005 ? [[`Menos contas que vencem ${ate}`, -k.contas]] : []), ...(k.guardar > .005 ? [['Menos o que falta guardar no mês', -k.guardar]] : []), [`Livre ${ate}`, P.pode, 'soma']]
-    : [...(P.modo === 'pote' ? [['Entra no mês (o que você disse no plano)', renda], ['Menos o que você guarda', -meta], ['Menos as contas do mês', -(fixasDoMes(D) || 0)], ['Combinado pro dia a dia', P.pote, 'soma']] : [['Combinado no plano pro dia a dia (seus limites)', P.pote, 'soma']]), ['Menos o que já gastou no dia a dia', -cent(Math.max(0, P.pote - P.pode))], [P.pode < -.5 ? 'Passou do combinado' : 'Sobra do combinado', P.pode, 'soma']];
+    ? [['Na conta agora', k.saldo], ...(k.contas > .005 ? [[`Menos contas que vencem ${ate}`, -k.contas]] : []), ...(k.guardar > .005 ? [['Menos o que falta guardar no mês', -k.guardar]] : []), ...(k.noCartao > .005 ? [['Menos o que passou no cartão e vence depois', -k.noCartao]] : []), [`Livre ${ate}`, P.pode, 'soma']]
+    : [...(P.modo === 'pote' ? [['Entra no mês (o que você disse no plano)', renda], ['Menos o que você guarda', -meta], ['Menos as contas do mês', -(fixasDoMes(D) || 0)], ['Combinado pro dia a dia', P.pote, 'soma']] : [['Combinado no plano pro dia a dia (seus limites)', P.pote, 'soma']]), ...(P.parcelas > .005 ? [['Menos as parcelas do mês', -P.parcelas]] : []), ['Menos o que já gastou no dia a dia', -cent(Math.max(0, P.pote - P.pode - P.parcelas))], [P.pode < -.5 ? 'Passou do combinado' : 'Sobra do combinado', P.pode, 'soma']];
   return { P, mes, entrou, gastou, fixas, guardou, meta, pode: P.modo ? P.pode : null, porDia: P.modo ? P.limiteHoje : null, hoje: P.modo ? Math.max(0, P.limiteHoje - P.gastoHoje) : null, conta };
 }
 

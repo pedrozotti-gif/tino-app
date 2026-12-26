@@ -1,4 +1,6 @@
 /* Meus gastos: "Este mês" (anotar, importar e acompanhar ao vivo) e "Por categoria" (para onde vai, e se, fôlego, assinaturas e comparação). */
+import { caixaDois } from './dois.js';
+import { compartilhado } from '../dois.js';
 import { $, $$, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtN, fmtPp, fmtData, cap, nomeMes, plural, novoId, toast } from '../util.js';
 import { S, MAX_LANC, comPessoas } from '../estado.js';
 import { hojeISO, mesDe, soma } from '../calculos.js';
@@ -7,7 +9,7 @@ import * as G from '../gastos.js';
 import { topo, vazio, abas, termo, minhaCarteira, abrirDialogo, mudou } from '../nucleo.js';
 import { respostasVivas, classeReserva, gravarGuia } from '../guia.js';
 import { listaPesadas } from './gastosplano.js';
-import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, rotuloGuardado } from './importacao.js';
+import { lerArquivo, lerEscolhas, fecharRevisao, revisaoHtml, mexeuRevisao, rotuloGuardado, porNoCartao } from './importacao.js';
 import { meses as emMeses } from './plano.js';
 import { ABAS_GASTOS } from './contas.js';
 import { ACEITA, faixaLembrete } from './extrato.js';
@@ -15,6 +17,8 @@ import { deSempre } from '../dores.js';
 import { registrarEntrada } from './vida.js';
 import { mesEmNumeros } from '../dia.js';
 import { planoVelho } from '../planogastos.js';
+import { lerCartao, registrarCompra, valorParcela, MAX_COMPRAS } from '../cartoes.js';
+import { opcoesCartao } from './cartoes.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`, ABAS = ABAS_GASTOS;
 const emOrdem = l => [...l].sort((a, b) => a.data.localeCompare(b.data));
@@ -64,7 +68,7 @@ const barras = v => {
 const itemLanc = l => { const c = G.catDe(l.cat, S.D.orcamento); return `<li><button type="button" class="mov" data-acao="lanc-editar" data-id="${l.id}" aria-label="Editar: ${esc(l.desc || c.nome)}, ${fmt(l.valor)}"><span class="mov-ic lanc-ic"><i class="bola" style="background:var(--${c.cor})"></i></span><span class="mov-nome"><strong>${esc(l.desc || c.nome)}</strong><small>${esc(c.nome)}</small></span><span class="mov-val"><strong class="m">${fmt(l.valor)}</strong><small>${l.bruto ? `de <span class="m">${fmt(l.bruto)}</span> · ` : ''}${fmtData(l.data).slice(0, 5)}</small></span></button></li>`; };
 
 const formAnotar = () => `<form data-form="anotar" class="anotar" novalidate>${chipsSempre()}${campo({ id: 'an-txt', rotulo: 'O que você gastou?', ph: 'Ex.: 30 mercado', dica: 'escreva do seu jeito: "ontem uber 18,90"', attrs: 'maxlength="100" enterkeyhint="done"' })}
-    ${seletor({ id: 'an-cat', rotulo: 'Categoria', opcoes: [['', 'O Tino reconhece'], ...optsCat()] })}<p class="an-previa" id="anPrevia" role="status"></p><button type="submit" class="btn btn-primario">${ic('mais', 18)}Anotar</button><button type="button" class="link an-colar" data-acao="colar">${ic('copiar', 16)}Tem o aviso do banco? Cole aqui</button></form>`;
+    ${seletor({ id: 'an-cat', rotulo: 'Categoria', opcoes: [['', 'O Tino reconhece'], ...optsCat()] })}${S.D.cartoes.length ? seletor({ id: 'an-cartao', rotulo: 'Pagou com', opcoes: opcoesCartao() }) : ''}<p class="an-previa" id="anPrevia" role="status"></p><button type="submit" class="btn btn-primario">${ic('mais', 18)}Anotar</button><button type="button" class="link an-colar" data-acao="colar">${ic('copiar', 16)}Tem o aviso do banco? Cole aqui</button></form>`;
 /* os de sempre: um toque anota (valor fixo) ou preenche o nome (valor que varia) */
 let SEMPRE = [];
 /* nome curto no botão: "Pix para Maria Clara Casagrande" vira "Pix Maria Clara" (o nome inteiro fica no aria-label e no gasto) */
@@ -82,12 +86,15 @@ export function usarSempre(i) {
   });
 }
 let catMexida = false;   // a pessoa escolheu a categoria, em vez de aceitar a reconhecida
-const lerAn = () => G.lerAnotacao($('#an-txt').value, hojeISO(), S.D.orcamento, S.D.regrasGasto);
+let cartaoMexido = false;
+/* "tênis 300 em 6x no nubank": tira o cartão e as parcelas do texto e lê o resto como sempre */
+const lerAn = () => { const k = lerCartao($('#an-txt').value, S.D.cartoes); return { ...G.lerAnotacao(k.texto, hojeISO(), S.D.orcamento, S.D.regrasGasto), n: k.n, cartao: k.cartao }; };
 export function mexeuAnotar(t) {
   if (t.id === 'an-cat') catMexida = !!t.value;
-  const a = lerAn(), cat = catMexida ? $('#an-cat').value : a.cat;
+  if (t.id === 'an-cartao') cartaoMexido = true;
+  const a = lerAn(), cat = catMexida ? $('#an-cat').value : a.cat, cc = $('#an-cartao'); if (cc && !cartaoMexido) cc.value = a.cartao || '';
   if (!catMexida) $('#an-cat').value = a.valor && a.desc ? a.cat : '';
-  $('#anPrevia').innerHTML = a.valor ? `${ic('ok', 16)}<span><strong class="m">${fmt(a.valor)}</strong> em ${esc(G.catDe(cat, S.D.orcamento).nome)}, ${a.data === hojeISO() ? 'hoje' : fmtData(a.data).slice(0, 5)}</span>` : '';
+  $('#anPrevia').innerHTML = a.valor ? `${ic('ok', 16)}<span><strong class="m">${fmt(a.valor)}</strong> em ${a.n > 1 ? `${a.n}x de <span class="m">${fmt(valorParcela({ valor: a.valor, n: a.n }, a.n))}</span>` : esc(G.catDe(cat, S.D.orcamento).nome)}, ${a.data === hojeISO() ? 'hoje' : fmtData(a.data).slice(0, 5)}</span>` : '';
 }
 function anotar(f) {
   const a = lerAn(), sel = $('#an-cat').value, e = {};
@@ -95,15 +102,16 @@ function anotar(f) {
   if (/^\s*(recebi|ganhei|caiu|entrou)\b/i.test($('#an-txt').value) && a.valor > 0 && a.valor <= 1e8 && a.data <= hojeISO()) return registrarEntrada(a.valor, a.desc.replace(/^(recebi|ganhei|caiu|entrou)\s*/i, ''), a.data, G.tipoEntrada($('#an-txt').value));
   if (!a.valor) e['an-txt'] = 'Faltou o valor. Ex.: 30 mercado'; else if (a.valor > 1e7) e['an-txt'] = 'Confira o valor.'; else if (a.data > hojeISO()) e['an-txt'] = 'Essa data ainda não chegou.';
   if (mostrarErros(f, e)) return;
-  const cat = catMexida && sel ? sel : a.cat, c = G.catDe(cat, S.D.orcamento), k = G.chaveDe(a.desc); catMexida = false;
+  const cat = catMexida && sel ? sel : a.cat, c = G.catDe(cat, S.D.orcamento), k = G.chaveDe(a.desc), noCartao = $('#an-cartao') ? $('#an-cartao').value || null : a.cartao, mexeu = catMexida; catMexida = false; cartaoMexido = false;
+  if (a.n > 1) { if (S.D.compras.length >= MAX_COMPRAS) return toast('Você chegou ao limite de compras parceladas.', 'erro'); mudou(`${a.desc || 'Compra'}: ${a.n}x de ${fmt(valorParcela({ valor: a.valor, n: a.n }, a.n))}.`, () => registrarCompra(S.D, { id: novoId(), desc: a.desc, valor: a.valor, n: a.n, data: a.data, cat: c.id, cartao: noCartao, catFixa: mexeu }, hojeISO())); return $('#an-txt')?.focus({ preventScroll: true }); }
   mudou(`${fmt(a.valor)} em ${c.nome}.`, () => {
     if (k && cat !== a.cat) S.D.regrasGasto[k] = cat;
-    S.D.lancamentos = emOrdem([...S.D.lancamentos, { id: novoId(), data: a.data, valor: a.valor, cat: c.id, desc: a.desc, origem: 'mao' }]).slice(-MAX_LANC);
+    S.D.lancamentos = emOrdem([...S.D.lancamentos, { id: novoId(), data: a.data, valor: a.valor, cat: c.id, desc: a.desc, origem: 'mao', ...(noCartao ? { cartao: noCartao } : {}) }]).slice(-MAX_LANC);
   });
   $('#an-txt')?.focus({ preventScroll: true });
 }
 export function abrirAnotar(txt = '') {
-  catMexida = false; abrirDialogo('Anotar um gasto', 'O Tino reconhece a categoria pelo que você escreve.', formAnotar());
+  catMexida = false; cartaoMexido = false; abrirDialogo('Anotar um gasto', 'O Tino reconhece a categoria pelo que você escreve.', formAnotar());
   const c = $('#an-txt'); if (txt && c) { c.value = txt; mexeuAnotar(c); c.setSelectionRange(c.value.length, c.value.length); }
 }
 
@@ -119,14 +127,14 @@ function cartaoGuardado(mes) {
   return card('gua', `${rot} em ${nomeMes(mes)}`, `<p class="gua-v m">${fmt0(v)}</p><p class="muted">Não conta como gasto: o dinheiro continua seu. É o que você aplicou menos o que resgatou.</p><ul class="lista-gua">${Object.entries(por).filter(([, x]) => Math.abs(x) >= .5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6).map(([k, x]) => `<li><span>${esc(k)}</span><strong class="m ${x < 0 ? 'neg' : 'pos'}">${x < 0 ? '−' : '+'}${fmt(Math.abs(x))}</strong></li>`).join('')}</ul>${total > .5 ? `<button type="button" class="link" data-acao="mov" data-tipo="compra" data-valor="${total}">${ic('mais', 16)}Registrar na Carteira</button>` : ''}`, { s: 's12', classe: 'c-guardado' });
 }
 export function vGastos() {
-  const D = S.D, v = G.mesAoVivo(D, hojeISO()), mn = mesEmNumeros(D, hojeISO()), L = D.lancamentos.filter(l => mesDe(l.data) === v.mes).reverse(), n = nomeMes(v.mes), comLim = v.cats.some(x => x.limite), velho = planoVelho(D, hojeISO()); catMexida = false;
+  const D = S.D, v = G.mesAoVivo(D, hojeISO()), mn = mesEmNumeros(D, hojeISO()), L = D.lancamentos.filter(l => mesDe(l.data) === v.mes).reverse(), n = nomeMes(v.mes), comLim = v.cats.some(x => x.limite), velho = planoVelho(D, hojeISO()); catMexida = false; cartaoMexido = false;
   const st = (t, x) => `<div><dt>${t}</dt><dd class="m">${x}</dd></div>`;
   return `${topo('Meus gastos', 'Anote em segundos ou traga o extrato do banco', importar())}${abas(ABAS, 'gastos', 'Meus gastos')}${faixaLembrete() || faixaOrganizar()}<div class="grid entrar gastos-tela">
     <section class="card cartao-roxo s7 vivo-heroi" aria-labelledby="h-vivo"><h2 id="h-vivo" class="rotulo">Gastou em ${n}</h2><div class="valor-heroi"><span class="m">${fmt0(v.gasto)}</span></div><p class="heroi-frase">${plural(v.n, 'gasto anotado', 'gastos anotados')}${v.limite ? `, de um limite de ${M(v.limite)} no mês` : ''}.</p>${mn.P.pote > 0 ? (() => { const fd = Math.min(1, Math.max(0, 1 - mn.P.pode / mn.P.pote)), ft = (v.dia - v.desde + 1) / (v.dias - v.desde + 1), pc = x => Math.round(x * 100); return `<div class="g-ritmo"><div><div class="g-r-cab"><span>Dinheiro do dia a dia usado</span><span class="m">${pc(fd)}%</span></div><div class="g-trilho ${fd > ft + .05 ? 'g-alto' : ''}" role="img" aria-label="${pc(fd)}% do dinheiro do dia a dia usado"><i style="width:${pc(fd)}%"></i></div></div><div><div class="g-r-cab"><span>Mês que já passou</span><span>dia ${v.dia} de ${v.dias}</span></div><div class="g-trilho g-tempo" role="img" aria-label="${pc(ft)}% do mês já passou"><i style="width:${pc(ft)}%"></i></div></div><p class="g-r-leg">${fd > ft + .05 ? 'O dia a dia está indo mais rápido que o mês. Segura um pouco.' : 'O dia a dia está acompanhando o mês. As contas do mês ficam de fora.'}</p></div>`; })() : ''}
       <dl class="heroi-stats">${st('Sobra pro mês', mn.pode == null ? '—' : fmt0(Math.max(0, mn.pode)))}${st('Por dia', mn.porDia == null ? '—' : fmt0(mn.porDia))}${st('Se continuar assim', v.previsao ? fmt0(v.previsao) : '—')}</dl>${v.previsao && v.limite ? `<p class="pequeno vivo-prev">${v.previsao > v.limite + 1 ? `Neste ritmo, ${n} fecha ${M(v.previsao - v.limite)} acima do limite.` : `Neste ritmo, ${n} fecha dentro do limite.`}</p>` : v.gasto && !v.previsao ? '<p class="pequeno vivo-prev">"Se continuar assim" aparece depois de 5 dias de anotações.</p>' : ''}</section>
     ${card('anotar', 'Anotar um gasto', formAnotar(), { s: 's5', classe: 'c-anotar' })}
     ${card('limites', `${cap(n)} por categoria`, (velho ? `<p class="pg-velho">${ic('fechar', 18)}<span>Seu plano de gastos é de ${nomeMes(velho)}. <button type="button" class="link" data-acao="pg-abrir">Refazer com os gastos novos</button></span></p>` : '') + (comLim || v.gasto || mn.entrou?.pessoas ? barras(v) + (comLim ? '' : '<p class="muted pequeno nota">Sem limites definidos, a barra compara as categorias entre si.</p>') : vazio('lista', 'Nada por aqui ainda', 'Anote o primeiro gasto ou importe o extrato. Os limites vêm do seu plano.', D.guia ? '' : '<button type="button" class="btn" data-ir="plano">Montar meu plano</button>')), { s: 's7', acao: `<button type="button" class="link" data-acao="pg-abrir">${D.planoGastos ? 'Meu plano de gastos' : 'Montar plano de gastos'}</button>` })}
-    ${card('lanc', 'Gastos anotados', L.length ? `<ul class="lista-mov">${L.slice(0, 8).map(itemLanc).join('')}</ul>${L.length > 8 ? `<details class="mais"><summary>Ver todos (${L.length})</summary><ul class="lista-mov">${L.slice(8).map(itemLanc).join('')}</ul></details>` : ''}` : `<p class="muted">Nenhum gasto em ${n}. O extrato em OFX ou CSV traz tudo de uma vez, já com a categoria. O arquivo é lido aqui e não sai do seu aparelho.</p>`, { s: 's5', acao: '<button type="button" class="link" data-acao="extrato-guia">Como baixar</button>' })}${cartaoGuardado(v.mes)}
+    ${card('lanc', 'Gastos anotados', L.length ? `<ul class="lista-mov">${L.slice(0, 8).map(itemLanc).join('')}</ul>${L.length > 8 ? `<details class="mais"><summary>Ver todos (${L.length})</summary><ul class="lista-mov">${L.slice(8).map(itemLanc).join('')}</ul></details>` : ''}` : `<p class="muted">Nenhum gasto em ${n}. O extrato do banco traz tudo de uma vez, já com a categoria. O arquivo é lido aqui e não sai do seu aparelho.</p>`, { s: 's5', acao: '<button type="button" class="link" data-acao="extrato-guia">Como baixar</button>' })}${cartaoGuardado(v.mes)}
   </div>`;
 }
 
@@ -134,7 +142,7 @@ export function vGastos() {
 export function abrirLanc(id) {
   const l = S.D.lancamentos.find(x => x.id === id); if (!l) return;
   const k = G.chaveDe(l.desc), iguais = k ? S.D.lancamentos.filter(x => x.id !== id && G.chaveDe(x.desc) === k).length : 0, pix = G.devolvidoPix(S.D, id);
-  abrirDialogo('Editar gasto', l.origem === 'extrato' ? 'Veio do extrato.' : '', `<form data-form="lanc" data-id="${l.id}" novalidate><div class="campos c2">${campo({ id: 'l-desc', rotulo: 'O que foi', valor: l.desc, attrs: 'maxlength="80"', classe: 'inteiro' })}${campo({ id: 'l-valor', rotulo: 'Valor da compra', tipo: 'dinheiro', valor: valorInput(G.pagouCheio(l)) })}${campo({ id: 'l-data', rotulo: 'Dia', tipo: 'date', valor: l.data, attrs: `max="${hojeISO()}"` })}${campo({ id: 'l-dev', rotulo: 'Quanto te devolveram', tipo: 'dinheiro', valor: l.bruto ? valorInput(Math.round((l.bruto - l.valor) * 100) / 100) : '', ph: '0', classe: 'inteiro', dica: pix ? `já com ${fmt(pix)} de Pix. Para tirar, use "Separar" em Pix com pessoas` : 'se alguém pagou uma parte, só o resto conta como gasto seu' })}${seletor({ id: 'l-cat', rotulo: 'Categoria', opcoes: optsCat(), valor: G.catDe(l.cat, S.D.orcamento).id, classe: 'inteiro', dica: iguais ? `se mudar, ${plural(iguais, 'gasto parecido muda', 'gastos parecidos mudam')} junto, e os próximos também` : k ? 'se mudar, o Tino lembra na próxima vez' : '' })}</div>
+  abrirDialogo('Editar gasto', l.origem === 'extrato' ? 'Veio do extrato.' : '', `<form data-form="lanc" data-id="${l.id}" novalidate><div class="campos c2">${campo({ id: 'l-desc', rotulo: 'O que foi', valor: l.desc, attrs: 'maxlength="80"', classe: 'inteiro' })}${campo({ id: 'l-valor', rotulo: 'Valor da compra', tipo: 'dinheiro', valor: valorInput(G.pagouCheio(l)) })}${campo({ id: 'l-data', rotulo: 'Dia', tipo: 'date', valor: l.data, attrs: `max="${hojeISO()}"` })}${campo({ id: 'l-dev', rotulo: 'Quanto te devolveram', tipo: 'dinheiro', valor: l.bruto ? valorInput(Math.round((l.bruto - l.valor) * 100) / 100) : '', ph: '0', classe: 'inteiro', dica: pix ? `já com ${fmt(pix)} de Pix. Para tirar, use "Separar" em Pix com pessoas` : 'se alguém pagou uma parte, só o resto conta como gasto seu' })}${seletor({ id: 'l-cat', rotulo: 'Categoria', opcoes: optsCat(), valor: G.catDe(l.cat, S.D.orcamento).id, classe: 'inteiro', dica: iguais ? `se mudar, ${plural(iguais, 'gasto parecido muda', 'gastos parecidos mudam')} junto, e os próximos também` : k ? 'se mudar, o Tino lembra na próxima vez' : '' })}${S.D.cartoes.length && !l.compra ? seletor({ id: 'l-cartao', rotulo: 'Pagou com', opcoes: opcoesCartao(), valor: l.cartao || '', classe: 'inteiro' }) : ''}</div>${l.compra ? `<p class="muted">Parcela ${l.parc[0]} de ${l.parc[1]}. <button type="button" class="link" data-acao="compra-editar" data-id="${l.compra}">Ver a compra inteira</button></p>` : ''}${caixaDois(l)}
     <div class="dlg-rodape"><button type="button" class="btn btn-perigo" data-acao="lanc-apagar" data-id="${l.id}">${ic('lixo', 18)}Apagar</button><button type="submit" class="btn btn-primario">${ic('ok', 18)}Salvar</button></div></form>`);
 }
 function salvarLanc(f) {
@@ -143,9 +151,12 @@ function salvarLanc(f) {
   if (dev < 0 || dev > v + .005) e['l-dev'] = 'Não pode passar do valor da compra.'; else if (dev < pix - .005) e['l-dev'] = `Há ${fmt(pix)} de Pix ligados a esta compra. Separe o Pix primeiro.`;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data > hojeISO()) e['l-data'] = 'Escolha um dia até hoje.';
   if (mostrarErros(f, e)) return;
-  const antiga = G.catDe(l.cat, D.orcamento).id, k = G.chaveDe(l.desc);
+  const antiga = G.catDe(l.cat, D.orcamento).id, k = G.chaveDe(l.desc), casa = $('#l-dois')?.checked, mexeuCasa = casa !== undefined && casa !== compartilhado(D, l);
   mudou('Gasto salvo.', () => {
     if (k && cat !== antiga) { D.regrasGasto[k] = cat; D.lancamentos.forEach(x => { if (G.chaveDe(x.desc) === k) x.cat = cat; }); }
+    const cc = $('#l-cartao'); if (cc) { if (cc.value) l.cartao = cc.value; else delete l.cartao; }
+    const cp = l.compra && D.compras.find(x => x.id === l.compra); if (cp) cp.cat = cat;
+    if (mexeuCasa) l.dois = casa;
     Object.assign(l, { data, cat, desc }); G.porDevolvido(l, v, dev); D.lancamentos = emOrdem(D.lancamentos);
   });
 }
@@ -174,7 +185,7 @@ function guardarImportacao() {
   mudou(org ? 'Gastos organizados.' : lancamentos.length ? `${plural(lancamentos.length, 'gasto guardado', 'gastos guardados')}.` : 'Extrato guardado.', () => {
     const D = S.D; if (!org) Object.assign(D.extrato, { em: hojeISO(), depois: null });
     if (lancamentos.some(l => l.cat === 'pessoas')) comPessoas(D.orcamento);
-    Object.assign(D.regrasGasto, regras); D.lancamentos = emOrdem([...D.lancamentos.filter(l => !org?.has(l.id)), ...lancamentos]).slice(-MAX_LANC); D.guardados = emOrdem([...D.guardados, ...guardados]).slice(-MAX_LANC);
+    Object.assign(D.regrasGasto, regras); D.lancamentos = emOrdem([...D.lancamentos.filter(l => !org?.has(l.id)), ...porNoCartao(D, lancamentos, I.noCartao).L]).slice(-MAX_LANC); D.guardados = emOrdem([...D.guardados, ...guardados]).slice(-MAX_LANC);
     G.aplicarRegras(D, regras);   // o mesmo lugar em gastos antigos, ainda sem categoria, muda junto
     if (caixinha) D.caixinha = caixinha;
     if (!org) G.guardarPix(D, { extras, quemManda, cobrePix });   // 13º, férias... e Pix de pessoas entram no mês certo

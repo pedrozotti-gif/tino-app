@@ -3,7 +3,7 @@
    Itaú, Bradesco, Banco do Brasil, Caixa e Santander: guias de terceiros (Conta Azul, Meu Contador Online, Focos Mais), então vale testar com uma conta de verdade antes de vender.
    onde: 'celular' | 'computador'. conta e cartao: passos. obs: o que costuma atrapalhar. */
 export const CONFERIDO = 'dezembro de 2026';
-const FATURA = 'Abra a fatura já fechada e procure por Exportar, Salvar ou Compartilhar. Se houver OFX ou CSV, escolha um deles.';
+const FATURA = 'Abra a fatura já fechada e procure por Exportar, Salvar ou Compartilhar. Se houver OFX ou CSV, escolha um deles. Se só houver PDF, ele também serve.';
 
 export const BANCOS = [
   { id: 'nubank', nome: 'Nubank', onde: 'celular',
@@ -23,7 +23,7 @@ export const BANCOS = [
     conta: ['Entre na conta pelo site do banco.', 'Abra <b>Conta corrente</b> e <b>Extrato (Money)</b>, ou o extrato por período.', 'Escolha as datas.', 'Escolha <b>OFX</b>. Pode aparecer como "Money 2000 ou superior".'] },
   { id: 'inter', nome: 'Inter', onde: 'celular',
     conta: ['Na tela inicial do app, toque em <b>Ver extrato</b>.', 'Escolha o período e toque em <b>Exportar</b>.', 'Escolha <b>OFX</b> ou <b>CSV</b>.'],
-    obs: 'Se o app só mostrar PDF, entre pelo site do banco: Conta Digital, Extrato.' },
+    obs: 'Se o app só mostrar PDF, pode trazer o PDF mesmo. Pelo site do banco, em Conta Digital, Extrato, há outros formatos.' },
   { id: 'c6', nome: 'C6 Bank', onde: 'computador',
     conta: ['Entre no <b>Web Banking</b>, pelo site do banco.', 'Abra o <b>Extrato</b> da conta e escolha o período.', 'Exporte em <b>OFX</b>.'],
     cartao: ['No app, abra <b>Cartões</b> e toque em <b>Baixar fatura</b>.', 'Escolha o mês e o formato <b>CSV</b>.', 'Salve no celular ou receba por e-mail.'],

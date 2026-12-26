@@ -7,7 +7,7 @@ import { BANCOS, CONFERIDO, faturaDe } from '../bancos.js';
 import { abrirDialogo, mudou } from '../nucleo.js';
 
 /* no celular, filtrar por .ofx pode deixar o arquivo apagado na lista. Sem filtro, o Tino confere o que veio */
-export const ACEITA = matchMedia('(pointer: coarse)').matches ? '' : 'accept=".ofx,.csv,.txt"';
+export const ACEITA = matchMedia('(pointer: coarse)').matches ? '' : 'accept=".ofx,.csv,.txt,.pdf,.xls,.xlsx,.zip"';
 const somaDias = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d + n), p = v => String(v).padStart(2, '0'); return `${x.getFullYear()}-${p(x.getMonth() + 1)}-${p(x.getDate())}`; };
 
 /* ---------- lembrete ---------- */
@@ -32,7 +32,7 @@ function passos() {
   const b = BANCOS.find(x => x.id === (banco || S.D.extrato.banco)); if (!b) return '';
   return `<span class="selo roxo guia-onde">${b.onde === 'celular' ? 'Pelo app, no celular' : b.onde ? 'Pelo site, no computador' : 'Pelo app ou pelo site'}</span><h3>Extrato da conta</h3>${lista(b.conta)}<h3>Fatura do cartão</h3>${lista(faturaDe(b))}
     <p class="muted pequeno">A conta mostra só o pagamento da fatura. Para ver as compras do cartão, traga os dois arquivos.${b.onde === 'computador' ? ' Se você usa o Tino no celular, mande o arquivo para o seu próprio e-mail e abra por lá.' : ''}</p>${b.obs ? `<p class="status-meta falta">${ic('aviso', 18)}<span>${b.obs}</span></p>` : ''}
-    <p class="muted pequeno">O Tino lê OFX e CSV, e ainda não lê PDF. Os nomes dos botões podem mudar: conferimos em ${CONFERIDO}.</p>`;
+    <p class="muted pequeno">O Tino lê OFX, CSV, Excel e PDF. Se puder escolher, prefira OFX: ele vem mais completo. Os nomes dos botões podem mudar: conferimos em ${CONFERIDO}.</p>`;
 }
 export const guiaBancos = () => `<div class="guia-b"><fieldset><legend>Qual é o seu banco?</legend><div class="chips">${BANCOS.map(b => `<label class="chip-radio"><input type="radio" name="banco" value="${b.id}" ${b.id === (banco || S.D.extrato.banco) ? 'checked' : ''}><span>${b.nome}</span></label>`).join('')}</div></fieldset><div class="guia-p" id="guiaPassos" aria-live="polite">${passos()}</div></div>`;
 export function escolherBanco(id) { banco = id; if (S.D.pronto) { S.D.extrato.banco = id; salvar(); } $('#guiaPassos').innerHTML = passos(); }

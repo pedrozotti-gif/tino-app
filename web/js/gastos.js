@@ -2,6 +2,7 @@
    Um lançamento é um gasto: { id, data, valor, cat, desc, origem: 'mao' | 'extrato' }. O que foi para uma conta ou investimento da própria pessoa não é gasto: fica em D.guardados.
    De onde ele veio não importa para as análises: quando houver conexão com o banco, ela só precisa criar lançamentos. */
 import { soma, mesDe, addMes, diasEntre, projetar, registroDe } from './calculos.js';
+import { parcelasPendentes, parcelasDoMes } from './cartoes.js';
 
 const cent = v => Math.round(v * 100) / 100;
 export const limpo = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -178,8 +179,9 @@ function linhasCsv(texto) {
   if (c || l.length) { l.push(c.trim()); R.push(l); }
   return R.filter(x => x.some(Boolean));
 }
-function lerCsv(texto, hoje) {
-  const R = linhasCsv(texto.replace(/^﻿/, '')), acha = (h, re) => h.findIndex(x => re.test(x)); let col = null, ini = 0;
+const lerCsv = (texto, hoje) => lerTabela(linhasCsv(texto.replace(/^﻿/, '')), hoje);
+function lerTabela(R, hoje) {
+  const acha = (h, re) => h.findIndex(x => re.test(x)); let col = null, ini = 0;
   for (let i = 0; i < Math.min(40, R.length) && !col; i++) {
     const h = R[i].map(limpo), data = acha(h, /^(data|date|dt)\b|^release_date$/), vs = h.map((x, k) => /^(valor|amount|quantia|value)\b|_amount$/.test(x) && !/us\$|dolar/.test(x) ? k : -1).filter(k => k >= 0), valor = vs.find(k => /r\$/.test(h[k])) ?? vs[0] ?? -1, deb = acha(h, /debito|saida/), cred = acha(h, /credito \(|^credito|entrada/);
     if (data >= 0 && (valor >= 0 || deb >= 0)) {
@@ -211,13 +213,14 @@ function anular(gastos, voltas, dias) {
   return n;
 }
 /* texto do arquivo -> { gastos: [{ data, valor, desc, pessoa?, corretora? }], recebidos: [igual], guardado: [{ data, valor, desc }] (aplicou +, resgatou −), entradas, fora: { motivo: n }, cartao, de, ate } */
+/* texto: OFX ou CSV. Também aceita { R } (linhas de uma planilha) e { L, pronto } (PDF, já com o sinal certo), de arquivos.js */
 export function lerExtrato(texto, hoje) {
-  const ofx = /<OFX>|<STMTTRN>/i.test(texto), { L: bruto, cartao: c } = ofx ? lerOfx(texto, hoje) : lerCsv(texto, hoje);
+  const ofx = typeof texto === 'string' && /<OFX>|<STMTTRN>/i.test(texto), { L: bruto, cartao: c, pronto, total } = texto.L ? texto : texto.R ? lerTabela(texto.R.filter(l => l.some(Boolean)), hoje) : ofx ? lerOfx(texto, hoje) : lerCsv(texto, hoje);
   const L = bruto.filter(x => x.data && x.v && !isNaN(x.v) && Math.abs(x.v) < 1e8 && !/^saldo( |$)/.test(limpo(x.desc)));
-  if (!L.length) throw new Error('Não achei gastos nesse arquivo. No app do banco, exporte o extrato em OFX ou CSV.');
+  if (!L.length) throw new Error('Não achei gastos nesse arquivo. No app do banco, exporte o extrato em OFX, CSV, Excel ou PDF.');
   const pos = L.filter(x => x.v > 0), neg = L.filter(x => x.v < 0);
   /* no extrato da conta, gasto é negativo. Na fatura do cartão, muitos bancos mandam a compra como positivo */
-  const cartao = c || (pos.length > 0 && neg.every(x => ['fatura', 'devolvido'].includes(naoGasto(x.desc)))), invertido = cartao && pos.length > neg.length;
+  const cartao = pronto ? c : c || (pos.length > 0 && neg.every(x => ['fatura', 'devolvido'].includes(naoGasto(x.desc)))), invertido = !pronto && cartao && pos.length > neg.length;
   const fora = {}, gastos = [], recebidos = [], guardado = [], estornos = [], caixinha = [];
   for (const x of L) {
     if (x.data > hoje) { fora.futuro = (fora.futuro || 0) + 1; continue; }
@@ -230,7 +233,9 @@ export function lerExtrato(texto, hoje) {
   }
   const v = anular(gastos, estornos, 60) + anular(gastos, recebidos.filter(r => r.pessoa), 3); if (v) fora.voltou = v;
   const ds = L.map(x => x.data).filter(d => d <= hoje).sort(), R = recebidos.filter(r => !r.anulado);
-  return { gastos, recebidos: R, guardado, caixinha, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
+  /* a fatura em PDF diz o total: se a soma não bate, a pessoa precisa saber */
+  const lido = cent(-soma(L.filter(x => !(x.v > 0 && naoGasto(x.desc) === 'fatura')).map(x => x.v))), diz = cartao && total > 0 && Math.abs(lido - total) > 1 ? { lido, total } : null;
+  return { ...(diz ? { diz } : {}), ...(pronto ? { pronto } : {}), gastos, recebidos: R, guardado, caixinha, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
 }
 /* quanto cai por mês de empresa, salário ou benefício (Pix de pessoas não conta). null = não dá para saber */
 export function rendaDoExtrato(recebidos) {
@@ -431,11 +436,15 @@ export function mesAoVivo(D, hoje) {
   });
   const var_ = cats.filter(x => !x.fixa), fix = cats.filter(x => x.fixa), gasto = cent(soma(cats.map(x => x.gasto))), limite = cent(soma(cats.map(x => x.limite))) || null, gVar = soma(var_.map(x => x.gasto)), lVar = soma(var_.map(x => x.limite));
   /* o que as contas fixas passaram do combinado também sai do dinheiro do dia a dia */
-  const livre = lVar > 0 ? cent(lVar - gVar - soma(fix.map(x => Math.max(0, x.gasto - (x.limite || x.gasto))))) : null;
+  /* parcelas: as que ainda vão cair no mês já contam. Categoria fixa com limite só pesa no que passar dele; sem limite, as parcelas pesam inteiras */
+  const pend = {}; parcelasPendentes(D, mes).forEach(x => { const id = catDe(x.p.cat, D.orcamento).id; pend[id] = (pend[id] || 0) + x.valor; });
+  const semLim = new Set(fix.filter(x => !x.limite).map(x => x.c.id)), lancadas = soma(parcelasDoMes(D, mes).filter(x => x.lancada && semLim.has(catDe(x.p.cat, D.orcamento).id)).map(x => x.valor));
+  const parcelas = cent(soma(var_.map(x => pend[x.c.id] || 0)) + soma(fix.map(x => x.limite ? Math.max(0, x.gasto + (pend[x.c.id] || 0) - x.limite) - Math.max(0, x.gasto - x.limite) : pend[x.c.id] || 0)) + lancadas);
+  const livre = lVar > 0 ? cent(lVar - gVar - parcelas - soma(fix.map(x => Math.max(0, x.gasto - (x.limite || x.gasto))))) : null;
   /* quem começa a anotar no meio do mês já gastou antes, e o Tino não viu: o dia a dia vale só pelos dias que restavam */
-  const prim = D.lancamentos.filter(l => mesDe(l.data) === mes).map(l => +l.data.slice(8)).sort((a, b) => a - b)[0] ?? dia, desde = prim > 7 ? prim : 1, visto = dia - desde + 1;
+  const prim = D.lancamentos.filter(l => mesDe(l.data) === mes && !(l.parc && l.parc[0] > 1)).map(l => +l.data.slice(8)).sort((a, b) => a - b)[0] ?? dia, desde = prim > 7 ? prim : 1, visto = dia - desde + 1;
   const pode = livre == null ? null : livre - (desde > 1 ? lVar * (desde - 1) / dias : 0);
-  return { mes, dia, dias, restam, desde, cats, gasto, limite, livre, porDia: pode == null ? null : Math.max(0, pode / restam), previsao: visto >= 5 && gasto > 0 ? cent(soma(fix.map(x => Math.max(x.gasto, x.limite || 0))) + gVar / visto * dias) : null, n: D.lancamentos.filter(l => mesDe(l.data) === mes).length };
+  return { mes, dia, dias, restam, desde, cats, gasto, limite, livre, parcelas, porDia: pode == null ? null : Math.max(0, pode / restam), previsao: visto >= 5 && gasto > 0 ? cent(soma(fix.map(x => Math.max(x.gasto, x.limite || 0))) + gVar / visto * dias) : null, n: D.lancamentos.filter(l => mesDe(l.data) === mes).length };
 }
 
 /* hora de trazer o extrato? null = não. 'primeiro' = nunca trouxe nada; 'atrasado' = faz 30 dias ou mais. Quem anota tudo à mão não é incomodado */

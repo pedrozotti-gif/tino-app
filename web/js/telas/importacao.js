@@ -1,31 +1,42 @@
 /* O extrato depois de lido: o resumo, as perguntas sobre quem o Tino não reconheceu e o que é guardado.
    Serve ao começo (telas/plano.js), a "Importar extrato" e a "Organizar" (telas/gastos.js). Nada entra nos dados antes de a pessoa confirmar. */
-import { $, $$, ic, esc, fmt, fmt0, fmtData, plural, novoId } from '../util.js';
+import { $, $$, ic, esc, campo, seletor, fmt, fmt0, fmtData, plural, novoId } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO, soma, diasEntre } from '../calculos.js';
 import * as G from '../gastos.js';
+import { abrirArquivo } from '../arquivos.js';
+import { ligarFatura, acertarDatas } from '../cartoes.js';
 
-/* bancos brasileiros ainda exportam em Windows-1252: tenta UTF-8 e, se não for, usa o outro */
-async function textoDoArquivo(f) {
+/* PDF do banco costuma ter senha (quase sempre um pedaço do CPF). Ela é usada aqui e não fica guardada */
+function pedirSenha(errada) {
+  return new Promise(ok => {
+    const d = document.createElement('dialog'); d.className = 'expandido'; d.setAttribute('aria-labelledby', 'hSenha');
+    d.innerHTML = `<div class="exp-corpo"><div class="exp-cab"><div><h2 id="hSenha">Esse PDF tem senha</h2><p class="muted">Muitos bancos usam os primeiros números do CPF. O e-mail do banco costuma dizer qual é.</p></div></div>
+      <form method="dialog" novalidate>${campo({ id: 'pdf-senha', rotulo: 'Senha do arquivo', tipo: 'password', attrs: 'maxlength="40"', dica: errada ? 'Essa senha não abriu. Tente outra.' : 'Ela só é usada agora, no seu aparelho. O Tino não guarda.' })}
+      <div class="dlg-rodape"><button type="button" class="btn btn-ghost">Cancelar</button><button type="submit" value="ok" class="btn btn-primario">${ic('cadeado', 18)}Abrir</button></div></form></div>`;
+    let r = null; const c = d.querySelector('input'); d.querySelector('.btn-ghost').onclick = () => d.close(); d.querySelector('form').addEventListener('submit', ev => { ev.stopPropagation(); if (!c.value) { ev.preventDefault(); c.focus(); } else r = c.value; });
+    d.addEventListener('close', () => { d.remove(); ok(r); }); document.body.append(d); d.showModal(); c.focus();
+  });
+}
+async function lerDoAparelho(f) {
   if (f.size > 15e6) throw new Error('Esse arquivo é grande demais. Exporte um período menor, como 3 meses.');
-  const b = await f.arrayBuffer();
-  if (new TextDecoder('latin1').decode(b.slice(0, 5)).startsWith('%PDF')) throw new Error('Esse arquivo é um PDF, e o Tino ainda não lê PDF. No app do banco, escolha OFX ou CSV.');
-  const ini = [...new Uint8Array(b.slice(0, 4))].join();
-  if (ini.startsWith('80,75,')) throw new Error('Esse arquivo está compactado (zip) ou é do Excel. Se for zip, abra e escolha o OFX ou CSV que está dentro. Se for Excel, baixe de novo em OFX ou CSV.');
-  if (ini === '208,207,17,224') throw new Error('Esse arquivo é do Excel. No app ou site do banco, baixe de novo em OFX ou CSV.');
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
+  return abrirArquivo(await f.arrayBuffer(), hojeISO(), pedirSenha);
 }
 
 /* lê um arquivo e junta com o que já estava na revisão (conta + cartão). I: { novos, guardado, recebidos, fora, repetidos, de, ate, mapa } */
 export async function lerArquivo(arquivo, cats, I = null) {
-  const x = G.lerExtrato(await textoDoArquivo(arquivo), hojeISO()), ex = l => ({ ...l, origem: 'extrato' });
+  const x = G.lerExtrato(await lerDoAparelho(arquivo), hojeISO()); /* fatura em PDF: a parcela pode vir com o dia da compra, de meses atrás */ if (x.pronto && x.cartao) { x.gastos = acertarDatas(x.gastos, S.D.cartoes.length === 1 ? S.D.cartoes[0] : null); x.de = x.gastos.map(g => g.data).sort()[0] || x.de; }
+  const ex = l => ({ ...l, origem: 'extrato' });
   const ja = [...S.D.lancamentos, ...S.D.guardados.map(ex), ...(I?.novos || []).map(ex)], { novos, repetidos } = G.prepararImportacao(x.gastos, ja, cats, S.D.regrasGasto);
   const fora = { ...I?.fora }; Object.entries(x.fora).forEach(([k, n]) => { fora[k] = (fora[k] || 0) + n; });
   const recebidos = [...(I?.recebidos || []), ...G.soNovos(x.recebidos, I?.recebidos || [])];
   /* o que parece extra (13º, férias...) ou é bem maior que o salário de sempre vira pergunta. O que a pessoa já respondeu fica */
   G.entradasParaPerguntar(recebidos).forEach(({ i, sugestao }) => { const r = recebidos[i]; if (r.perguntar) return; r.perguntar = true; r.extra = sugestao === 'renda' ? null : sugestao; });
   const cobrePix = [...(I?.cobrePix || []), ...(x.cartao ? [] : [[x.de, x.ate]])];   // fatura de cartão não mostra os Pix recebidos
-  return { cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
+  /* gasto que veio de uma fatura: fica marcado, para ligar ao cartão da pessoa */
+  if (x.cartao) novos.forEach(n => { n.doCartao = true; });
+  const avisos = [...(I?.avisos || []), ...(x.diz ? [`Li ${fmt(x.diz.lido)} em compras e a fatura diz ${fmt(x.diz.total)}. Pode ser juros, saldo de outro mês ou uma linha que não deu para ler. Compare antes de guardar.`] : [])];
+  return { avisos, noCartao: I?.noCartao ?? (S.D.cartoes.length === 1 ? S.D.cartoes[0].id : ''), cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
     caixinha: [...(I?.caixinha || []), ...G.soNovos(x.caixinha, [...S.D.guardados, ...(I?.caixinha || [])])], caixa: I?.caixa || S.D.caixinha || 'reserva', comeco: !!I?.comeco,
     fora, repetidos: (I?.repetidos || 0) + repetidos, de: I && I.de < x.de ? I.de : x.de, ate: I && I.ate > x.ate ? I.ate : x.ate, mapa: I?.mapa || {} };
 }
@@ -38,7 +49,7 @@ export function lerEscolhas(I) {
   $$('[data-imp]').forEach(s => { I.mapa[s.dataset.imp] = s.value; });
   $$('[data-ent]').forEach(s => { const r = I.recebidos?.[+s.dataset.ent]; if (r) r.extra = s.value === 'renda' ? null : s.value; });
   $$('[data-trab]').forEach(s => { (I.recebidos || []).filter(r => r.pessoa && r.desc === s.dataset.trab).forEach(r => { if (s.value !== s.dataset.ini || r.quem) r.quem = s.value; r.trabalho = s.value === 'trabalho'; }); });
-  const c = $('[data-caixa]'); if (c) I.caixa = c.value;
+  const c = $('[data-caixa]'); if (c) I.caixa = c.value; const nc = $('[data-nocartao]'); if (nc) I.noCartao = nc.value;
   return I;
 }
 /* { lancamentos, guardados, regras } prontos para gravar. 'nada' = não é gasto: fica guardado só para não ser perguntado de novo */
@@ -46,7 +57,7 @@ export function fecharRevisao(I) {
   const L = [], gd = I.guardado.map(g => ({ id: novoId(), ...g })), regras = {};
   I.novos.forEach(n => {
     const cat = catFinal(I, n), k = chave(n); if (!n.certo && cat !== 'nada') regras[k] = cat;
-    if (cat === 'meu' || cat === 'nada') gd.push({ id: novoId(), data: n.data, valor: n.valor, desc: n.desc, ...(cat === 'nada' ? { nada: true } : {}) }); else L.push({ id: n.id || novoId(), data: n.data, valor: n.valor, cat, desc: n.desc, origem: 'extrato' });
+    if (cat === 'meu' || cat === 'nada') gd.push({ id: novoId(), data: n.data, valor: n.valor, desc: n.desc, ...(cat === 'nada' ? { nada: true } : {}) }); else L.push({ id: n.id || novoId(), data: n.data, valor: n.valor, cat, desc: n.desc, origem: 'extrato', ...(n.cartao ? { cartao: n.cartao } : {}), ...(n.compra ? { compra: n.compra, parc: n.parc } : {}), ...(n.doCartao ? { doCartao: true } : {}) });
   });
   /* a caixinha só vira guardado se a pessoa conta como reserva */
   if (I.caixa !== 'dia') (I.caixinha || []).forEach(c => gd.push({ id: novoId(), ...c, caixinha: true }));
@@ -131,7 +142,9 @@ export function revisaoHtml(I, cats, soDuvidas = false) {
   const dv = G.duvidas(I.novos), por = {}; I.novos.filter(n => n.certo && !['meu', 'nada'].includes(n.cat)).forEach(n => { const c = G.catDe(n.cat, cats); (por[c.id] ||= { c, v: 0, nomes: new Set() }).v += n.valor; por[c.id].nomes.add(n.desc); });
   const linhas = Object.values(por).sort((a, b) => b.v - a.v), curto = diasEntre(I.de, I.ate) < 25;
   const notas = [...(curto ? [`Este extrato cobre de ${fmtData(I.de)} a ${fmtData(I.ate)}. Com 3 meses, a média fica mais certa.`] : []), ...Object.entries(I.fora).filter(([k]) => FORA[k]).map(([k, n]) => FORA[k](n)), ...(I.repetidos ? [`${plural(I.repetidos, 'gasto já estava', 'gastos já estavam')} no Tino e não ${I.repetidos === 1 ? 'entra' : 'entram'} de novo.`] : [])];
-  return `${soDuvidas ? '' : `<dl class="fichas" id="impFichas">${fichas(I)}</dl><div id="impComo">${comoHtml(I)}</div>`}
+  const doCartao = !soDuvidas && S.D.cartoes.length && I.novos.some(n => n.doCartao), avisos = !soDuvidas && I.avisos?.length ? I.avisos.map(a => `<p class="status-meta falta">${ic('aviso', 18)}<span>${esc(a)}</span></p>`).join('') : '';
+  return `${avisos}${soDuvidas ? '' : `<dl class="fichas" id="impFichas">${fichas(I)}</dl><div id="impComo">${comoHtml(I)}</div>`}
+    ${doCartao ? seletor({ id: 'imp-cartao', rotulo: 'De qual cartão é essa fatura?', opcoes: [...S.D.cartoes.map(c => [c.id, c.nome]), ['', 'Nenhum desses']], valor: I.noCartao, attrs: 'data-nocartao', dica: 'as parcelas que faltam entram nos próximos meses' }) : ''}
     ${dv.length ? `<section class="imp-bloco"><h3>${soDuvidas ? 'O que foi cada um?' : `Me ajude com ${plural(dv.length, 'nome', 'nomes')}`}</h3><p class="muted pequeno">O banco só mostra quem recebeu. Diga o que foi e o Tino lembra nas próximas vezes.</p><ul class="imp-duv">${dv.map((d, i) => duvida(d, i, I, cats)).join('')}</ul></section>` : ''}
     ${soDuvidas ? '' : entradasHtml(I) + trabalhoHtml(I) + caixinhaHtml(I)}
     ${!soDuvidas && linhas.length ? `<section class="imp-bloco"><h3>Já reconheci</h3><ul class="imp-ok">${linhas.map(({ c, v, nomes }) => `<li><i class="bola" style="background:var(--${c.cor})"></i><div><strong>${esc(c.nome)}</strong><small>${esc([...nomes].slice(0, 3).join(', '))}${nomes.size > 3 ? ` e mais ${nomes.size - 3}` : ''}</small></div><strong class="m">${fmt(v)}</strong></li>`).join('')}</ul></section>` : ''}
@@ -141,6 +154,11 @@ export function revisaoHtml(I, cats, soDuvidas = false) {
 export function mexeuRevisao(I) {
   if (!I) return; lerEscolhas(I); const f = $('#impFichas'), c = $('#impComo'); if (f) f.innerHTML = fichas(I);
   if (c) { const aberto = !!c.querySelector('details')?.open; c.innerHTML = comoHtml(I); if (aberto) c.querySelector('details').open = true; }
+}
+/* guarda os gastos da fatura no cartão certo: as parcelas viram compra parcelada e não entram de novo quando o dia chegar. D muda aqui, então só dentro de mudou() */
+export function porNoCartao(D, lancamentos, cartao) {
+  const limpa = ({ doCartao, ...l }) => l, dele = cartao ? lancamentos.filter(l => l.doCartao) : [], resto = lancamentos.filter(l => !dele.includes(l)).map(limpa); if (!dele.length) return { L: resto, repetidas: 0 };
+  const r = ligarFatura(D, dele.map(limpa), cartao, hojeISO(), novoId); return { L: [...resto, ...r.entram], repetidas: r.repetidas };
 }
 export const rotuloGuardado = liquido;
 export const seloLocal = () => `<p class="selo-local">${ic('cadeado', 16)}<span>O arquivo é lido aqui, no seu aparelho. Ele não é enviado a ninguém.</span></p>`;

@@ -1,5 +1,6 @@
 /* Dados do usuário. No protótipo eles ficam só neste navegador (localStorage).
    Na etapa 2 (login + banco de dados) troca-se o objeto Armazem: o resto do app não sabe onde os dados moram. */
+import { lancarParcelas } from './cartoes.js';
 import { CONFIG } from './config.js';
 import { hojeISO, addMes, mesDe } from './calculos.js';
 import { TIPOS_RENDA, DIVIDAS, RITMOS } from './plano.js';
@@ -43,6 +44,9 @@ export const modelo = () => ({
   guardados: [],    // o que o extrato mostrou indo para investimento ou outra conta da pessoa: { id, data, valor (+ guardou, − tirou), desc, nada? (não é gasto nem guardado) }
   regrasGasto: {},  // o que a pessoa corrigiu: { 'nome de quem recebeu': categoria, 'meu' (conta da própria pessoa) ou 'pessoas' }
   contas: [],       // o que vence todo mês: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { mes: id do gasto, 'antes' ou 'sim' }, auto (entra sozinha no dia), desde (ligada em), espera (não lançar antes de) }
+  cartoes: [],      // cartões de crédito: { id, nome, limite ou null, fecha (dia), vence (dia), cor, antes: { mes, valor } ou null, pagas: { 'AAAA-MM': { em, valor } } } (ver cartoes.js)
+  compras: [],      // compras parceladas: { id, desc, valor (total), n, data, cat, cartao ou null, ate (última parcela que já virou gasto), parcela? }
+  dois: null,       // Tino a dois: { codigo, eu (id da pessoa), nome, desde, cats: [categorias que vão sozinhas] } (ver dois.js)
   conferir: [],     // gastos que o Tino lançou sozinho e a pessoa ainda não conferiu: { id (do gasto), conta, mes, em }
   caixa: null,      // quanto tem na conta: { valor, em }
   dividas: [],      // { id, nome, tipo, saldo, juros (% ao mês) ou null, parcela, quitada: data ou null }
@@ -150,7 +154,8 @@ export function normalizar(x) {
   }
   const vl = new Set();
   D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && (num(l.valor) > 0 || (num(l.valor) === 0 && num(l.bruto) > 0)) && +l.valor <= 1e8)
-    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, ...(num(l.bruto) > +l.valor && +l.bruto <= 1e8 ? { bruto: +l.bruto } : {}), cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso', 'bot', 'atalho', 'estimativa'].includes(l.origem) ? l.origem : 'mao' })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+    .map(l => ({ id: l.id, data: l.data, valor: +l.valor, ...(num(l.bruto) > +l.valor && +l.bruto <= 1e8 ? { bruto: +l.bruto } : {}), cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso', 'bot', 'atalho', 'estimativa'].includes(l.origem) ? l.origem : 'mao',
+      ...(idOk(l.cartao) ? { cartao: l.cartao } : {}), ...(idOk(l.compra) && Array.isArray(l.parc) && l.parc.length === 2 && l.parc.every(n => Number.isInteger(n) && n >= 1 && n <= 48) ? { compra: l.compra, parc: [l.parc[0], l.parc[1]] } : {}), ...(typeof l.dois === 'boolean' ? { dois: l.dois } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   D.regrasGasto = Object.fromEntries(Object.entries(x.regrasGasto && typeof x.regrasGasto === 'object' ? x.regrasGasto : {}).filter(([k, v]) => chaveOk(k) && idOk(v)).slice(-500));
   D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && (l.caixinha === true || !CAIXINHA.test(txt(l.desc, 80))) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}), ...(l.caixinha === true ? { caixinha: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   /* versão 0.9: envio para corretora que entrou como gasto ("Pix para Clear Corretora") é a pessoa investindo. Passa para o guardado */
@@ -175,6 +180,19 @@ export function normalizar(x) {
     pagas: Object.fromEntries(Object.entries(c.pagas && typeof c.pagas === 'object' ? c.pagas : {}).filter(([m, v]) => mesOk(m) && idOk(v)).sort(([a], [b]) => a.localeCompare(b)).slice(-24)),
     ...(c.auto ? { auto: true, desde: dataOk(c.desde) ? c.desde : null } : {}), ...(dataOk(c.espera) ? { espera: c.espera } : {}),
   }));
+  const vcc = new Set(), diaDe = v => Math.round(faixa(num(v), 1, 31) ?? 1);
+  D.cartoes = lista(x.cartoes).filter(c => idOk(c.id) && !vcc.has(c.id) && vcc.add(c.id) && txt(c.nome, 30)).slice(0, 12).map(c => ({
+    id: c.id, nome: txt(c.nome, 30), limite: num(c.limite) > 0 ? din(c.limite) : null, fecha: diaDe(c.fecha), vence: diaDe(c.vence), cor: CORES_DESEJO.includes(c.cor) ? c.cor : 'roxo',
+    antes: mesOk(c.antes?.mes) && num(c.antes.valor) > 0 ? { mes: c.antes.mes, valor: din(c.antes.valor) } : null,
+    pagas: Object.fromEntries(Object.entries(c.pagas && typeof c.pagas === 'object' ? c.pagas : {}).filter(([m, v]) => mesOk(m) && dataOk(v?.em) && num(v.valor) >= 0).sort(([a], [b]) => a.localeCompare(b)).slice(-24).map(([m, v]) => [m, { em: v.em, valor: din(v.valor) }])),
+  }));
+  const vcp = new Set();
+  D.compras = lista(x.compras).filter(p => idOk(p.id) && !vcp.has(p.id) && vcp.add(p.id) && dataOk(p.data) && num(p.valor) > 0 && +p.valor <= 1e8 && Number.isInteger(p.n) && p.n >= 2 && p.n <= 48).slice(-200).map(p => ({
+    id: p.id, desc: txt(p.desc, 60) || 'Compra parcelada', valor: +p.valor, n: p.n, data: p.data, cat: idOk(p.cat) ? p.cat : 'outros', cartao: vcc.has(p.cartao) ? p.cartao : null, ate: Number.isInteger(p.ate) ? faixa(p.ate, 0, p.n) : 0, ...(num(p.parcela) > 0 ? { parcela: +p.parcela } : {}),
+  }));
+  D.lancamentos.forEach(l => { if (l.cartao && !vcc.has(l.cartao)) delete l.cartao; });
+  const dd = x.dois;
+  D.dois = dd && /^[0-9A-HJKMNP-TV-Z-]{39}$/.test(dd.codigo || '') && idOk(dd.eu) ? { codigo: dd.codigo, eu: dd.eu, nome: txt(dd.nome, 20) || 'Eu', desde: dataOk(dd.desde) ? dd.desde : hojeISO(), cats: (Array.isArray(dd.cats) ? dd.cats : []).filter(idOk).slice(0, 30) } : null;
   const idsL = new Set(D.lancamentos.map(l => l.id)), idsC = new Set(D.contas.map(c => c.id));
   D.conferir = lista(x.conferir).filter(k => idsL.has(k?.id) && idsC.has(k.conta) && mesOk(k.mes) && dataOk(k.em)).slice(-20).map(k => ({ id: k.id, conta: k.conta, mes: k.mes, em: k.em }));
   /* ja: gastos do próprio dia do saldo que já estavam nele. Sem a lista (versão antiga), vale tudo o que havia naquele dia */
@@ -332,6 +350,11 @@ export function exemplo() {
   D.contas.forEach(c => { if (c.cat !== 'moradia') { c.auto = true; c.desde = em(-1, '01'); } });
   const ult = D.contas.find(c => c.nome === 'Celular' && c.dia < +hojeISO().slice(8));
   if (ult) { D.lancamentos.push({ id: 'ex-auto', data: em(0, String(ult.dia).padStart(2, '0')), valor: ult.valor, cat: ult.cat, desc: ult.nome, origem: 'auto' }); ult.pagas = { ...ult.pagas, [mes]: 'ex-auto' }; D.conferir = [{ id: 'ex-auto', conta: ult.id, mes, em: hojeISO() }]; D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)); }
+  /* um cartão com uma compra parcelada e o delivery do mês */
+  D.cartoes = [{ id: 'ex-cc', nome: 'Cartão roxo', limite: 800, fecha: 28, vence: 5, cor: 'roxo', antes: null, pagas: {} }];
+  D.compras = [{ id: 'ex-cp', desc: 'Fone de ouvido', valor: 180, n: 6, data: em(-1, '03'), cat: 'compras', cartao: 'ex-cc', ate: 0 }];
+  D.lancamentos.forEach(l => { if (l.cat === 'delivery') l.cartao = 'ex-cc'; }); lancarParcelas(D, h);
+  for (const m of [addMes(mes, -1), mes]) D.cartoes[0].pagas[m] = { em: `${m}-05`, valor: 0 };
   D.caixa = { valor: 380, em: hojeISO(), ja: [] };
   D.metas = [
     { id: 'ex-g2', nome: 'Viagem com a galera', valor: 1500, prazo: addMes(mes, 7), conta: 'classe:ex-via' },

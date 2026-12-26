@@ -53,7 +53,7 @@
 
   <h2>O que fica no seu aparelho</h2>
   <p>Tudo o que você coloca no Tino fica guardado no navegador do seu celular ou computador: seu nome ou apelido, quanto ganha, seus gastos, contas, limites, metas, desejos, o que você guarda e investe, os rachas com amigos e a sua chave Pix, se você colocar uma.</p>
-  <p>Quando você importa o extrato do banco, o arquivo é lido <strong>dentro do seu aparelho</strong>. Ele não é enviado para lugar nenhum. Das transferências, o Tino guarda só o nome: CPF, agência e conta que o banco escreve na descrição ficam de fora.</p>
+  <p>Quando você importa o extrato ou a fatura (inclusive em PDF e Excel), o arquivo é lido <strong>dentro do seu aparelho</strong>. Ele não é enviado para lugar nenhum, e a senha do PDF, se houver, não é guardada. Das transferências, o Tino guarda só o nome: CPF, agência e conta que o banco escreve na descrição ficam de fora.</p>
   <p>Se você limpar os dados do navegador, isso apaga o Tino deste aparelho. Por isso existem o backup e a cópia em arquivo.</p>
 
   <h2>Backup e outros aparelhos (opcional)</h2>
@@ -65,19 +65,25 @@
   <p>Na nuvem fica só o bloco trancado, o número da versão e a hora da última gravação. A chave para abrir nunca sai do seu aparelho. Por isso, <strong>se você perder o código, ninguém consegue recuperar o backup</strong>, nem quem cuida do Tino.</p>
   <p>Você pode desligar o backup ou apagá-lo da nuvem quando quiser, em Mais &gt; Ajustes.</p>
 
+  <h2>Tino a dois (opcional)</h2>
+  <p>Serve para casal ou família ver junto os gastos da casa. Vai só o que você escolher: <strong>os gastos que você marcar e os das categorias que você deixar ir sozinhas</strong> (valor, dia, descrição e nome da categoria), o seu nome na casa, os objetivos em comum e quanto você anotou para eles. Renda, saldo, cartões, investimentos e os outros gastos não vão.</p>
+  <p>Isso fica trancado na nuvem do mesmo jeito que o backup, com um código próprio que está dentro do convite. A nuvem não consegue ler. <strong>Quem tem o convite entra e vê os gastos da casa</strong>, então mande só para quem mora com você. Se você sair, os seus gastos saem da casa. Quando a última pessoa sai, tudo é apagado da nuvem. O que alguém já viu ou copiou no aparelho dela, o Tino não tem como apagar.</p>
+
   <h2>Bot do Telegram (opcional)</h2>
   <p>O bot serve para anotar gastos e perguntar quanto ainda dá para gastar, direto pelo Telegram. Para responder, ele precisa ler os seus números. Então, <strong>ao contrário do backup, estes dados não vão trancados</strong>. Quando você liga o bot, o Tino envia para a nuvem só o necessário:</p>
   <ul>
     <li>seu nome ou apelido, quanto ganha por mês, seus gastos fixos e quanto quer guardar (e em que dia);</li>
     <li>quanto já guardou no mês, o saldo que você informou (e o valor e o dia do dinheiro que entrou depois dele, sem a descrição), o total de Pix que você recebeu de pessoas no mês (sem os nomes), seus limites por categoria e suas contas a pagar;</li>
-    <li>os gastos do mês atual e do mês anterior (valor, data, categoria e descrição) e as palavras que você ensinou para cada categoria.</li>
+    <li>os gastos do mês atual e do mês anterior (valor, data, categoria e descrição) e as palavras que você ensinou para cada categoria;</li>
+    <li>para responder perguntas: o total por categoria dos últimos meses, o dia em que você começou a anotar, seus desejos (nome, valor e quanto já guardou), seus cartões (apelido, limite, dias de fechar e vencer e faturas pagas, nunca o número) e as compras parceladas.</li>
   </ul>
   <p>A nuvem também guarda o número do seu chat no Telegram, para saber com quem falar. As mensagens passam pelos servidores do Telegram, que tem a <a href="https://telegram.org/privacy" rel="noopener noreferrer">política de privacidade dele</a>. A chave Pix, os investimentos e os rachas com amigos <strong>não</strong> vão para o bot.</p>
   <p>Para desligar, use o botão no app (Mais &gt; Atalho e Telegram). Isso apaga da nuvem os dados do bot.</p>
 
-  <h2>Áudio e frases com vários gastos no bot (opcional)</h2>
-  <p>Para entender um áudio ou separar vários gastos de uma frase só, o bot usa uma inteligência artificial que roda na Cloudflare. <strong>Ela só é usada se você tocar em "Pode usar"</strong> quando o bot perguntar. Ela recebe o áudio ou a frase que você mandou e os nomes das suas categorias, sem o seu nome, renda ou saldo.</p>
-  <p>O Tino não guarda o áudio: guarda só o gasto anotado e quantas vezes a IA foi usada no dia. A Cloudflare diz que <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" rel="noopener noreferrer">não usa esse conteúdo para treinar IA</a>. A mensagem original continua na sua conversa do Telegram. Para desligar, mande "ia" para o bot.</p>
+  <h2>Áudio, perguntas e fotos no bot (opcional)</h2>
+  <p>Para entender um áudio, separar vários gastos de uma frase só ou entender uma pergunta escrita do seu jeito, o bot usa uma inteligência artificial que roda na Cloudflare. <strong>Ela só é usada se você tocar em "Pode usar"</strong> quando o bot perguntar. Ela recebe o áudio ou a frase que você mandou e os nomes das suas categorias, sem o seu nome, renda ou saldo.</p>
+  <p><strong>Fotos de comprovante e notinha têm uma permissão separada</strong>, que o bot pede na primeira foto. A foto pode mostrar nome, parte do CPF e banco, então cubra o que não quiser mostrar. A inteligência artificial lê o valor, o dia e o lugar. Ela só lê: as contas das respostas são feitas pelo Tino.</p>
+  <p>O Tino não guarda o áudio nem a foto: guarda só o gasto anotado e quantas vezes a IA foi usada no dia. A Cloudflare diz que <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" rel="noopener noreferrer">não usa esse conteúdo para treinar IA</a>. A mensagem original continua na sua conversa do Telegram. Para desligar, mande "ia" ou "foto" para o bot. A última pergunta fica guardada por 15 minutos, para você poder continuar o assunto.</p>
 
   <h2>Atalho do iPhone (opcional)</h2>
   <p>O atalho deixa você anotar um gasto pela Central de Controle, pelo Botão de Ação ou pela Tela Bloqueada, sem abrir o Tino. Para funcionar, a nuvem guarda <strong>só os nomes das suas categorias</strong> (para o atalho mostrar a lista) e <strong>os gastos que você anotou pelo atalho, até o Tino abrir e buscar</strong>: valor, categoria, o texto opcional e a data. Depois de buscados, eles saem da nuvem; se o Tino não abrir em 30 dias, eles são apagados.</p>
@@ -87,7 +93,7 @@
   <table>
     <thead><tr><th>Serviço</th><th>Para quê</th><th>O que ele vê</th></tr></thead>
     <tbody>
-      <tr><td>Cloudflare</td><td>Hospeda o site, a nuvem do backup e do bot e a IA do bot</td><td>O backup trancado; os dados do bot, se você ligar; o áudio ou a frase que você mandar, se deixar usar a IA; e, como em qualquer site, o endereço de internet (IP) de quem acessa, nos registros técnicos dela. Os dados que ficam no seu aparelho ela não vê.</td></tr>
+      <tr><td>Cloudflare</td><td>Hospeda o site, a nuvem do backup, do Tino a dois e do bot e a IA do bot</td><td>O backup e a casa do Tino a dois, trancados; os dados do bot, se você ligar; o áudio, a frase, a pergunta ou a foto que você mandar, se deixar usar a IA; e, como em qualquer site, o endereço de internet (IP) de quem acessa, nos registros técnicos dela. Os dados que ficam no seu aparelho ela não vê.</td></tr>
       <tr><td>Telegram</td><td>Só se você ligar o bot</td><td>As mensagens trocadas com o bot.</td></tr>
     </tbody>
   </table>
@@ -97,6 +103,7 @@
   <ul>
     <li><strong>No seu aparelho:</strong> até você apagar (Mais &gt; Ajustes &gt; Apagar tudo) ou limpar o navegador.</li>
     <li><strong>Backup:</strong> até você apagá-lo em Ajustes.</li>
+    <li><strong>Tino a dois:</strong> gastos de até um ano, até você sair da casa.</li>
     <li><strong>Bot:</strong> até você desligá-lo. Os links de ligar o bot valem 1 hora.</li>
   </ul>
 
@@ -107,7 +114,7 @@
     <li><strong>Levar para outro lugar:</strong> Ajustes &gt; Baixar cópia (um arquivo com tudo) ou Movimentações em planilha.</li>
     <li><strong>Apagar:</strong> Ajustes &gt; Apagar tudo; Ajustes &gt; Apagar o backup; e Desligar o Telegram.</li>
   </ul>
-  <p>Os dados opcionais (backup e bot) só são enviados porque você ligou: é com o seu consentimento, e você pode tirá-lo a qualquer momento desligando o recurso. Para qualquer outro pedido, escreva para o e-mail de contato acima.</p>
+  <p>Os dados opcionais (backup, Tino a dois e bot) só são enviados porque você ligou: é com o seu consentimento, e você pode tirá-lo a qualquer momento desligando o recurso. Para qualquer outro pedido, escreva para o e-mail de contato acima.</p>
 
   <h2>Menores de 18 anos</h2>
   <p>O Tino foi feito para jovens. Se você tem menos de 18 anos, use com o conhecimento de um responsável. O Tino não pede documento, endereço nem dados do banco.</p>

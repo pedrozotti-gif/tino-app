@@ -17,9 +17,11 @@ export const VIEWS = [
   { id: 'mais', nome: 'Mais', icone: 'pontos', principal: true },
   /* telas que moram dentro de uma aba: não aparecem no menu, abrem pela própria aba */
   { id: 'contas', nome: 'Contas a pagar', dentro: 'gastos' },
+  { id: 'cartoes', nome: 'Cartão', dentro: 'gastos' },
   { id: 'raiox', nome: 'Gastos por categoria', dentro: 'gastos' },
   { id: 'planogastos', nome: 'Plano de gastos', dentro: 'gastos' },
   { id: 'role', nome: 'Rolê', dentro: 'racha' },
+  { id: 'dois', nome: 'Tino a dois', dentro: 'racha' },
   { id: 'auto', nome: 'Atalho e Telegram', dentro: 'mais' },
   { id: 'vazamentos', nome: 'Assinaturas e cobranças', dentro: 'mais' },
   { id: 'salario', nome: 'Renda que varia', dentro: 'mais' },

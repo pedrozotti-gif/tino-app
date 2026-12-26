@@ -3,17 +3,21 @@
    - Ligar: o app cria um código, avisa o bot e abre t.me/<bot>?start=<código>. Um toque e pronto.
    - Sincronizar: o app manda a fatia dos dados que o bot precisa e busca o que foi anotado pelo Telegram.
    O endereço do bot fica em nuvem.json (gravado por nuvem/instalar.py). Sem ele, o recurso aparece como "em breve". */
-import { mesDe, addMes } from './calculos.js';
+import { mesDe, addMes, hojeISO } from './calculos.js';
+import { faltaPagar, lancarParcelas, registrarCompra, apagarCompra } from './cartoes.js';
 import { rendaDoMes } from './vida.js';
 import { guardadoMes } from './dia.js';
-import { pixPessoas, comLimites, metaGuardar, separarPix } from './gastos.js';
+import { pixPessoas, comLimites, metaGuardar, separarPix, somaPorCategoria } from './gastos.js';
 
 const CHAVE_BOT = 'tino-app:bot';
 
 /* ---------- partes puras (testadas em testes/bot-app.test.mjs) ---------- */
 /* só o que o bot usa: limites, contas, renda e os gastos do mês passado para cá (a semana do Hoje pode pegar o mês anterior) */
 export function fatiaParaBot(D, hoje) {
-  const desde = `${addMes(mesDe(hoje), -1)}-01`;
+  /* com cartão, a fatura que vence agora pode ter compra de dois meses atrás */
+  const temCartao = D.cartoes?.length > 0, desde = `${addMes(mesDe(hoje), temCartao ? -2 : -1)}-01`, primeiro = D.lancamentos[0]?.data, porMes = {};
+  /* dos meses mais antigos vai só o total de cada categoria, para responder "quanto gastei em agosto?" */
+  for (let i = 1; i <= 12; i++) { const m = addMes(mesDe(desde), -i); if (primeiro && m >= mesDe(primeiro)) { const g = somaPorCategoria(D, m); if (Object.keys(g).length) porMes[m] = g; } }
   return {
     perfil: { nome: D.perfil?.nome || '' },
     guia: D.guia ? { renda: rendaDoMes(D) ?? null, fixas: D.guia.fixas ?? null } : null,
@@ -27,22 +31,29 @@ export function fatiaParaBot(D, hoje) {
     ...(D.planoGastos?.fixos ? { planoGastos: { fixos: D.planoGastos.fixos } } : {}),   // valor fechado não entra no "por dia"
     orcamento: comLimites(D, mesDe(hoje)).map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
     contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {} })),
-    lancamentos: D.lancamentos.filter(l => l.data >= desde).map(l => ({ id: l.id, data: l.data, valor: l.valor, cat: l.cat, desc: l.desc, ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
+    desde, ...(Object.keys(porMes).length ? { porMes } : {}),
+    ...(D.desejos?.some(d => !d.comprado) ? { desejos: D.desejos.filter(d => !d.comprado).slice(-20).map(d => ({ nome: d.nome, alvo: d.alvo, guardado: d.guardado })) } : {}),
+    ...(temCartao ? { cartoes: D.cartoes } : {}),
+    ...(D.compras?.length ? { compras: D.compras.filter(p => faltaPagar(p) > 0 || D.lancamentos.some(l => l.compra === p.id && l.data >= desde)) } : {}),
+    lancamentos: D.lancamentos.filter(l => l.data >= desde).map(l => ({ id: l.id, data: l.data, valor: l.valor, cat: l.cat, desc: l.desc, ...(l.cartao ? { cartao: l.cartao } : {}), ...(l.compra ? { compra: l.compra, parc: l.parc } : {}), ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
     regrasGasto: D.regrasGasto || {},
   };
 }
 /* junta o que veio do Telegram. Devolve os ids que o app já tem (para o bot apagar da caixa) e se algo mudou */
 export function mesclarCaixa(D, itens) {
-  const tem = new Set(D.lancamentos.map(l => l.id)), vistos = [], cats = new Set(D.orcamento.map(c => c.id));
+  const tem = new Set([...D.lancamentos, ...(D.compras || [])].map(l => l.id)), vistos = [], cats = new Set(D.orcamento.map(c => c.id));
   let novos = 0, apagados = 0, atalho = 0;
   for (const i of itens || []) {
     if (typeof i?.id !== 'string') continue;
     vistos.push(i.id);
-    if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length; D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); separarPix(D, i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); D.entradas.forEach(e => { if (e.de === i.apagar) delete e.de; }); apagados += n - D.lancamentos.length - D.entradas.length; continue; }
+    if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length; if (D.compras?.some(p => p.id === i.apagar)) apagarCompra(D, i.apagar); D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); separarPix(D, i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); D.entradas.forEach(e => { if (e.de === i.apagar) delete e.de; }); apagados += n - D.lancamentos.length - D.entradas.length; continue; }
     if (tem.has(i.id) || !(+i.valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.data)) continue;
     /* "recebi 13º 1500" no Telegram: dinheiro que entrou */
     if (i.entrada) { if (!(D.entradas || []).some(e => e.id === i.id)) { D.entradas = [...(D.entradas || []), { id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, desc: String(i.desc || '').slice(0, 60), ...(['decimo', 'ferias', 'comissao', 'bonus', 'outro', 'pessoa'].includes(i.tipo) ? { tipo: i.tipo } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-3000); novos++; } tem.add(i.id); continue; }
-    D.lancamentos.push({ id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, cat: cats.has(i.cat) ? i.cat : 'outros', desc: String(i.desc || '').slice(0, 80), origem: i.origem === 'atalho' ? 'atalho' : 'bot' });
+    /* "tênis 300 em 6x" no Telegram: vira uma compra parcelada */
+    const cartao = D.cartoes?.some(c => c.id === i.cartao) ? i.cartao : null;
+    if (Number.isInteger(i.n) && i.n >= 2 && i.n <= 48 && /^[\w-]{1,34}$/.test(i.id)) { registrarCompra(D, { id: i.id, desc: String(i.desc || '').slice(0, 60), valor: Math.round(+i.valor * 100) / 100, n: i.n, data: i.data, cat: cats.has(i.cat) ? i.cat : 'outros', cartao }, hojeISO()); tem.add(i.id); novos++; continue; }
+    D.lancamentos.push({ ...(cartao ? { cartao } : {}), id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, cat: cats.has(i.cat) ? i.cat : 'outros', desc: String(i.desc || '').slice(0, 80), origem: i.origem === 'atalho' ? 'atalho' : 'bot' });
     tem.add(i.id); novos++; if (i.origem === 'atalho') atalho++;
   }
   if (novos) D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));

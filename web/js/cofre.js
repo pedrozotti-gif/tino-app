@@ -95,7 +95,7 @@ function marcar(p) { const e = { ...estadoCofre(), ...p }; localStorage.setItem(
 const gravarBase = D => localStorage.setItem(CH_BASE, JSON.stringify(D));
 function trocarDados(novo) { QUIETO = true; try { S.D = novo; salvar(); } finally { QUIETO = false; } }
 
-async function pedir(rota, token, corpo) {
+export async function pedir(rota, token, corpo) {
   const n = await nuvem(); if (!n) throw new Error('O backup ainda não está disponível.');
   let r;
   try { r = await fetch(`${n.url}/cofre/${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(corpo || {}) }); }

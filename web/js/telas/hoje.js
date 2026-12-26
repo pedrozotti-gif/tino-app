@@ -15,6 +15,7 @@ import { rotuloFechar } from './fechar.js';
 import { avisos } from './painel.js';
 import { listaSugestoes } from './sugestoes.js';
 import { contasDoMes } from '../contas.js';
+import { compromissos } from '../cartoes.js';
 import { porOrganizar, NOME_EXTRA } from '../gastos.js';
 import { mostraPrimeiros } from './primeiros.js';
 import { textoLembrete } from './extrato.js';
@@ -143,7 +144,8 @@ export function lembretes(C) {
   const org = porOrganizar(D).length;
   if (org) L.push({ ic: 'lista', t: `Revisar ${plural(org, 'gasto', 'gastos')} do extrato`, x: 'Pix sem nome e o que o Tino não reconheceu.', a: 'data-acao="organizar"' });
   const ex = textoLembrete(); if (ex) L.push({ ic: 'subir', t: esc(ex.t), x: esc(ex.x), a: 'data-acao="extrato-guia"' });
-  contasDoMes(D, mA, h).filter(c => !c.paga && c.n <= 3).slice(0, 2).forEach(c => L.push({ ic: c.n < 0 ? 'alerta' : 'fechar', t: c.n < 0 ? `${esc(c.c.nome)} venceu` : c.n === 0 ? `${esc(c.c.nome)} vence hoje` : `${esc(c.c.nome)} vence em ${plural(c.n, 'dia', 'dias')}`, x: `${M0(c.valor)}. Pagou? Marque em Contas.`, a: 'data-ir="contas"' }));
+  contasDoMes(D, mA, h).filter(c => !c.paga && c.n <= 3).slice(0, 2).forEach(c => L.push({ ic: c.n < 0 ? 'alerta' : 'fechar', t: c.n < 0 ? `${esc(c.c.nome)} venceu` : c.n === 0 ? `${esc(c.c.nome)} vence hoje` : `${esc(c.c.nome)} vence em ${plural(c.n, 'dia', 'dias')}`, x: `${M0(c.valor)}. Pagou? Marque em ${c.c.cartao ? 'Cartão' : 'Contas'}.`, a: `data-ir="${c.c.cartao ? 'cartoes' : 'contas'}"` }));
+  compromissos(D, h, 1).filter(x => D.guia?.renda > 0 && x.total >= D.guia.renda * .2).forEach(x => L.push({ ic: 'recibo', t: `${M0(x.total)} de ${nomeMes(x.mes)} já têm dono`, x: 'São as parcelas que caem no mês que vem.', a: 'data-ir="cartoes"' }));
   /* amigos: o que você deve com prazo perto, empréstimo vencido, racha parado há 2 dias, assinatura do mês */
   const A = abertos(D.racha);
   A.devo.filter(p => p.itens.some(r => r.prazo ? diasEntre(h, r.prazo) <= 2 : diasEntre(r.data, h) >= 3)).slice(0, 1).forEach(p => L.push({ ic: 'recibo', t: `Pagar ${esc(p.pessoa)}`, x: `${M0(p.total)} de ${esc(p.itens[0].motivo || 'uma conta')}.`, a: 'data-ir="racha"' }));

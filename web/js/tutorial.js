@@ -26,6 +26,10 @@ const PASSOS = {
     { s: '.acoes-grade', t: 'O que aconteceu?', x: 'Cada botão é uma situação: dividir uma conta, emprestar, ficar devendo, uma viagem, uma vaquinha.', f: 'Toque na que combina, diga o valor e as pessoas. O Tino faz a divisão.' },
     { s: '.rc-ac a', t: 'Cobrar sem climão', x: 'Uma mensagem de cobrança já escrita.', f: 'Toque em "Cobrar no WhatsApp", escolha a pessoa e envie. O Tino não manda nada sozinho.' },
   ],
+  dois: [
+    { s: '.dois-inicio, .dois-heroi', t: 'A casa de vocês', x: 'Casal ou família vê junto só o que é da casa. Renda, saldo e os outros gastos continuam só seus.', f: 'Toque em "Criar e convidar" e mande o link para a outra pessoa.' },
+    { s: '.dois-passa', t: 'Quem passa para quem', x: 'O Tino soma o que cada um pagou e faz o acerto.', f: 'Quando passarem o dinheiro, toque em "Acertado".' },
+  ],
   mais: [
     { s: '.atalhos', t: 'Todo o resto fica aqui', x: 'Contas a pagar, ajustes, cópia dos dados, fechar o mês, textos para aprender e mais.', f: 'Procure pelo nome e toque para abrir. Comece por "Contas e saldo", para o Tino avisar o que vence.' },
   ],
@@ -39,13 +43,18 @@ const PASSOS = {
     { s: '.vivo-heroi', t: 'O seu mês até agora', x: 'Quanto já gastou, quanto sobra para o mês e quanto dá por dia.', f: 'Olhe o "Por dia". Se gastar até isso, o mês fecha dentro do limite.' },
     { s: '.c-anotar', t: 'Anotar um gasto', x: 'É assim que o Tino descobre para onde vai o seu dinheiro. Ele escolhe a categoria e aprende quando você corrige.', f: 'Escreva "30 mercado" e toque em "Anotar". Se repetir muito, use os botões em "Os de sempre".' },
     { s: '#fab', t: 'O botão de registrar', x: 'Serve para anotar qualquer coisa: um gasto, uma conta dividida, um dinheiro emprestado.', f: 'Toque aqui e escolha o que aconteceu.' },
-    { s: '.topo .arq', t: 'Trazer do banco', x: 'O extrato é a lista de tudo que entrou e saiu da sua conta. Com ele, você não precisa anotar um por um.', f: 'No app do banco, baixe o extrato em OFX ou CSV. Depois toque aqui e escolha o arquivo. Ele não sai do seu aparelho.' },
+    { s: '.topo .arq', t: 'Trazer do banco', x: 'O extrato é a lista de tudo que entrou e saiu da sua conta. Com ele, você não precisa anotar um por um.', f: 'No app do banco, baixe o extrato em OFX, CSV, Excel ou PDF. Depois toque aqui e escolha o arquivo. Ele não sai do seu aparelho.' },
     { s: '#conteudo .abas', t: 'Outras formas de ver', x: '"Contas a pagar" mostra o que vence. "Por categoria" mostra em que você mais gasta.', f: 'Depois de anotar por uns dias, abra "Por categoria".' },
   ],
   raiox: [
     { s: '[aria-labelledby="h-rx"], .vazio', t: 'O seu mês em três partes', x: 'O essencial, que não dá para parar. O que dá para ajustar. E o que fica com você para guardar.', f: 'Quer guardar mais? Comece pelo que "dá para ajustar".' },
     { s: '.c-folego', t: 'Quanto tempo você aguenta', x: 'Por quantos meses a sua reserva pagaria as contas se a renda parasse.' },
     { s: '.c-se', t: 'E se gastasse menos?', x: 'Um teste: mostra quanto um corte pequeno vira com o tempo.', f: 'Escolha um gasto e arraste a barra. É só simulação, nada muda no seu plano.' },
+  ],
+  cartoes: [
+    { s: '.cc, .vazio', t: 'O seu cartão', x: 'A fatura aberta é o que você já gastou e ainda vai pagar. O dia em que fecha separa uma fatura da outra.', f: 'Cadastre o cartão com os dias de fechar e de vencer. Pagou no banco? Toque em "Paguei".' },
+    { s: '[data-acao="compra-nova"]', t: 'Comprou parcelado?', x: 'O Tino divide a compra e coloca cada parcela no mês certo.', f: 'Toque aqui ou anote do seu jeito: "tênis 300 em 6x".' },
+    { s: '.pm', t: 'Os próximos meses', x: 'Quanto do dinheiro que ainda nem caiu já está comprometido com parcelas.', f: 'Olhe antes de parcelar mais uma. Toque num mês para ver o que cai nele.' },
   ],
   contas: [
     { s: '.contas-tela .vivo-heroi, .vazio', t: 'O que vence', x: 'As contas que se repetem, como internet e academia, e quanto sobra depois delas.', f: 'Cadastre cada conta uma vez, com o valor e o dia. O Tino lembra antes de vencer.' },

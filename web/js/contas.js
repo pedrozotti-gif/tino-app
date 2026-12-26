@@ -2,6 +2,7 @@
    Conta: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { 'AAAA-MM': id do gasto, 'antes' ou 'sim' } } */
 import { soma, mesDe, addMes, diasEntre } from './calculos.js';
 import { chaveDe, catDe } from './gastos.js';
+import { faturasDoMes, carnesDoMes, faturasPagasDesde, noCartaoDesde } from './cartoes.js';
 
 const cent = v => Math.round(v * 100) / 100, p2 = n => String(n).padStart(2, '0');
 const ultimoDia = mes => { const [a, m] = mes.split('-').map(Number); return new Date(a, m, 0).getDate(); };
@@ -9,14 +10,14 @@ const ultimoDia = mes => { const [a, m] = mes.split('-').map(Number); return new
 export const venceEm = (mes, dia) => `${mes}-${p2(Math.min(dia, ultimoDia(mes)))}`;
 export const chaveDaConta = c => c.chave || chaveDe(c.nome);
 
-/* as contas de um mês, por data. estado: paga, atrasada, hoje, perto (até 3 dias) ou depois */
+/* as contas de um mês, por data, com as faturas dos cartões e as parcelas de carnê junto. estado: paga, atrasada, hoje, perto (até 3 dias) ou depois */
 export function contasDoMes(D, mes, hoje) {
   const gastos = D.lancamentos.filter(l => mesDe(l.data) === mes);
-  return D.contas.map(c => {
+  return [...D.contas.map(c => {
     const data = venceEm(mes, c.dia), k = chaveDaConta(c), marca = Object.hasOwn(c.pagas, mes) ? c.pagas[mes] : null;
     const g = (marca && gastos.find(l => l.id === marca)) || (k && gastos.find(l => chaveDe(l.desc) === k)) || null, n = diasEntre(hoje, data);
     return { c, data, n, valor: g ? g.valor : c.valor, paga: !!(marca || g), estado: marca || g ? 'paga' : n < 0 ? 'atrasada' : n === 0 ? 'hoje' : n <= 3 ? 'perto' : 'depois' };
-  }).sort((a, b) => a.data.localeCompare(b.data) || b.valor - a.valor);
+  }), ...faturasDoMes(D, mes, hoje), ...carnesDoMes(D, mes, hoje)].sort((a, b) => a.data.localeCompare(b.data) || b.valor - a.valor);
 }
 
 /* próximo dia de receber, depois de hoje. null = a pessoa não disse o dia */
@@ -28,18 +29,20 @@ export function proximoRecebimento(D, hoje) {
 export function saldoAgora(D, hoje) {
   const x = D.caixa; if (!x) return null;
   /* sem a lista ja (saldo antigo), o que foi anotado no próprio dia conta como já incluído */
-  const ja = x.ja ? new Set(x.ja) : null, depois = soma(D.lancamentos.filter(l => l.origem !== 'extrato' && l.data <= hoje && (l.data > x.em || (ja && l.data === x.em && !ja.has(l.id)))).map(l => l.valor)), dia = D.plano.diaAporte;
+  const ja = x.ja ? new Set(x.ja) : null, depois = soma(D.lancamentos.filter(l => !l.cartao && l.origem !== 'extrato' && l.data <= hoje && (l.data > x.em || (ja && l.data === x.em && !ja.has(l.id)))).map(l => l.valor)), dia = D.plano.diaAporte;
   const recebeu = !!dia && [mesDe(x.em), mesDe(hoje)].some(m => { const d = venceEm(m, dia); return d > x.em && d <= hoje; });
   /* o que entrou depois do saldo (Pix de alguém, um extra, um pagamento anotado) soma. O que veio de extrato não: o saldo informado já é a verdade */
   const entrou = soma((D.entradas || []).filter(e => e.origem !== 'extrato' && e.data <= hoje && (e.data > x.em || (ja && e.data === x.em && !ja.has(e.id)))).map(e => e.valor));
-  return { valor: cent(x.valor - depois + entrou), em: x.em, velho: recebeu || diasEntre(x.em, hoje) > 7 };
+  /* compra no cartão não sai da conta: o que sai é a fatura, quando a pessoa paga */
+  const faturas = faturasPagasDesde(D, x, hoje);
+  return { valor: cent(x.valor - depois - faturas + entrou), faturas, em: x.em, velho: recebeu || diasEntre(x.em, hoje) > 7 };
 }
 /* daqui até o salário (ou até o fim do mês): contas em aberto, quanto sobra e quanto dá por dia */
 export function ateReceber(D, hoje) {
   const m = mesDe(hoje), r = proximoRecebimento(D, hoje), fim = r || venceEm(m, 31), L = [m, ...(mesDe(fim) > m ? [mesDe(fim)] : [])].flatMap(x => contasDoMes(D, x, hoje));
   const abertas = L.filter(x => !x.paga && (r ? x.data < fim : x.data <= fim)), falta = cent(soma(abertas.map(x => x.valor))), s = saldoAgora(D, hoje), dias = Math.max(1, diasEntre(hoje, fim) + (r ? 0 : 1));
-  const sobra = s && !s.velho ? cent(s.valor - falta) : null;
-  return { recebe: r, fim, dias, abertas, falta, saldo: s, sobra, porDia: sobra == null ? null : Math.max(0, sobra / dias) };
+  const noCartao = s && !s.velho ? noCartaoDesde(D, D.caixa, hoje, abertas) : 0, sobra = s && !s.velho ? cent(s.valor - falta - noCartao) : null;
+  return { recebe: r, noCartao, fim, dias, abertas, falta, saldo: s, sobra, porDia: sobra == null ? null : Math.max(0, sobra / dias) };
 }
 
 /* contas que o extrato mostra todo mês e ainda não estão na lista */
