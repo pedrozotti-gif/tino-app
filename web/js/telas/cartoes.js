@@ -26,37 +26,17 @@ function plastico(c, frente, verso = '') {
   return `<span class="c3-in arte-${v.arte}" style="${estilo(v)}">${'<i class="c3-borda"></i>'.repeat(5)}<span class="c3-face c3-frente"><span class="c3-topo"><b class="c3-marca">${esc(marca)}</b>${ONDAS}</span><span class="c3-chip"></span><span class="c3-pe">${frente}${apelido ? `<span class="c3-apelido">${esc(apelido)}</span>` : ''}</span><span class="c3-luz"></span></span>${verso ? `<span class="c3-face c3-verso"><span class="c3-tarja"></span><span class="c3-dados">${verso}</span><span class="c3-luz"></span></span>` : ''}</span>`;
 }
 const diz = c => c.semDatas ? `Gastos em ${nomeMes(mesDe(hojeISO()))}` : 'Fatura aberta';
+/* a roda (coverflow sem fim, arrastar, rodinha, teclado) mora em roda.js e é a mesma do Tino pessoal */
 function carteira(X) {
-  const item = ({ c, aberta, livre }) => { const on = c.id === SEL, d = (t, v) => `<span><small>${t}</small><b class="m">${v}</b></span>`;
-    return `<li><button type="button" class="c3${on ? ' on' : ''}" data-acao="cartao-ver" data-id="${c.id}" aria-pressed="${on}" aria-label="${esc(c.nome)}: ${diz(c).toLowerCase()} ${fmt(aberta.total)}">${plastico(c, `<span class="c3-valor"><small>${diz(c)}</small><b class="m">${fmt(aberta.total)}</b></span>`, (c.semDatas ? d('Compras no mês', aberta.itens.length) : d('Fecha', dm(aberta.fecha)) + d('Vence', dm(aberta.vence))) + (c.limite ? d('Limite livre', fmt0(livre)) : ''))}</button></li>`; };
-  return `<section class="s12 carteira-c" aria-label="Seus cartões"><ul class="carteira" id="carteira">${X.map(item).join('')}<li><button type="button" class="c3-novo" data-acao="cartao-novo">${ic('mais', 24)}<span>Outro cartão</span></button></li></ul></section>`;
+  const dado = (t, v) => `<span><small>${t}</small><b class="m">${v}</b></span>`;
+  const L = X.map(({ c, aberta, livre }) => ({ id: c.id, nome: `${esc(c.nome)}: ${diz(c).toLowerCase()} ${fmt(aberta.total)}`,
+    dentro: plastico(c, `<span class="c3-valor"><small>${diz(c)}</small><b class="m">${fmt(aberta.total)}</b></span>`, (c.semDatas ? dado('Compras no mês', aberta.itens.length) : dado('Fecha', dm(aberta.fecha)) + dado('Vence', dm(aberta.vence))) + (c.limite ? dado('Limite livre', fmt0(livre)) : '')) }));
+  return `<section class="s12 carteira-c" aria-label="Seus cartões">${window.Roda.html(L, SEL, mostrar)}<div class="carteira-pe">${window.Roda.setas(L, SEL, ic('seta', 20))}<button type="button" class="btn" data-acao="cartao-novo">${ic('mais', 18)}Outro cartão</button></div></section>`;
 }
-function verCartao(id, rolar = true) {
-  const b = document.querySelector(`.c3[data-id="${CSS.escape(id)}"]`), h = hojeISO(), c = S.D.cartoes.find(x => x.id === id); if (!b || !c) return;
-  if (id !== SEL) {
-    SEL = id; document.querySelectorAll('.carteira .c3').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.classList.remove('virado'); x.setAttribute('aria-pressed', on); });
-    const p = document.getElementById('ccPainel'); if (p) p.outerHTML = cartao(K.situacaoCartao(S.D, c, h), h, p.classList.contains('s5'));
-  } else if (rolar) b.classList.toggle('virado');
-  if (rolar) centrar(b, true);
+function mostrar(id) {
+  const c = S.D.cartoes.find(x => x.id === id), h = hojeISO(), p = document.getElementById('ccPainel'); if (!c) return;
+  SEL = id; if (p) p.outerHTML = cartao(K.situacaoCartao(S.D, c, h), h, p.classList.contains('s5'));
 }
-/* a rolagem que o próprio app faz não escolhe cartão: num aparelho lento ela pararia no meio e voltaria ao anterior */
-let guiado = true; ['touchstart', 'wheel', 'pointerdown'].forEach(n => document.addEventListener(n, ev => { if (ev.target.closest?.('#carteira')) guiado = false; }, { passive: true }));
-function centrar(b, suave) { guiado = true; const l = b.closest('.carteira'), li = b.parentElement; l.scrollTo({ left: li.offsetLeft - (l.clientWidth - li.offsetWidth) / 2, behavior: suave && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' }); }
-/* inclina com o mouse ou o dedo */
-const solta = b => ['--rx', '--ry', '--gx', '--gy'].forEach(k => b.style.removeProperty(k));
-document.addEventListener('pointermove', ev => {
-  const b = ev.target.closest?.('.c3'); if (!b || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = b.getBoundingClientRect(), x = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
-  b.style.setProperty('--ry', `${(x - .5) * 34}deg`); b.style.setProperty('--rx', `${(.5 - y) * 26}deg`); b.style.setProperty('--gx', `${x * 100}%`); b.style.setProperty('--gy', `${y * 100}%`);
-}, { passive: true });
-['pointerout', 'pointercancel'].forEach(n => document.addEventListener(n, ev => { const b = ev.target.closest?.('.c3'); if (b && !b.contains(ev.relatedTarget)) solta(b); }));
-/* deslizou a carteira: vale o cartão que parou no meio */
-let tRola; document.addEventListener('scroll', ev => {
-  const l = ev.target; if (l?.id !== 'carteira') return; clearTimeout(tRola);
-  tRola = setTimeout(() => { if (!l.isConnected || guiado) return; const m = l.scrollLeft + l.clientWidth / 2, B = [...l.querySelectorAll('.c3')].map(b => ({ b, d: Math.abs(b.parentElement.offsetLeft + b.parentElement.offsetWidth / 2 - m) })).sort((a, z) => a.d - z.d)[0]; if (B && B.b.dataset.id !== SEL) verCartao(B.b.dataset.id, false); }, 140);
-}, { capture: true, passive: true });
-/* ao desenhar a tela, a carteira já abre no cartão escolhido */
-const posicionar = () => requestAnimationFrame(() => { const l = document.getElementById('carteira'), b = l?.querySelector('.c3.on'); if (b) centrar(b, false); });
 
 function cartao(x, hoje, so) {
   const { c, aberta, fechada } = x, nome = esc(c.nome);
@@ -87,7 +67,7 @@ export function vCartoes() {
   const D = S.D, h = hojeISO(), bt = `<button type="button" class="btn btn-primario" data-acao="cartao-novo">${ic('mais', 18)}Cadastrar cartão</button>`, parc = `<button type="button" class="btn" data-acao="compra-nova">${ic('mais', 18)}Compra parcelada</button>`;
   const cab = topo('Meus gastos', 'A fatura, o limite e o que ainda falta pagar', D.cartoes.length ? parc : '') + abas(ABAS_GASTOS, 'cartoes', 'Meus gastos'), resto = proximos(h) + parceladas();
   if (!D.cartoes.length) return `${cab}<div class="grid entrar cartoes-tela"><section class="card s12">${vazio('cartao', 'Quanto vem na próxima fatura?', 'Toque no seu banco e pronto: o Tino mostra o que você gasta em cada cartão. Com o dia em que vence, ele também avisa antes. Não pedimos o número do cartão.', `<div class="vazio-ac">${bt}${parc}</div>`)}</section>${resto}</div>`;
-  if (!D.cartoes.some(c => c.id === SEL)) SEL = D.cartoes[0].id; const X = D.cartoes.map(c => K.situacaoCartao(D, c, h)); posicionar();
+  if (!D.cartoes.some(c => c.id === SEL)) SEL = D.cartoes[0].id; const X = D.cartoes.map(c => K.situacaoCartao(D, c, h));
   return `${cab}<div class="grid entrar cartoes-tela">${carteira(X)}${cartao(X.find(x => x.c.id === SEL), h, !!proximos(h))}${resto}</div>`;
 }
 
@@ -170,7 +150,7 @@ function salvarCompra(f) {
 }
 export const apagarCompra = id => mudou('Compra apagada, com todas as parcelas.', () => K.apagarCompra(S.D, id));
 
-export const ACOES = { 'cartao-ver': b => verCartao(b.dataset.id),
+export const ACOES = { 
   'cartao-novo': () => abrirCartao(), 'cartao-editar': b => abrirCartao(b.dataset.id), 'cartao-apagar': b => mudou('Cartão apagado. Os gastos continuam.', () => K.apagarCartao(S.D, b.dataset.id)),
   'fatura-paguei': b => pagueiFatura(b.dataset.id, b.dataset.mes), 'fatura-desfaz': b => desfazerFatura(b.dataset.id, b.dataset.mes),
   'compra-nova': () => abrirCompra(), 'compra-editar': b => abrirCompra(b.dataset.id), 'compra-apagar': b => apagarCompra(b.dataset.id),

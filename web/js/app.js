@@ -10,6 +10,8 @@ import { vHoje } from './telas/hoje.js';
 import * as H from './telas/hoje.js';
 import * as B from './telas/bolsos.js';
 import * as R from './telas/retro.js';
+import './movimento.js';
+import './roda.js';
 import * as A from './telas/amigos.js';
 import * as AU from './telas/automatico.js';
 import { estadoBot } from './bot.js';
@@ -81,6 +83,7 @@ function desenhar(animar) {
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
+  if (!comeco && atual !== 'retro') window.Movimento.tela($('#conteudo'), { abriu: !!animar });
 }
 app.irPara = (v, a = null) => { if (!(v in TELAS)) return; fecharDialogo(); P.largarPlano(); V.largarDividas(); atual = v; arg = a; if (location.hash !== endereco()) history.pushState(null, '', endereco()); desenhar(true); };
 /* redesenha sem perder o foco do teclado (volta para o mesmo botão, se ele ainda existir) */

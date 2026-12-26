@@ -52,7 +52,8 @@ const PASSOS = {
     { s: '.c-se', t: 'E se gastasse menos?', x: 'Um teste: mostra quanto um corte pequeno vira com o tempo.', f: 'Escolha um gasto e arraste a barra. É só simulação, nada muda no seu plano.' },
   ],
   cartoes: [
-    { s: '.cc, .vazio', t: 'O seu cartão', x: 'A fatura aberta é o que você já gastou e ainda vai pagar. O dia em que fecha separa uma fatura da outra.', f: 'Toque no seu banco para cadastrar. Tem mais de um? Deslize e toque no que quiser ver. Outro toque vira o cartão.' },
+    { s: '.carteira-c, .vazio', t: 'Os seus cartões', x: 'Cada cartão fica aqui, com o que você já gastou nele.', f: 'Arraste para o lado para trocar de cartão. Toque no do meio para ver o verso. Para cadastrar outro, é só tocar no banco.' },
+    { s: '.cc', t: 'A fatura aberta', x: 'É o que você já gastou e ainda vai pagar. O dia em que fecha separa uma fatura da outra.', f: 'Troque de cartão e veja a fatura mudar.' },
     { s: '[data-acao="compra-nova"]', t: 'Comprou parcelado?', x: 'O Tino divide a compra e coloca cada parcela no mês certo.', f: 'Toque aqui ou anote do seu jeito: "tênis 300 em 6x".' },
     { s: '.pm', t: 'Os próximos meses', x: 'Quanto do dinheiro que ainda nem caiu já está comprometido com parcelas.', f: 'Olhe antes de parcelar mais uma. Toque num mês para ver o que cai nele.' },
   ],
