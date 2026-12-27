@@ -8,6 +8,9 @@ import { contasDevidas, lerAvisos, avisosNovos, quemPagou, agenda, itensAgenda }
 import { app, topo, abrirDialogo, mudou, mascote } from '../nucleo.js';
 import * as BOT from '../bot.js';
 import * as AT from '../atalho.js';
+import { tenho } from './bolsos.js';
+import { orcamentoMudou, dividasMudaram } from '../guia.js';
+import { baixar } from '../acoes.js';
 import { CONFIG } from '../config.js';
 import { lancarParcelas, pagarSozinhas } from '../cartoes.js';
 
@@ -94,7 +97,7 @@ function salvarColar(f) {
   mudou([G.length ? plural(G.length, 'gasto anotado', 'gastos anotados') : '', E.length ? `${fmt(E.reduce((s, x) => s + x.valor, 0))} que entrou` : '', P.length ? plural(P.length, 'pagamento marcado', 'pagamentos marcados') : ''].filter(Boolean).join(', ') + '.', () => {
     G.forEach(x => D.lancamentos.push({ id: novoId(), data: x.data, valor: x.valor, cat: x.cat, desc: x.desc, origem: 'aviso' }));
     D.lancamentos = D.lancamentos.sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
-    P.forEach(p => D.racha.forEach(r => { if (p.ids.includes(r.id)) r.pago = h; }));
+    P.forEach(p => D.racha.forEach(r => { if (p.ids.includes(r.id)) baixar(r, Math.min(r.valor, p.ids.length > 1 ? r.valor : p.valor), h); }));
     /* o Pix que entrou soma no saldo da conta (não é renda: é dinheiro de alguém) */
     E.forEach(x => { D.entradas = [...(D.entradas || []), { id: novoId(), data: x.data, valor: x.valor, desc: String(x.desc || 'Pix recebido').slice(0, 60), ...(x.pessoa ? { tipo: 'pessoa' } : {}) }]; });
     D.entradas = (D.entradas || []).sort((a, b) => a.data.localeCompare(b.data)).slice(-3000);
@@ -123,11 +126,11 @@ export function vAuto() {
   const D = S.D, h = hojeISO(), nA = itensAgenda(D, h).length, ios = /iphone|ipad|ipod/i.test(navigator.userAgent), inst = matchMedia('(display-mode: standalone)').matches;
   const conta = c => `<li><div><strong>${esc(c.nome)}</strong><small>${fmt0(c.valor)} · todo dia ${c.dia}</small></div><button type="button" class="chip${c.auto ? ' on' : ''}" aria-pressed="${!!c.auto}" data-acao="conta-auto" data-id="${c.id}"><span class="sr-only">${esc(c.nome)}: </span>${c.auto ? `${ic('ok', 16)}Sozinha` : 'Só lembrar'}</button></li>`;
   const passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
-  return `${topo('Atalho e Telegram', 'E tudo o que o Tino faz sozinho por você', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
+  return `${topo('Atalho e mensagens', 'E tudo o que o Tino faz sozinho por você', `<button type="button" class="btn" data-ir="mais">${ic('voltar', 18)}Voltar</button>`)}<div class="tela-pilha entrar">
     ${secaoAtalho(ios)}
     ${secaoBot()}
     <section class="card au" aria-labelledby="hAu1"><div class="au-cab"><span class="acao-ic t-coral">${ic('calendario', 22)}</span><div><h2 id="hAu1">Contas que entram sozinhas</h2><p class="muted">No dia do vencimento, o Tino lança o gasto e pergunta na tela Hoje se caiu certo.</p></div></div>
-      ${D.contas.length ? `<ul class="au-contas">${D.contas.map(conta).join('')}</ul>` : `<p class="muted">Você ainda não cadastrou contas fixas.</p><button type="button" class="btn" data-ir="contas">${ic('mais', 18)}Cadastrar contas</button>`}</section>
+      ${D.contas.some(c => !c.uma) ? `<ul class="au-contas">${D.contas.filter(c => !c.uma).map(conta).join('')}</ul>` : `<p class="muted">Você ainda não cadastrou contas fixas.</p><button type="button" class="btn" data-ir="contas">${ic('mais', 18)}Cadastrar contas</button>`}</section>
     <section class="card au" aria-labelledby="hAu2"><div class="au-cab"><span class="acao-ic t-azul">${ic('conversa', 22)}</span><div><h2 id="hAu2">Avisos do banco</h2><p class="muted">A compra entra no Tino quando o aviso do banco chega no celular. Você configura uma vez e não anota mais.</p></div></div>
       ${avisoSozinho()}
       <button type="button" class="btn" data-acao="colar">${ic('copiar', 18)}Colar um aviso à mão</button></section>
@@ -149,7 +152,7 @@ export function cartaoConectar(h) {
   const linha = (alvo, icone, cor, t, bt) => `<li><button type="button" class="con-op t-${cor}" data-acao="conectar" data-v="${alvo}"><span class="lemb-ic">${ic(icone, 20)}</span><span class="con-t"><strong>${t}</strong><span class="con-b">${bt}${ic('seta', 14)}</span></span></button></li>`;
   /* com a chave criada mas nenhum gasto vindo dele, provavelmente falta instalar no iPhone */
   if (CONFIG.linkAtalho && /iphone|ipad|ipod/i.test(navigator.userAgent) && !(at.chave && D.lancamentos.some(l => l.origem === 'atalho'))) L.push(linha('hAuAt', 'raio', 'roxo', 'Atalho no iPhone', at.chave ? 'Terminar' : 'Ligar'));
-  if (!b.ligado) L.push(linha('hAu0', 'enviar', 'azul', 'Telegram', b.pedido ? 'Terminar' : 'Ligar'));
+  if (!b.ligado) L.push(linha('hAu0', 'enviar', 'azul', BOT.canal(NUVEM), b.pedido ? 'Terminar' : 'Ligar'));
   if (!L.length) return '';
   return `<section class="card conectar" aria-labelledby="hCon"><div class="con-cab"><h2 id="hCon">Anote sem abrir o Tino</h2><button type="button" class="link" data-acao="conectar-nao">Agora não</button></div><ul class="con-lista">${L.join('')}</ul></section>`;
 }
@@ -158,35 +161,43 @@ export function conectar(alvo) {
   const t = document.getElementById(alvo); if (!t) return;
   t.tabIndex = -1; t.focus({ preventScroll: true }); t.closest('.card').scrollIntoView({ block: 'start' });
 }
-export const conectarDepois = () => mudou('Combinado. Fica em Mais › Atalho e Telegram.', () => { S.D.sugestoes = { ...S.D.sugestoes, conectar: somaDias(hojeISO(), 30) }; });
+export const conectarDepois = () => mudou('Combinado. Fica em Mais › Atalho e mensagens.', () => { S.D.sugestoes = { ...S.D.sugestoes, conectar: somaDias(hojeISO(), 30) }; });
 
 export const ENVIOS = { colar: salvarColar };
 
-/* ---------- o Tino no Telegram ---------- */
+/* ---------- o Tino no WhatsApp (ou no Telegram, enquanto o número do WhatsApp não existe) ---------- */
 let NUVEM, ESPERA = false;
 const naTela = () => !!document.getElementById('hAu0');
+/* o total guardado e a reserva, para o bot saber como anda tudo */
+const guardado = () => { const { total, reserva, alvoReserva } = tenho(); return { total, reserva, alvoReserva }; };
+/* onde está ligado agora; quem ainda não ligou vê o canal novo */
+const CANAL = () => { const b = BOT.estadoBot(); return b.ligado ? b.canal || 'Telegram' : BOT.canal(NUVEM); };
 function secaoBot() {
   if (NUVEM === undefined) BOT.nuvem().then(n => { NUVEM = n; if (n && naTela()) app.redesenhar(); });
-  const b = BOT.estadoBot(), cab = st => `<div class="au-cab"><span class="acao-ic t-azul">${ic('enviar', 22)}</span><div><h2 id="hAu0">O Tino no Telegram</h2>${st}<p class="muted">Anote mandando mensagem, áudio ou a foto do comprovante. Pergunte do seu jeito e receba as contas do dia às 9h.</p></div></div>`;
+  const b = BOT.estadoBot(), cn = CANAL(), zap = cn === 'WhatsApp', cab = st => `<div class="au-cab"><span class="acao-ic t-azul">${ic('enviar', 22)}</span><div><h2 id="hAu0">O Tino no ${cn}</h2>${st}<p class="muted">Anote mandando mensagem, áudio ou a foto do comprovante. Pergunte do seu jeito, até "como estou?", e receba ${zap ? 'o resumo da semana' : 'as contas do dia às 9h'}.</p><p class="muted">Faz parte do Pro. Durante os testes está liberado.</p></div></div>`;
   const abre = `<section class="card au au-bot" aria-labelledby="hAu0">`;
   if (!NUVEM) return `${abre}${cab('<span class="au-tag">Em breve</span>')}</section>`;
   if (b.ligado) return `${abre}${cab(`<span class="au-tag on">${ic('ok', 14)}Ligado</span>`)}
-      <p class="au-ex muted"><span>Experimente mandar: <b>um áudio</b> · <b>a foto de uma notinha</b> · <b>quanto gastei com ifood esse mês?</b> · <b>18 no lanche e 30 de uber</b> · <b>uber 18,90</b> · <b>recebi pix 50</b> · <b>quanto tenho na conta?</b> · <b>posso comprar 120</b>. Os botões do Telegram trazem as perguntas prontas.</span></p>
-      <div class="au-botoes"><a class="btn btn-primario" href="https://t.me/${esc(NUVEM.bot)}" target="_blank" rel="noopener">${ic('externo', 18)}Abrir o Telegram</a>
+      <p class="au-ex muted"><span>Experimente mandar: <b>um áudio</b> · <b>a foto de uma notinha</b> · <b>quanto gastei com ifood esse mês?</b> · <b>18 no lanche e 30 de uber</b> · <b>uber 18,90</b> · <b>paguei a luz</b> · <b>guardei 50</b> · <b>120 da pizza dividido com Bia e Leo</b> · <b>o que eu corto para sobrar 200?</b> · <b>o código, a foto ou o PDF de um boleto</b> · <b>recebi pix 50</b> · <b>quanto tenho na conta?</b> · <b>posso comprar 120</b> · <b>como estou?</b>. ${zap ? 'Mande "ajuda" para ver as perguntas prontas.' : 'Os botões do Telegram trazem as perguntas prontas.'}</span></p>
+      <div class="au-botoes"><a class="btn btn-primario" href="${esc(zap ? BOT.abrirBot(NUVEM) : `https://t.me/${NUVEM.bot}`)}" target="_blank" rel="noopener">${ic('externo', 18)}Abrir o ${cn}</a>
+      ${!zap && NUVEM.zap ? `<button type="button" class="btn" data-acao="tg-desligar">Mudar para o WhatsApp</button>` : ''}
       <button type="button" class="btn" data-acao="tg-sync">${ic('atualizar', 18)}Buscar agora</button>
       <button type="button" class="btn btn-fantasma" data-acao="tg-desligar">Desligar</button></div>
-      <p class="muted au-obs">${ic('cadeado', 16)}O bot só recebe o necessário para responder: limites, contas, cartões, desejos, o total por categoria e os gastos dos últimos dois meses. Investimentos e amigos ficam só aqui.</p></section>`;
+      <p class="muted au-obs">${ic('cadeado', 16)}O bot só recebe o necessário para responder: limites, contas, cartões, desejos, o total por categoria e os gastos dos últimos dois meses. ${zap ? 'Para responder "como estou?", vão também o total guardado, a reserva, as dívidas e quem te deve. Cada investimento e a sua chave Pix ficam só aqui.' : 'Investimentos e amigos ficam só aqui.'}</p></section>`;
   const link = BOT.prepararLigar(NUVEM), esperando = ESPERA || b.pedido;
   return `${abre}${cab('')}
-      ${esperando ? `<p class="au-ex">${ic('info', 16)}<span>No Telegram, toque em <b>Começar</b>. Depois volte aqui.</span></p>` : ''}
-      <div class="au-botoes"><a class="btn btn-primario" href="${link}" target="_blank" rel="noopener" data-acao="tg-ligar">${ic('enviar', 18)}${esperando ? 'Abrir o Telegram de novo' : 'Ligar no Telegram'}</a>
-      ${esperando ? `<button type="button" class="btn" data-acao="tg-sync">${ic('ok', 18)}Já toquei em Começar</button>` : ''}</div>
-      <p class="muted au-obs">${ic('cadeado', 16)}Sem senha e sem cadastro: um toque liga este app ao seu chat. Precisa ter o Telegram instalado.</p></section>`;
+      ${esperando ? `<p class="au-ex">${ic('info', 16)}<span>${zap ? 'No WhatsApp, toque em <b>enviar</b>: a mensagem já vai pronta. Depois volte aqui.' : 'No Telegram, toque em <b>Começar</b>. Depois volte aqui.'}</span></p>` : ''}
+      <div class="au-botoes"><a class="btn btn-primario" href="${link}" target="_blank" rel="noopener" data-acao="tg-ligar">${ic('enviar', 18)}${esperando ? `Abrir o ${cn} de novo` : `Ligar no ${cn}`}</a>
+      ${esperando ? `<button type="button" class="btn" data-acao="tg-sync">${ic('ok', 18)}${zap ? 'Já enviei' : 'Já toquei em Começar'}</button>` : ''}</div>
+      <p class="muted au-obs">${ic('cadeado', 16)}Sem senha e sem cadastro: um toque liga este app à sua conversa. ${zap ? 'O Tino passa a ver o número do seu WhatsApp.' : 'Precisa ter o Telegram instalado.'}</p></section>`;
 }
+/* logo que a caixa chega: um limite novo também acerta o plano, e tudo é salvo antes de o bot esquecer */
+const guardarCaixa = m => { if (m.limites && m.mudancas) orcamentoMudou(m.limites); salvar(); };
 function juntar(r) {
   if (!r) return;
+  if (r.mudancas && !r.novos && !r.apagados) return toast(`${plural(r.mudancas, 'mudança chegou', 'mudanças chegaram')} do ${CANAL()}.`, 'ok');
   const tg = (r.novos || 0) - (r.atalho || 0);
-  if (r.novos || r.apagados) { salvar(); toast(r.avisos && r.avisos === r.novos ? `${plural(r.avisos, 'aviso do banco entrou sozinho', 'avisos do banco entraram sozinhos')}.` : tg > 0 ? `${plural(r.novos, 'gasto chegou', 'gastos chegaram')} do Telegram${r.atalho ? ' e do atalho' : ''}.` : r.atalho ? `${plural(r.atalho, 'gasto chegou', 'gastos chegaram')} pelo atalho.` : 'Gasto desfeito no Telegram.', 'ok'); }
+  if (r.novos || r.apagados) { salvar(); toast(r.avisos && r.avisos === r.novos ? `${plural(r.avisos, 'aviso do banco entrou sozinho', 'avisos do banco entraram sozinhos')}.` : tg > 0 ? `${plural(r.novos, 'gasto chegou', 'gastos chegaram')} do ${CANAL()}${r.atalho ? ' e do atalho' : ''}.` : r.atalho ? `${plural(r.atalho, 'gasto chegou', 'gastos chegaram')} pelo atalho.` : `Gasto desfeito no ${CANAL()}.`, 'ok'); }
 }
 
 /* ---------- o atalho do iPhone (Central de Controle) ---------- */
@@ -205,7 +216,7 @@ function secaoAtalho(ios) {
   if (!ios && (!at.chave || /android/i.test(navigator.userAgent))) return `${abre}${cab('')}<p class="muted au-obs">${ic('info', 16)}<span>Funciona no iPhone (app Atalhos). Abra o Tino no iPhone para ligar. No Android, segure o ícone do Tino e toque em <b>Anotar gasto</b>.</span></p></section>`;
   if (!at.chave) return `${abre}${cab('')}
       <div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="at-ligar" ${AT_OCUPADO ? 'disabled aria-busy="true"' : ''}>${ic('raio', 18)}${AT_OCUPADO ? 'Ligando…' : 'Ligar o atalho'}</button></div>
-      <p class="muted au-obs">${ic('cadeado', 16)}Sem Telegram e sem cadastro. Na nuvem ficam só os nomes das suas categorias e o gasto até o Tino abrir e buscar.</p></section>`;
+      <p class="muted au-obs">${ic('cadeado', 16)}Sem bot e sem cadastro. Na nuvem ficam só os nomes das suas categorias e o gasto até o Tino abrir e buscar.</p></section>`;
   return `${abre}${cab(`<span class="au-tag on">${ic('ok', 14)}Ligado</span>`)}
       <ol class="au-passos">${passo(1, 'Toque em <b>Instalar atalho</b>. A sua chave já vai copiada.')}${passo(2, 'No app Atalhos, quando ele pedir, <b>cole a chave</b> e toque em <b>Adicionar atalho</b>.')}${passo(3, 'Abra a <b>Central de Controle</b> (deslize do canto de cima à direita), toque em <b>+</b>, <b>Adicionar um controle</b>, procure <b>Atalhos</b> e escolha <b>Anotar no Tino</b>.')}</ol>
       ${teste ? `<p class="muted au-obs">${ic('info', 16)}<span>Modo de teste: copie a chave e cole no atalho que você montou.</span></p>` : ''}
@@ -269,20 +280,20 @@ export async function atDesligar() {
 }
 export function tgLigar() {
   ESPERA = true;
-  BOT.ligar(S.D, hojeISO()).then(r => { juntar(r); if (naTela()) app.redesenhar(); })
+  BOT.ligar(S.D, hojeISO(), guardado(), guardarCaixa).then(r => { juntar(r); if (naTela()) app.redesenhar(); })
     .catch(() => toast('Não consegui falar com o bot. Confira a internet e tente de novo.', 'erro'));
   setTimeout(() => naTela() && app.redesenhar(), 400);
 }
 export async function tgSync(manual = true) {
   try {
-    const r = await BOT.sincronizar(S.D, hojeISO());
-    juntar(r);
-    if (manual) { if (r?.ligado) { ESPERA = false; toast(r.novos || r.apagados ? 'Tudo em dia.' : 'Ligado e em dia.', 'ok'); } else toast('Ainda não ligou. No Telegram, toque em Começar e tente de novo.'); }
-    if (manual || r?.novos || r?.apagados) app.redesenhar();
+    const r = await BOT.sincronizar(S.D, hojeISO(), guardado(), guardarCaixa);
+    juntar(r); if (r?.dividas) { dividasMudaram(); salvar(); }
+    if (manual) { if (r?.ligado) { ESPERA = false; toast(r.novos || r.apagados || r.mudancas ? 'Tudo em dia.' : 'Ligado e em dia.', 'ok'); } else toast(CANAL() === 'WhatsApp' ? 'Ainda não ligou. No WhatsApp, envie a mensagem que já vai pronta e tente de novo.' : 'Ainda não ligou. No Telegram, toque em Começar e tente de novo.'); }
+    if (manual || r?.novos || r?.apagados || r?.mudancas) app.redesenhar();
     return r;
   } catch { if (manual) toast('Não consegui falar com o bot. Confira a internet e tente de novo.', 'erro'); return null; }
 }
 export async function tgDesligar() {
-  try { await BOT.desligar(); } catch { /* o app esquece a chave mesmo sem internet */ }
-  ESPERA = false; toast('O Telegram foi desligado deste app.'); app.redesenhar();
+  const cn = CANAL(); try { await BOT.desligar(); } catch { /* o app esquece a chave mesmo sem internet */ }
+  ESPERA = false; toast(`O ${cn} foi desligado deste app.`); app.redesenhar();
 }

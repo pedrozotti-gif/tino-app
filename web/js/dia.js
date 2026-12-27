@@ -17,7 +17,7 @@ export const doDia = (D, dia) => cent(soma(D.lancamentos.filter(l => l.data === 
 /* As contas fixas do mês: o que a pessoa respondeu no começo ou, sem resposta, as contas a vencer cadastradas */
 export function fixasDoMes(D) {
   if (D.guia?.fixas != null) return D.guia.fixas;
-  const c = soma(D.contas.map(x => x.valor));
+  const c = soma(D.contas.filter(x => !x.uma).map(x => x.valor));
   return c > 0 ? cent(c) : null;
 }
 

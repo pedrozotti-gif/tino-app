@@ -16,7 +16,7 @@ export function contasDevidas(D, hoje) {
   for (const mes of meses) contasDoMes(D, mes, hoje).forEach(x => {
     const c = x.c;
     if (!c.auto || x.paga || Object.hasOwn(c.pagas, mes) || x.data > hoje || (c.desde && x.data < c.desde) || (c.espera && hoje < c.espera)) return;
-    out.push({ c, mes, data: x.data, valor: c.valor });
+    out.push({ c, mes, data: x.data, valor: x.valor });
   });
   return out;
 }
@@ -82,8 +82,8 @@ export function quemPagou(racha, x) {
   if (x.tipo !== 'entrou' || !x.pessoa) return null;
   const p = chave(x.pessoa).split(/\s+/)[0], meus = racha.filter(r => !r.pago && (r.tipo || 'racha') !== 'devo' && chave(r.pessoa).split(/\s+/)[0] === p);
   if (!meus.length) return null;
-  const total = cent(meus.reduce((t, r) => t + r.valor, 0)), um = meus.find(r => Math.abs(r.valor - x.valor) < .01);
-  if (um) return { pessoa: um.pessoa, ids: [um.id], valor: um.valor };
+  const total = cent(meus.reduce((t, r) => t + r.valor, 0)), um = meus.find(r => Math.abs(r.valor - x.valor) < .01 || (r.parcela && Math.abs(r.parcela - x.valor) < .01));
+  if (um) return { pessoa: um.pessoa, ids: [um.id], valor: cent(x.valor) };
   return Math.abs(total - x.valor) < .01 ? { pessoa: meus[0].pessoa, ids: meus.map(r => r.id), valor: total } : null;
 }
 
@@ -104,11 +104,12 @@ const amanha = iso => { const [a, m, d] = iso.split('-').map(Number), x = new Da
 
 export function itensAgenda(D, hoje) {
   const L = [];
-  D.contas.forEach(c => L.push({ uid: `conta-${c.id}`, ini: proxima(c.dia, hoje), regra: mensal(c.dia), tit: `Pagar ${c.nome} (${brl(c.valor)})`, aviso: `${c.nome} vence amanhã`, vespera: true }));
+  D.contas.filter(c => c.uma && c.uma >= hoje && !Object.keys(c.pagas).length).forEach(c => L.push({ uid: `conta-${c.id}`, ini: c.uma, regra: null, tit: `Pagar ${c.nome} (${brl(c.valor)})`, aviso: `${c.nome} vence amanhã`, vespera: true }));
+  D.contas.filter(c => !c.uma).forEach(c => L.push({ uid: `conta-${c.id}`, ini: proxima(c.dia, hoje), regra: mensal(c.dia), tit: `Pagar ${c.nome} (${brl(c.valor)})`, aviso: `${c.nome} vence amanhã`, vespera: true }));
   if (D.plano.diaAporte && D.plano.aporteMensal > 0) L.push({ uid: 'guardar', ini: proxima(D.plano.diaAporte, hoje), regra: mensal(D.plano.diaAporte), tit: `Dia de guardar ${brl(D.plano.aporteMensal)}`, aviso: 'Separe antes de gastar' });
   D.partilhas.forEach(p => L.push({ uid: `partilha-${p.id}`, ini: proxima(p.dia, hoje), regra: mensal(p.dia), tit: `Cobrar ${p.nome}: ${p.pessoas.join(', ')}`, aviso: `Cobrar ${p.nome}` }));
   D.racha.filter(r => !r.pago && r.prazo && r.prazo >= hoje && (r.tipo === 'emprestei' || r.tipo === 'devo')).forEach(r => L.push({
-    uid: `racha-${r.id}`, ini: r.prazo, tit: r.tipo === 'devo' ? `Pagar ${r.pessoa} (${brl(r.valor)})` : `Cobrar ${r.pessoa} (${brl(r.valor)})`, aviso: r.tipo === 'devo' ? `Pagar ${r.pessoa} amanhã` : `Cobrar ${r.pessoa} amanhã`, vespera: true }));
+    uid: `racha-${r.id}`, ini: r.prazo, tit: r.tipo === 'devo' ? `Pagar ${r.pessoa} (${brl(r.parcela ? Math.min(r.valor, r.parcela) : r.valor)})` : `Cobrar ${r.pessoa} (${brl(r.parcela ? Math.min(r.valor, r.parcela) : r.valor)})`, aviso: r.tipo === 'devo' ? `Pagar ${r.pessoa} amanhã` : `Cobrar ${r.pessoa} amanhã`, vespera: true }));
   return L;
 }
 export function agenda(D, hoje, agora = new Date()) {

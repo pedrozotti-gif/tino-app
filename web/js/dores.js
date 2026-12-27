@@ -54,7 +54,7 @@ export function previsao(D, hoje, n = 7) {
   for (let k = 1; k <= n; k++) {
     const d = somaDias(hoje, k), novo = d.slice(0, 7) !== mes;
     if (!novo) { saldo -= ritmo; if (saldo < 0 && !acabaEm) acabaEm = d; }
-    const contas = D.contas.filter(c => !c.pagas?.[d.slice(0, 7)] && Math.min(c.dia, new Date(+d.slice(0, 4), +d.slice(5, 7), 0).getDate()) === +d.slice(8)).map(c => c.nome);
+    const contas = D.contas.filter(c => !c.pagas?.[d.slice(0, 7)] && (!c.uma || c.uma === d) && Math.min(c.dia, new Date(+d.slice(0, 4), +d.slice(5, 7), 0).getDate()) === +d.slice(8)).map(c => c.nome);
     dias.push({ d, letra: LETRAS[diaSemana(d)], tempo: novo ? 'novo' : saldo < 0 ? 'chuva' : acima ? 'nuvem' : 'sol', contas });
   }
   /* sem o mês virar dentro da semana: até onde vai o dinheiro e quanto sobra no fim */

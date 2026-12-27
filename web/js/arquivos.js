@@ -133,11 +133,18 @@ export function linhasDaPagina(itens) {
   const L = []; [...itens].sort((a, b) => b.y - a.y || a.x - b.x).forEach(i => { const l = L.find(k => Math.abs(k.y - i.y) < Math.max(2, Math.min(k.h, i.h) * .45)); if (l) l.i.push(i); else L.push({ y: i.y, h: i.h, i: [i] }); });
   return L.map(l => { const c = []; l.i.sort((a, b) => a.x - b.x).forEach(i => { const u = c.at(-1), vao = u ? i.x - u.f : 99; if (u && vao < l.h * .9) { u.s += (vao > l.h * .12 && !/\s$/.test(u.s) ? ' ' : '') + i.s; u.f = i.x + i.w; } else c.push({ s: i.s, x: i.x, f: i.x + i.w }); }); return { y: l.y, h: l.h, c: c.map(k => ({ ...k, s: k.s.replace(/\s+/g, ' ').trim() })).filter(k => k.s) }; });
 }
+/* onde fica cada coluna no título. "Valor (R$) Saldo (R$)" pode vir num pedaço só: a posição de cada palavra sai da conta das letras */
+const dentro = (c, i, n) => { const q = (c.f - c.x) / Math.max(1, c.s.length); return { x: c.x + q * i, f: c.x + q * (i + n) }; };
+function colunasDe(l) {
+  const r = {}; l.c.forEach(c => { for (const m of limpo(c.s).matchAll(/(saldos?|debitos?|saidas?|creditos?|entradas?|valor(?:es)?)(?: ?\([^)]*\))?/g)) { const p = dentro(c, m.index, m[0].length), k = /^saldo/.test(m[1]) ? 'saldo' : /^(deb|sai)/.test(m[1]) ? 'deb' : /^(cred|ent)/.test(m[1]) ? 'cred' : 'val'; r[k] ||= p; } });
+  return r;
+}
+const longe = (a, b) => Math.min(Math.abs(a.f - b.f), Math.abs(a.x - b.x));
 const SIGLA = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-const RE_DATA = /^(?:(?:seg|ter|qua|qui|sex|sab|dom)[a-z-]*,? ?)?(\d{1,2})(?: ?\/ ?(\d{1,2})(?: ?\/ ?(\d{4}|\d{2}))?|(?: de)?[ /-](jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:(?: de)?[ /-](\d{4}|\d{2}(?=\s|$)))?)(?=\s|$|[-–|])/;
+const RE_DATA = /^(?:(?:seg|ter|qua|qui|sex|sab|dom)[a-z-]*,? ?)?(\d{1,2})(?: ?\/ ?(\d{1,2})(?: ?\/ ?(\d{4}|\d{2}))?|(?: de)?[ /-](jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:(?: de)?[ /-](\d{4}(?=\s|$|[-–|])|(?<=[/-])\d{2}(?=\s|$)))?)(?=\s|$|[-–|])/;
 const RE_VALOR = /(?:([-−–+]) ?)?(?:r\$ ?)?([-−–+])? ?(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})(?!\d|%) ?([-−–+](?=\s|$))?(?: ?(d|c|db|cr)(?=\s|$))?/g;
 /* linhas que têm data e valor, mas não são lançamento */
-const RESUMO = /^(saldo|total|subtotal|limite|valor (total|minimo|do documento)|pagamento minimo|vencimento|emissao|emitido|periodo|data d[eo]|melhor dia|fechamento|fatura (anterior|atual|de)|proxim[ao]|juros|encargos|cet|iof (de|do) financ|taxa|parcelamento de|previsao|nosso numero|cotacao|dolar|conversao|pag(ina)?\b)/;
+const RESUMO = /^((saldo|total|subtotal|limite|periodo|cet|iof de financ|taxa|previsao)(?=\W|$)|valor (total|minimo|do documento)|pagamento minimo|vencimento|emissao|emitido|data d[eo]|melhor dia|fechamento|fatura (anterior|atual|de)|proxim[ao] |juros (de|do|da|rotativo|mora)|encargos|iof (de|do) financ|parcelamento de|nosso numero|cotacao|dolar (de|do)|conversao|pagina\b|pag\.? ?\d)/;
 const PARA = /(proximas faturas|compras parceladas ?- ?proxim|lancamentos futuros|parcelas futuras|demais faturas|simulacao|opcoes de (parcelamento|pagamento)|parcele (sua|a) fatura)/, PARA_TITULO = /^(encargos cobrados|limites? de credito|boleto|ficha de compensacao|autenticacao mecanica|recibo do pagador)/;
 const VOLTA = /(lancamentos|transacoes|movimentac|compras|historico|despesas|detalhamento|detalhes da fatura|pagamentos)/;
 
@@ -170,8 +177,8 @@ export function lancamentosDoPdf(paginas, hoje) {
       if (total == null && cartao) { const m = /(?:total (?:a pagar|da|desta|dessa)(?: sua)?(?: fatura)?|valor (?:total )?(?:da|desta|dessa) (?:sua )?fatura)[^\d]{0,40}?(\d{1,3}(?:\.\d{3})*,\d{2})/.exec(lt); if (m) total = lerValor(m[1]); }
       const Vl = valores(lt), dl = RE_DATA.exec(lt);
       /* títulos: onde começa e onde acaba a parte que interessa, e em que coluna fica o saldo */
-      if (/saldo/.test(lt) && /(valor|debito|saida|credito|entrada)/.test(lt) && !Vl.length) { l.c.forEach(c => { const n = limpo(c.s); if (/saldo/.test(n)) col.saldo = c; if (/debito|saida/.test(n)) col.deb = c; if (/credito|entrada/.test(n)) col.cred = c; }); parado = false; return; }
-      if (/(debito|saida)/.test(lt) && /(credito|entrada)/.test(lt) && !Vl.length) { l.c.forEach(c => { const n = limpo(c.s); if (/debito|saida/.test(n)) col.deb = c; if (/credito|entrada/.test(n)) col.cred = c; }); return; }
+      if (/saldo/.test(lt) && /(valor|debito|saida|credito|entrada)/.test(lt) && !Vl.length) { col = colunasDe(l); parado = false; return; }
+      if (/(debito|saida)/.test(lt) && /(credito|entrada)/.test(lt) && !Vl.length) { col = colunasDe(l); return; }
       if (!dl && lt.length < 90) { if (PARA.test(lt) || (!Vl.length && PARA_TITULO.test(lt))) { parado = true; return; } if (VOLTA.test(lt) && !Vl.length) parado = false; }
       if (/^(total (de |das )?)?(entradas|creditos|recebimentos)\b/.test(lt)) { secao = 1; return; } if (/^(total (de |das )?)?(saidas|debitos)\b/.test(lt)) { secao = -1; return; }
       /* "05 DEZ 2026  Total de entradas + 1.000,00" */
@@ -186,8 +193,8 @@ export function lancamentosDoPdf(paginas, hoje) {
         if (dm && !d) return; if (!d) { if (!dia) return; d = dia; } else if (!cartao) dia = d;
         if (/saldo (anterior|inicial|final|do dia|em conta|total|disponivel|bloqueado|parcial)|^\W*s ?a ?l ?d ?o\b/.test(corpo) || RESUMO.test(corpo.trim())) return;
         /* qual número é o valor e qual é o saldo */
-        const celula = v => { let p = 0; for (const c of sg) { if (v.k < p + c.s.length + 1) return c; p += c.s.length + 1; } return sg.at(-1); }; let vs = V, saldo = null;
-        if (V.length > 1 && !cartao) { if (col.saldo) { const k = V.findIndex(v => { const c = celula(v); return c.f > col.saldo.x - 12 && c.x < col.saldo.f + 25; }); if (k >= 0) { saldo = V[k]; vs = V.filter((_, i) => i !== k); } } else { saldo = V.at(-1); vs = V.slice(0, -1); } } else if (V.length === 1 && !cartao && col.saldo && (col.deb || col.cred || true)) { const c = celula(V[0]); if (c.x > col.saldo.x - 12 && c.x < col.saldo.f + 25 && c.f > col.saldo.f - 40 && !(col.deb && Math.abs(c.f - col.deb.f) < 30)) return; }
+        const celula = v => { let p = 0; for (const c of sg) { if (v.k < p + c.s.length + 1) return dentro(c, Math.max(0, v.i - p), v.n); p += c.s.length + 1; } return sg.at(-1); }; let vs = V, saldo = null;
+        if (V.length > 1 && !cartao) { if (col.saldo) { const ds = V.map(v => longe(celula(v), col.saldo)), k = Math.min(...ds) < 45 ? ds.lastIndexOf(Math.min(...ds)) : -1; if (k >= 0) { saldo = V[k]; vs = V.filter((_, i) => i !== k); } } else { saldo = V.at(-1); vs = V.slice(0, -1); } } else if (V.length === 1 && !cartao && col.saldo) { const c = celula(V[0]), ds = longe(c, col.saldo), o = [col.val, col.deb, col.cred].filter(Boolean).map(k => longe(c, k)); if (ds < 45 && !o.some(x => x <= ds)) return; }   // só o saldo do dia
         const val = vs.at(-1); if (!val?.v) return;
         /* o nome: o que sobra sem data, valores e números de documento */
         const fora = (s, p) => V.some(v => p >= v.i && p < v.i + v.n); let nome = [...cru].length === t.length ? [...cru].map((ch, i) => fora(t, i) || (dm && i < dm[0].length) ? ' ' : ch).join('') : corpo.replace(RE_VALOR, ' ');
@@ -198,7 +205,7 @@ export function lancamentosDoPdf(paginas, hoje) {
         if ((nome.match(/[a-zà-ú]/gi) || []).length < 2 || RESUMO.test(limpo(nome))) return;
         const n = limpo(nome); let s = val.sinal, certo = !!s;
         if (cartao) s = s < 0 || (s > 0 && /(^|\s)(cr|c)$/.test(t.slice(val.i, val.i + val.n).trim())) || /^(pagamento (recebido|efetuado|em |de fatura|on ?line|debito)|pagto|estorno|credito (de|por))|desconto antecip/.test(n) ? 1 : -1;
-        else if (!s) { const c = celula(val); if (col.deb && col.cred) { s = Math.abs(c.f - col.deb.f) < Math.abs(c.f - col.cred.f) ? -1 : 1; certo = true; } else if (secao) { s = secao; certo = true; } else s = /recebid|receb\b|deposito|salario|provento|rendiment|estorno|resgate|credito em conta|^credito\b|devoluc/.test(n) ? 1 : -1; }
+        else if (!s) { const c = celula(val); if (col.deb && col.cred) { s = longe(c, col.deb) < longe(c, col.cred) ? -1 : 1; certo = true; } else if (secao) { s = secao; certo = true; } else s = /recebid|receb\b|deposito|salario|provento|rendiment|estorno|resgate|credito em conta|^credito\b|devoluc/.test(n) ? 1 : -1; }
         L.push({ data: d, v: s * val.v, desc: nome.slice(0, 120), certo, saldo: saldo ? (saldo.sinal < 0 ? -1 : 1) * saldo.v : null });
       });
     });

@@ -25,7 +25,7 @@ async function lerDoAparelho(f) {
 
 /* lê um arquivo e junta com o que já estava na revisão (conta + cartão). I: { novos, guardado, recebidos, fora, repetidos, de, ate, mapa } */
 export async function lerArquivo(arquivo, cats, I = null) {
-  const x = G.lerExtrato(await lerDoAparelho(arquivo), hojeISO()); /* fatura em PDF: a parcela pode vir com o dia da compra, de meses atrás */ if (x.pronto && x.cartao) { x.gastos = acertarDatas(x.gastos, S.D.cartoes.length === 1 ? S.D.cartoes[0] : null); x.de = x.gastos.map(g => g.data).sort()[0] || x.de; }
+  const x = G.lerExtrato(await lerDoAparelho(arquivo), hojeISO()); /* fatura em PDF: a parcela pode vir com o dia da compra, de meses atrás */ if (x.cartao) { x.gastos = acertarDatas(x.gastos, S.D.cartoes.length === 1 ? S.D.cartoes[0] : null); x.de = x.gastos.map(g => g.data).sort()[0] || x.de; }
   const ex = l => ({ ...l, origem: 'extrato' });
   const ja = [...S.D.lancamentos, ...S.D.guardados.map(ex), ...(I?.novos || []).map(ex)], { novos, repetidos } = G.prepararImportacao(x.gastos, ja, cats, S.D.regrasGasto);
   const fora = { ...I?.fora }; Object.entries(x.fora).forEach(([k, n]) => { fora[k] = (fora[k] || 0) + n; });
@@ -74,6 +74,8 @@ const FORA = {
   voltou: n => `${plural(n, 'valor que entrou e voltou ficou', 'valores que entraram e voltaram ficaram')} de fora, como estorno ou Pix devolvido.`,
   caixinha: n => `${plural(n, 'ida e volta da caixinha não conta', 'idas e voltas da caixinha não contam')} como gasto.`,
   proprias: n => `${plural(n, 'transferência entre as suas contas ficou', 'transferências entre as suas contas ficaram')} de fora.`,
+  automatica: n => `${plural(n, 'aplicação ou resgate automático da conta não conta', 'aplicações e resgates automáticos da conta não contam')} como gasto nem como guardado.`,
+  devolvido: n => `${plural(n, 'devolução ficou', 'devoluções ficaram')} de fora.`,
   futuro: n => `${plural(n, 'lançamento futuro ficou', 'lançamentos futuros ficaram')} de fora.`,
 };
 const somaV = l => soma(l.map(x => x.valor)), liquido = v => v < -.5 ? ['Tirou do guardado', -v] : ['Guardou ou investiu', Math.max(0, v)];

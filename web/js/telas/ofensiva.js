@@ -77,7 +77,7 @@ export function abrirOfensiva() {
     <h3 class="of-sub">${cap(nomeMes(mes))}</h3><div class="of-semana">${sem}</div>${cal}
     <p class="of-legenda"><span class="ofc ofc-presente mini" aria-hidden="true"></span>contou <span class="ofc ofc-escudo mini" aria-hidden="true">${ic('escudo', 10)}</span>escudo <span class="ofc ofc-vazio mini" aria-hidden="true"></span>sem nada</p>
     <h3 class="of-sub">Como funciona</h3>
-    <ul class="of-regras"><li>Conta o dia em que você anota um gasto (aqui, no Telegram ou no atalho) ou toca em "Não gastei nada".</li><li>A cada 7 dias seguidos você ganha 1 escudo (guarda até 2). Esqueceu um dia? O escudo salva a ofensiva.</li><li>Anotou depois um gasto de ontem? Conta para ontem.</li></ul>
+    <ul class="of-regras"><li>Conta o dia em que você anota um gasto (aqui, por mensagem ou no atalho) ou toca em "Não gastei nada".</li><li>A cada 7 dias seguidos você ganha 1 escudo (guarda até 2). Esqueceu um dia? O escudo salva a ofensiva.</li><li>Anotou depois um gasto de ontem? Conta para ontem.</li></ul>
     <h3 class="of-sub">As cores do fogo</h3><p class="muted pequeno">${prox ? `Faltam ${plural(prox.de - o.dias, 'dia', 'dias')} para o ${prox.nome}.` : 'Você chegou na cor mais alta.'}</p><ol class="of-escada">${escada}</ol>
     <div class="dlg-rodape">${o.dias ? `<button type="button" class="btn btn-primario" data-acao="postar-ofensiva">${ic('compartilhar', 18)}Postar minha ofensiva</button>` : ''}</div>`);
 }

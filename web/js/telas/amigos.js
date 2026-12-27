@@ -10,6 +10,7 @@ import { possoComprar } from '../dia.js';
 import { horasDeVida } from '../dores.js';
 import { salvar } from '../estado.js';
 import { cartaoDesafio } from './desafio.js';
+import { oQueAcerta, baixar, mesQueVem } from '../acoes.js';
 import { cartaoDois } from './dois.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`;
@@ -36,7 +37,7 @@ const campoCat = (id, rot, padrao = 'lazer') => { const cats = S.D.orcamento; re
 
 /* ---------- textos da cobrança ---------- */
 function textoCobranca(pessoa, L) {
-  const total = L.reduce((t, r) => t + r.valor, 0), um = L.length === 1, r0 = L[0];
+  const daVez = r => r.parcela ? Math.min(r.valor, r.parcela) : r.valor, total = L.reduce((t, r) => t + daVez(r), 0), um = L.length === 1, r0 = L[0];
   const de = um ? (r0.tipo === 'emprestei' ? ` do que te emprestei em ${dm(r0.data)}${r0.prazo ? ` (combinamos até ${dm(r0.prazo)})` : ''}` : ` do racha de ${r0.motivo || 'outro dia'} (${dm(r0.data)})`)
     : ` de ${L.map(r => r.tipo === 'emprestei' ? 'o empréstimo' : r.motivo || dm(r.data)).join(', ')}`;
   return `Oi, ${pessoa}! Passando para lembrar${de}: ${um && r0.tipo !== 'emprestei' ? 'sua parte ficou' : 'ficou'} ${fmt(total)}.${pix()} Valeu!`;
@@ -60,13 +61,14 @@ export function vAmigos() {
     ${A.aReceber + A.aPagar < .01 && !roles.length ? '<p class="am-ok">Tudo acertado com a galera.</p>' : ''}</section>`;
   const acoes = `<section aria-labelledby="hAmAc"><h2 class="mais-grupo" id="hAmAc">O que aconteceu?</h2><ul class="acoes-grade">${ACOES.map(([a, i, t, x]) => `<li><button type="button" class="acao-tile" data-acao="${a}"><span class="acao-ic">${ic(i, 22)}</span><strong>${t}</strong><small>${x}</small></button></li>`).join('')}</ul></section>`;
 
-  const itens = (n, L) => `<details class="rc-det"><summary>Ver ou corrigir</summary><ul>${L.map(r => `<li><span>${esc(r.tipo === 'emprestei' ? 'Empréstimo' : r.motivo || 'Racha')} · ${dm(r.data)}${r.prazo ? ` · até ${dm(r.prazo)}` : ''}</span><span class="m">${fmt(r.valor)}</span><button type="button" class="link" data-acao="racha-apagar" data-id="${r.id}" aria-label="Apagar ${esc(r.motivo || 'item')} de ${esc(n)}">Apagar</button></li>`).join('')}</ul></details>`;
+  const itens = (n, L) => `<details class="rc-det"><summary>Ver ou corrigir</summary><ul>${L.map(r => `<li><span>${esc(r.tipo === 'emprestei' ? 'Empréstimo' : r.motivo || (r.tipo === 'devo' ? 'Dívida' : 'Racha'))} · ${dm(r.data)}${r.n ? ` · ${r.feitas || 0} de ${r.n} parcelas pagas` : ''}${r.prazo ? ` · ${r.n ? 'próxima' : 'até'} ${dm(r.prazo)}` : ''}</span><span class="m">${fmt(r.valor)}</span><button type="button" class="link" data-acao="racha-apagar" data-id="${r.id}" aria-label="Apagar ${esc(r.motivo || 'item')} de ${esc(n)}">Apagar</button></li>`).join('')}</ul></details>`;
   const quando = L => { const velho = Math.max(...L.map(r => diasEntre(r.data, h))), prazo = L.map(r => r.prazo).filter(Boolean).sort()[0];
-    return prazo ? (prazo < h ? `<span class="tag t-coral">venceu em ${dm(prazo)}</span>` : `combinado até ${dm(prazo)}`) : velho === 0 ? 'hoje' : `há ${plural(velho, 'dia', 'dias')}`; };
-  const meDeve = ({ pessoa: n, itens: L, total }) => `<li><div class="rc-cab">${ini(n)}<div><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].tipo === 'emprestei' ? 'empréstimo' : L[0].motivo || 'racha') : plural(L.length, 'item', 'itens')} · ${quando(L)}</small></div><strong class="m rc-v">${fmt(total)}</strong></div>
-      ${itens(n, L)}<div class="rc-ac"><a class="btn btn-primario" href="${wa(textoCobranca(n, L))}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar no WhatsApp</a><button type="button" class="btn" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="me">${ic('ok', 18)}Pagou</button></div></li>`;
-  const devo = ({ pessoa: n, itens: L, total }) => `<li><div class="rc-cab">${ini(n)}<div><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].motivo || 'conta') : plural(L.length, 'item', 'itens')} · ${quando(L)}</small></div><strong class="m rc-v">${fmt(total)}</strong></div>
-      ${itens(n, L)}<div class="rc-ac"><button type="button" class="btn btn-primario" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="devo">${ic('ok', 18)}Já paguei</button></div></li>`;
+    return prazo ? (prazo < h ? `<span class="tag t-coral">venceu em ${dm(prazo)}</span>` : `${L.some(r => r.n) ? 'próxima em' : 'combinado até'} ${dm(prazo)}`) : velho === 0 ? 'hoje' : `há ${plural(velho, 'dia', 'dias')}`; };
+  const parcelas = L => { const p = L.find(r => r.parcela); return p ? ` · ${plural(p.n - (p.feitas || 0), 'parcela', 'parcelas')} de ${fmt(p.parcela)}` : ''; };
+  const meDeve = ({ pessoa: n, itens: L, total }) => `<li><div class="rc-cab">${ini(n)}<div><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].tipo === 'emprestei' ? 'empréstimo' : L[0].motivo || 'racha') : plural(L.length, 'item', 'itens')} · ${quando(L)}${parcelas(L)}</small></div><strong class="m rc-v">${fmt(total)}</strong></div>
+      ${itens(n, L)}<div class="rc-ac"><a class="btn btn-primario" href="${wa(textoCobranca(n, L))}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar no WhatsApp</a><button type="button" class="btn" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="me">${ic('ok', 18)}${L.some(r => r.parcela) ? 'Pagou uma parcela' : 'Pagou'}</button></div></li>`;
+  const devo = ({ pessoa: n, itens: L, total }) => `<li><div class="rc-cab">${ini(n)}<div><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].motivo || 'conta') : plural(L.length, 'item', 'itens')} · ${quando(L)}${parcelas(L)}</small></div><strong class="m rc-v">${fmt(total)}</strong></div>
+      ${itens(n, L)}<div class="rc-ac"><button type="button" class="btn btn-primario" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="devo">${ic('ok', 18)}${L.some(r => r.parcela) ? 'Paguei uma parcela' : 'Já paguei'}</button></div></li>`;
   const cardRole = r => { const v = r.tipo === 'vaquinha' ? vaquinha(r) : null, t = v ? `${fmt0(v.juntou)} de ${fmt0(v.alvo)}` : `${fmt0(acertoRole(r).total)} em ${plural(r.contas.length, 'conta', 'contas')}`;
     return `<li><button type="button" class="atalho" data-ir="role" data-arg="${r.id}"><span class="atalho-ic">${ic(r.tipo === 'vaquinha' ? 'presente' : 'festa', 22)}</span><span class="atalho-txt"><strong>${esc(r.nome)}</strong><small>${r.tipo === 'vaquinha' ? 'Vaquinha' : 'Rolê'} · ${t} · ${plural(r.pessoas.length + 1, 'pessoa', 'pessoas')}</small></span>${ic('seta', 18)}</button></li>`; };
   const cardPartilha = p => { const m = partilhaDoMes(p, mes), cedo = +h.slice(8) < diaDaPartilha(p, mes);
@@ -109,21 +111,26 @@ function salvarRacha(f) {
     if (anotar) anotarGasto(D, minha, cat, motivo ? `Racha: ${motivo}` : 'Racha');
   });
 }
-export const pagou = (pessoa, lado = 'me') => mudou(lado === 'devo' ? `Pago para ${pessoa}. Uma conta a menos!` : `${pessoa} pagou. Menos uma cobrança!`, () => {
-  const h = hojeISO(); S.D.racha.forEach(r => { if (chave(r.pessoa) === chave(pessoa) && !r.pago && (r.tipo === 'devo') === (lado === 'devo')) r.pago = h; });
+export const pagou = (pessoa, lado = 'me') => mudou((oQueAcerta(S.D.racha, pessoa, lado) || []).some(([r, q]) => r.valor - q > .005) ? (lado === 'devo' ? `Parcela paga para ${pessoa}.` : `${pessoa} pagou uma parcela.`) : lado === 'devo' ? `Pago para ${pessoa}. Uma conta a menos!` : `${pessoa} pagou. Menos uma cobrança!`, () => {
+  /* com parcelas, um toque paga uma; sem, paga tudo. O que veio do bot e ainda não era gasto vira gasto agora */
+  const h = hojeISO(); for (const [r, q] of oQueAcerta(S.D.racha, pessoa, lado) || []) { if (r.gasta) anotarGasto(S.D, q, S.D.orcamento.some(c => c.id === r.gasta) ? r.gasta : 'outros', `${r.motivo ? r.motivo.charAt(0).toUpperCase() + r.motivo.slice(1) + ', ' : ''}${r.pessoa}`); baixar(r, q, h); }
 });
 export const apagarRacha = id => mudou('Apagado.', () => { S.D.racha = S.D.racha.filter(r => r.id !== id); });
-export const desfazerPago = id => mudou('Voltou para a lista.', () => { const r = S.D.racha.find(x => x.id === id); if (r) r.pago = null; });
+export const desfazerPago = id => mudou('Voltou para a lista.', () => { const r = S.D.racha.find(x => x.id === id); if (r) { r.pago = null; if (r.n) r.feitas = r.n - 1; } });
 export function abrirPix() {
   abrirDialogo('Sua chave Pix', 'Ela vai no texto da cobrança, para a pessoa já pagar. Fica só neste aparelho.', `<form data-form="pix" novalidate>${campo({ id: 'px-chave', rotulo: 'Chave Pix', valor: S.D.perfil.pix, ph: 'celular, e-mail ou chave aleatória', attrs: 'maxlength="80"' })}${pe('Salvar')}`);
 }
 function salvarPix() { const v = $('#px-chave').value.trim(); mudou(v ? 'A chave vai nas próximas cobranças.' : 'Chave tirada da cobrança.', () => { S.D.perfil.pix = v; }); }
 
 /* ---------- emprestei e fiquei devendo ---------- */
+const vezes = id => Math.floor(parseValor($(id)?.value || '') || 1);
+/* em parcelas, o prazo é o da próxima: a data escolhida ou daqui a um mês */
+const emVezes = (id, v, prazo) => { const n = vezes(id); if (!(n >= 2)) return { prazo }; const p = prazo || mesQueVem(hojeISO()); return { prazo: p, n, feitas: 0, parcela: Math.ceil(v / n * 100 - 1e-6) / 100, dia: +p.slice(8) }; };
 export function abrirEmprestei() {
   abrirDialogo('Emprestei dinheiro', 'O Tino lembra você na data combinada e deixa a cobrança pronta.', `<form data-form="emprestei" novalidate><div class="campos c2">
     ${campo({ id: 'em-pessoa', rotulo: 'Para quem', ph: 'Ex.: Diego', attrs: 'maxlength="40"' })}
     ${campo({ id: 'em-valor', rotulo: 'Quanto', tipo: 'dinheiro', ph: '0' })}
+    ${campo({ id: 'em-n', rotulo: 'Em quantas vezes', tipo: 'inteiro', ph: '1', dica: 'uma por mês' })}
     ${campo({ id: 'em-prazo', rotulo: 'Combinou de devolver até', tipo: 'date', dica: 'opcional' })}
     ${campo({ id: 'em-motivo', rotulo: 'Para quê', ph: 'opcional', attrs: 'maxlength="60"' })}</div>${pe('Guardar')}`);
 }
@@ -131,15 +138,17 @@ function salvarEmprestei(f) {
   const n = nomes($('#em-pessoa').value)[0], v = parseValor($('#em-valor').value), prazo = $('#em-prazo').value || null, e = {};
   if (!n) e['em-pessoa'] = 'Para quem foi?';
   if (!(v > 0) || v > 1e7) e['em-valor'] = 'Coloque o valor.';
+  if (vezes('#em-n') > 120) e['em-n'] = 'No máximo 120.';
   if (prazo && prazo < hojeISO()) e['em-prazo'] = 'A data já passou.';
   if (mostrarErros(f, e)) return;
-  mudou(`${n} te deve ${fmt(v)}.${prazo ? ` O Tino lembra em ${dm(prazo)}.` : ''}`, () => guardarRacha(S.D, [{ id: novoId(), pessoa: n, valor: v, motivo: $('#em-motivo').value.trim() || 'empréstimo', data: hojeISO(), pago: null, tipo: 'emprestei', prazo }]));
+  mudou(`${n} te deve ${fmt(v)}.${prazo ? ` O Tino lembra em ${dm(prazo)}.` : ''}`, () => guardarRacha(S.D, [{ id: novoId(), pessoa: n, valor: v, motivo: $('#em-motivo').value.trim() || 'empréstimo', data: hojeISO(), pago: null, tipo: 'emprestei', ...emVezes('#em-n', v, prazo) }]));
 }
 export function abrirDevo() {
   abrirDialogo('Fiquei devendo', 'Alguém pagou por você? O Tino lembra de devolver.', `<form data-form="devo" novalidate><div class="campos c2">
     ${campo({ id: 'dv-pessoa', rotulo: 'Para quem você deve', ph: 'Ex.: Carol', attrs: 'maxlength="40"' })}
     ${campo({ id: 'dv-valor', rotulo: 'Quanto', tipo: 'dinheiro', ph: '0' })}
     ${campo({ id: 'dv-motivo', rotulo: 'Do quê', ph: 'Ex.: ingresso do cinema', attrs: 'maxlength="60"' })}
+    ${campo({ id: 'dv-n', rotulo: 'Em quantas vezes', tipo: 'inteiro', ph: '1', dica: 'uma por mês' })}
     ${campo({ id: 'dv-prazo', rotulo: 'Pagar até', tipo: 'date', dica: 'opcional' })}</div>
     <div class="campos c2 rc-minha"><label class="caixa-check"><input type="checkbox" id="dv-anotar" checked><span>Anotar nos meus gastos</span></label>${campoCat('dv-cat', 'Categoria')}</div>${pe('Guardar')}`);
 }
@@ -148,8 +157,9 @@ function salvarDevo(f) {
   if (!n) e['dv-pessoa'] = 'Para quem?';
   if (!(v > 0) || v > 1e7) e['dv-valor'] = 'Coloque o valor.';
   if (mostrarErros(f, e)) return;
+  if (vezes('#dv-n') > 120) return mostrarErros(f, { 'dv-n': 'No máximo 120.' });
   mudou(`Você deve ${fmt(v)} para ${n}.`, () => {
-    guardarRacha(D, [{ id: novoId(), pessoa: n, valor: v, motivo, data: hojeISO(), pago: null, tipo: 'devo', prazo: $('#dv-prazo').value || null }]);
+    guardarRacha(D, [{ id: novoId(), pessoa: n, valor: v, motivo, data: hojeISO(), pago: null, tipo: 'devo', ...emVezes('#dv-n', v, $('#dv-prazo').value || null) }]);
     if ($('#dv-anotar').checked) anotarGasto(D, v, $('#dv-cat').value, motivo || `Pago por ${n}`);
   });
 }

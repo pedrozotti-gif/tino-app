@@ -129,10 +129,12 @@ export function lerValor(s) {
 }
 const p2 = n => String(n).padStart(2, '0');
 const dataReal = (a, m, d) => { const x = new Date(a, m - 1, d); return x.getFullYear() === a && x.getMonth() === m - 1 && x.getDate() === d ? `${a}-${p2(m)}-${p2(d)}` : null; };
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export function lerData(s, hoje) {
   const t = String(s ?? '').trim(); let m;
   if ((m = t.match(/^(\d{4})-?(\d{2})-?(\d{2})/))) return dataReal(+m[1], +m[2], +m[3]);
   if ((m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/))) return dataReal(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  if ((m = limpo(t).match(/^(\d{1,2})(?: de | ?[\/ -] ?)(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?: de | ?[\/ -] ?)(\d{4}|\d{2})(?!\d)/))) return dataReal(+m[3] < 100 ? 2000 + +m[3] : +m[3], MESES.indexOf(m[2]) + 1, +m[1]);
   if ((m = t.match(/^(\d{1,2})\/(\d{1,2})$/))) { const a = +hoje.slice(0, 4), d = dataReal(a, +m[2], +m[1]); return d && d > hoje ? dataReal(a - 1, +m[2], +m[1]) : d; }
   return null;
 }
@@ -153,14 +155,17 @@ export function lerAnotacao(texto, hoje, cats, regras) {
 /* ---------- extrato do banco ou do cartão ---------- */
 /* o que sai da conta mas não é gasto */
 const NAO_GASTO = [
-  ['fatura', /(pagamento|pagto|pgto|pag|deb(ito)?)\b.*\b(fatura|cartao de credito)|fatura (do |de )?cartao|pagamento recebido|pagamento em \d|^pagamento de fatura/],
+  /* o banco aplica e resgata sozinho o que está parado na conta (Itaú, BB, Bradesco, Santander): é o mesmo dinheiro da conta */
+  ['automatica', /\bapl\w*\W*aut|\baut\w* mais\b|rende ?facil|invest\w* ?facil|contamax/],
+  ['fatura', /(pagamento|pagto|pgto|pag|deb(ito)?)\b.*\b(fatura|cartao de credito)|fatura (do |de )?cartao|pagamento recebido|pagamento em \d|^pagamento de fatura|^pagamentos? validos?/],
   /* caixinha (no Nubank, aplicação e resgate de RDB): continua sendo dinheiro da conta. Não é gasto nem guardado */
   ['caixinha', /caixinha|cofrinho|porquinho|\breservas?\b.{0,20}mercado ?pago|mercado ?pago.{0,20}\breservas?\b|\brdb\b|\bguardado\b|dinheiro (guardado|retirado|resgatado)/],
   ['guardado', /\baplica(cao|r)|\bresgate|\bcdb\b|\blci\b|\blca\b|poupanca|tesouro (direto|selic|ipca|prefix)|investiment|corretora/],
   ['devolvido', /estorn|reembols|devolu|cashback|rendiment|desconto antecip/],
   ['proprias', /mesma titularidade|entre contas|conta propria|contas proprias/],
 ];
-const naoGasto = desc => NAO_GASTO.find(([, re]) => re.test(limpo(desc)))?.[0] || null;
+/* "pagamento fatura Vivo" é conta de telefone, não a fatura do cartão */
+const naoGasto = desc => { const t = limpo(desc), q = NAO_GASTO.find(([, re]) => re.test(t))?.[0] || null; return q === 'fatura' && !/cartao|recebido/.test(t) && REGRAS_TEXTO.some(([id, re]) => id === 'contas' && re.test(t)) ? null : q; };
 
 const desEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&');
 function lerOfx(texto, hoje) {
@@ -183,23 +188,26 @@ const lerCsv = (texto, hoje) => lerTabela(linhasCsv(texto.replace(/^﻿/, '')), 
 function lerTabela(R, hoje) {
   const acha = (h, re) => h.findIndex(x => re.test(x)); let col = null, ini = 0;
   for (let i = 0; i < Math.min(40, R.length) && !col; i++) {
-    const h = R[i].map(limpo), data = acha(h, /^(data|date|dt)\b|^release_date$/), vs = h.map((x, k) => /^(valor|amount|quantia|value)\b|_amount$/.test(x) && !/us\$|dolar/.test(x) ? k : -1).filter(k => k >= 0), valor = vs.find(k => /r\$/.test(h[k])) ?? vs[0] ?? -1, deb = acha(h, /debito|saida/), cred = acha(h, /credito \(|^credito|entrada/);
-    if (data >= 0 && (valor >= 0 || deb >= 0)) {
-      let desc = h.map((x, k) => /descri|historico|title|titulo|estabelecimento|lancamento|memo|detalhe|favorecido|^transaction_type$/.test(x) && k !== data ? k : -1).filter(k => k >= 0);
-      if (!desc.length) desc = h.map((x, k) => k).filter(k => ![data, valor, deb, cred].includes(k) && !/saldo|identificador|categor|\bid\b/.test(h[k])).slice(0, 1);
-      col = { data, valor: deb >= 0 && deb !== valor && valor < 0 ? -1 : valor, deb: valor >= 0 ? -1 : deb, desc, tipo: acha(h, /^(tipo|d\/c|natureza)/), cartao: (h.includes('title') && h.includes('amount')) || h.some(x => /estabelecimento|portador|final do cartao/.test(x)) }; ini = i + 1;
+    const h = R[i].map(x => limpo(x).replace(/_/g, ' ')), data = acha(h, /^(data|date|dt|release date)\b/), tipo = acha(h, /^(tipo|d ?\/ ?c\b|natureza|deb\w* ?[\/ ] ?cred)/), vs = h.map((x, k) => /^(valor|amount|quantia|value)\b| amount$/.test(x) && !/us\$|dolar/.test(x) ? k : -1).filter(k => k >= 0), valor = vs.find(k => /r\$/.test(h[k])) ?? vs[0] ?? -1, deb = h.findIndex((x, k) => k !== tipo && /debito|saida/.test(x)), cred = h.findIndex((x, k) => k !== tipo && /credito \(|^credito|entrada/.test(x));
+    if (data >= 0 && (valor >= 0 || deb >= 0 || cred >= 0)) {
+      let desc = h.map((x, k) => /descri|historico|title|titulo|estabelecimento|lancamento|memo|detalhe|favorecido|^transaction type$/.test(x) && k !== data && k !== tipo ? k : -1).filter(k => k >= 0);
+      if (!desc.length) desc = h.map((x, k) => k).filter(k => ![data, valor, deb, cred, tipo].includes(k) && !/saldo|identificador|categor|\bid\b/.test(h[k])).slice(0, 1);
+      col = { data, valor: deb >= 0 && deb !== valor && valor < 0 ? -1 : valor, deb: valor >= 0 ? -1 : deb, cred: valor >= 0 ? -1 : cred, desc, tipo, parc: acha(h, /^parcela/), cartao: (h.includes('title') && h.includes('amount')) || h.some(x => /estabelecimento|portador|final do cartao/.test(x)) }; ini = i + 1;
     }
   }
   if (!col) {   // sem cabeçalho: descobre pela cara de cada coluna
     const am = R.filter(l => l.length >= 3).slice(0, 30), n = Math.max(0, ...am.map(l => l.length)), conta = (k, f) => am.filter(l => f(l[k] || '')).length, ks = [...Array(n).keys()];
     const data = ks.find(k => conta(k, x => lerData(x, hoje)) > am.length * .7), valor = ks.find(k => k !== data && conta(k, x => !isNaN(lerValor(x)) && /[.,]\d{2}\D*$/.test(x)) > am.length * .7), desc = ks.filter(k => k !== data && k !== valor).sort((a, b) => conta(b, x => /[a-z]{3}/i.test(x)) - conta(a, x => /[a-z]{3}/i.test(x)))[0];
     if (data == null || valor == null || desc == null) return { L: [], cartao: false };
-    col = { data, valor, deb: -1, desc: [desc], tipo: -1, cartao: false };
+    col = { data, valor, deb: -1, cred: -1, desc: [desc], tipo: -1, parc: -1, cartao: false };
   }
   const L = R.slice(ini).map(l => {
-    let v = col.valor >= 0 ? lerValor(l[col.valor]) : -Math.abs(lerValor(l[col.deb]));
+    let v; const num = k => k >= 0 ? Math.abs(lerValor(l[k])) || 0 : 0;
+    /* débito e crédito em colunas separadas (Bradesco, Santander, C6): vale a que tem número */
+    if (col.valor >= 0) v = lerValor(l[col.valor]); else v = num(col.cred) - num(col.deb);
     if (col.tipo >= 0 && v > 0 && /^(d|deb|debito|saida)\b/.test(limpo(l[col.tipo]))) v = -v;
-    return { data: lerData(l[col.data], hoje), v, desc: [...new Set(col.desc.map(k => l[k]).filter(Boolean))].join(' ') };
+    const p = col.parc >= 0 && /(\d{1,2}) ?(?:de|\/) ?(\d{1,2})/.exec(limpo(l[col.parc]));
+    return { data: lerData(l[col.data], hoje), v, desc: [...new Set(col.desc.map(k => l[k]).filter(Boolean))].join(' ') + (p && +p[2] > 1 ? ` ${p[1]}/${p[2]}` : '') };
   });
   return { L, cartao: col.cartao };
 }
@@ -216,15 +224,19 @@ function anular(gastos, voltas, dias) {
 /* texto: OFX ou CSV. Também aceita { R } (linhas de uma planilha) e { L, pronto } (PDF, já com o sinal certo), de arquivos.js */
 export function lerExtrato(texto, hoje) {
   const ofx = typeof texto === 'string' && /<OFX>|<STMTTRN>/i.test(texto), { L: bruto, cartao: c, pronto, total } = texto.L ? texto : texto.R ? lerTabela(texto.R.filter(l => l.some(Boolean)), hoje) : ofx ? lerOfx(texto, hoje) : lerCsv(texto, hoje);
-  const L = bruto.filter(x => x.data && x.v && !isNaN(x.v) && Math.abs(x.v) < 1e8 && !/^saldo( |$)/.test(limpo(x.desc)));
+  const L = bruto.filter(x => x.data && x.v && !isNaN(x.v) && Math.abs(x.v) < 1e8 && !/^\W*(saldo|sdo|s a l d o)(?=\W|$)/.test(limpo(x.desc)));
   if (!L.length) throw new Error('Não achei gastos nesse arquivo. No app do banco, exporte o extrato em OFX, CSV, Excel ou PDF.');
   const pos = L.filter(x => x.v > 0), neg = L.filter(x => x.v < 0);
   /* no extrato da conta, gasto é negativo. Na fatura do cartão, muitos bancos mandam a compra como positivo */
-  const cartao = pronto ? c : c || (pos.length > 0 && neg.every(x => ['fatura', 'devolvido'].includes(naoGasto(x.desc)))), invertido = !pronto && cartao && pos.length > neg.length;
+  /* sem o arquivo dizer que é fatura: só é se tudo que é negativo for crédito de cartão e nada do que é positivo parecer dinheiro entrando. OFX de conta sempre diz que é conta */
+  const credito = x => ['fatura', 'devolvido'].includes(naoGasto(x.desc)), entrando = /salario|receb|deposito|provento|transf|\bpix\b|\bted\b|\bdoc\b|credito|rendiment|aposentad|beneficio|\binss\b|folha|bolsa|auxilio|venda|\bferias\b|decimo/;
+  const cartao = pronto ? c : c || (!ofx && pos.length > 0 && neg.every(credito) && !pos.some(x => !credito(x) && entrando.test(limpo(x.desc))) && (pos.length > 2 || !neg.some(x => /fatura|cartao/.test(limpo(x.desc)))));
+  /* o pagamento da fatura e o estorno mostram qual sinal é crédito; sem eles, a maioria é compra */
+  const cn = neg.filter(credito).length, cp = pos.filter(credito).length, invertido = !pronto && cartao && (cn !== cp ? cn > cp : pos.length > neg.length);
   const fora = {}, pagos = [], gastos = [], recebidos = [], guardado = [], estornos = [], caixinha = [];
   for (const x of L) {
     if (x.data > hoje) { fora.futuro = (fora.futuro || 0) + 1; continue; }
-    const saiu = invertido ? x.v > 0 : x.v < 0, q = quemRecebeu(x.desc, saiu), motivo = q.investe ? 'guardado' : naoGasto(q.cabeca), valor = cent(Math.abs(x.v)), L1 = { data: x.data, valor, desc: q.desc, ...(q.pessoa ? { pessoa: true } : {}), ...(q.corretora ? { corretora: q.corretora } : {}), ...(q.mei ? { mei: true } : {}) };
+    const saiu = invertido ? x.v > 0 : x.v < 0, q = quemRecebeu(x.desc, saiu), m0 = naoGasto(q.cabeca), m1 = m0 === 'automatica' ? m0 : q.investe ? 'guardado' : m0, motivo = cartao && !['fatura', 'devolvido'].includes(m1) ? null : m1, valor = cent(Math.abs(x.v)), L1 = { data: x.data, valor, desc: q.desc, ...(q.pessoa ? { pessoa: true } : {}), ...(q.corretora ? { corretora: q.corretora } : {}), ...(q.mei ? { mei: true } : {}) };
     if (motivo === 'guardado' && !cartao) guardado.push({ data: x.data, valor: saiu ? valor : -valor, desc: q.desc });
     if (motivo === 'caixinha' && !cartao) caixinha.push({ data: x.data, valor: saiu ? valor : -valor, desc: q.desc });
     if (!saiu) { if (!motivo) { const t = tipoExtra(x.desc); recebidos.push(t ? { ...L1, extra: t } : L1); } else if (motivo === 'devolvido' && /estorn|devolu|reembols/.test(q.cabeca)) estornos.push({ ...L1, desc: x.desc }); continue; }
@@ -258,17 +270,22 @@ export function entradasParaPerguntar(recebidos) {
     .map(({ r, i }) => ({ i, sugestao: r.extra === 'comissao' && comissaoMeses >= 2 ? 'renda' : r.extra || 'renda' }));
 }
 /* o que mudou de bolso e ainda não está no Tino */
-export function soNovos(itens, guardados) {
-  const k = x => `${x.data}|${x.valor}|${limpo(x.desc)}`, tem = {}; guardados.forEach(g => { tem[k(g)] = (tem[k(g)] || 0) + 1; });
-  return itens.filter(x => tem[k(x)] > 0 ? (tem[k(x)]--, false) : true);
+export const soNovos = (itens, guardados) => tirarRepetidos(itens, guardados).resto;
+/* o mesmo lançamento pode vir escrito de outro jeito (OFX hoje, PDF amanhã) ou ter tido o nome trocado pela pessoa: mesmo dia, mesmo valor e um nome em comum.
+   Primeiro os iguais, um por um; só o que sobrou é comparado pelo nome. Dois cafés iguais no mesmo dia continuam dois */
+const palavras = x => new Set(limpo(x).replace(/[^a-z&]+/g, ' ').split(' ').filter(p => p.length > 2 && !RUIDO.has(p)));
+function tirarRepetidos(itens, guardados) {
+  const V = x => `${x.data}|${pagouCheio(x)}`, tem = new Map(); guardados.forEach(g => { const k = V(g); tem.has(k) ? tem.get(k).push(g) : tem.set(k, [g]); });
+  const tira = (x, f) => { const L = tem.get(V(x)), i = L ? L.findIndex(f) : -1; if (i < 0) return false; L.splice(i, 1); return true; }, nomes = g => [g.doBanco, g.desc].filter(Boolean);
+  const r1 = itens.filter(x => !tira(x, g => nomes(g).some(n => limpo(n) === limpo(x.desc))));
+  const resto = r1.filter(x => { const a = palavras(x.desc); return !tira(x, g => nomes(g).some(n => { const b = palavras(n); return a.size && b.size ? [...a].some(p => b.has(p)) : limpo(n) === limpo(x.desc) || (!a.size && !b.size); })); });
+  return { resto, repetidos: itens.length - resto.length };
 }
 /* tira o que já está no Tino e dá uma categoria para cada gasto. Importar o mesmo arquivo duas vezes não repete nada */
 export function prepararImportacao(gastos, lancamentos, cats, regras = {}) {
-  const k = x => `${x.data}|${pagouCheio(x)}|${limpo(x.desc)}`, tem = {}, mao = lancamentos.filter(l => l.origem !== 'extrato').map(l => ({ ...l }));
-  lancamentos.filter(l => l.origem === 'extrato').forEach(l => { tem[k(l)] = (tem[k(l)] || 0) + 1; });
-  const novos = []; let repetidos = 0;
-  for (const g of gastos) {
-    if (tem[k(g)] > 0) { tem[k(g)]--; repetidos++; continue; }
+  const { resto, repetidos: iguais } = tirarRepetidos(gastos, lancamentos.filter(l => l.origem === 'extrato')), mao = lancamentos.filter(l => l.origem !== 'extrato').map(l => ({ ...l }));
+  const novos = []; let repetidos = iguais;
+  for (const g of resto) {
     const i = mao.findIndex(l => Math.abs(pagouCheio(l) - g.valor) < .005 && Math.abs(diasEntre(l.data, g.data)) <= 2);   // a pessoa já tinha anotado
     if (i >= 0) { mao.splice(i, 1); repetidos++; continue; }
     novos.push({ ...g, ...reconhecer(g.desc, cats, regras, g) });

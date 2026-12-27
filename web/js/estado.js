@@ -2,7 +2,8 @@
    Na etapa 2 (login + banco de dados) troca-se o objeto Armazem: o resto do app não sabe onde os dados moram. */
 import { lancarParcelas } from './cartoes.js';
 import { CONFIG } from './config.js';
-import { hojeISO, addMes, mesDe } from './calculos.js';
+import { hojeISO, addMes, mesDe, diasEntre } from './calculos.js';
+import { codigoOk as codBoleto } from './boleto.js';
 import { TIPOS_RENDA, DIVIDAS, RITMOS } from './plano.js';
 import { TIPOS_DIVIDA } from './dividas.js';
 import { quemRecebeu, descAntiga, chaveDe, reconhecer, ehCorretora, limpo } from './gastos.js';
@@ -57,7 +58,7 @@ export const modelo = () => ({
   passos: [],       // o que já fez em "Seu primeiro investimento"; 'oculto' = disse que já investe
   painel: PAINEL_PADRAO.map(c => ({ ...c })),
   desejos: [],      // o que a pessoa está juntando para comprar: { id, nome, alvo, guardado, criado, comprado: data ou null, ic, cor }
-  racha: [],        // acertos com amigos: { id, pessoa, valor, motivo, data, pago: data ou null, tipo: 'racha' | 'emprestei' (te devem) | 'devo' (você deve), prazo: data ou null }
+  racha: [],        // acertos com amigos: { id, pessoa, valor, motivo, data, pago: data ou null, tipo: 'racha' | 'emprestei' (te devem) | 'devo' (você deve), prazo: data ou null (a próxima, se tem parcelas), n, feitas, parcela, dia (em parcelas; valor = o que falta), gasta (cada pagamento vira gasto nesta categoria) }
   roles: [],        // rolês e vaquinhas: { id, tipo: 'role' | 'vaquinha', nome, data, pessoas: [nomes, sem você], contas: [{ id, desc, valor, pagou: 'eu' ou nome }], alvo, pagos: [nomes], fechado: data ou null }
   partilhas: [],    // assinaturas divididas: { id, nome, valor, dia, pessoas: [nomes], pagos: { 'AAAA-MM': [nomes] }, criado }
   metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar', valor, ate (mês) ou null, minimo (meses) ou null }] }
@@ -155,7 +156,7 @@ export function normalizar(x) {
   const vl = new Set();
   D.lancamentos = lista(x.lancamentos).filter(l => idOk(l.id) && !vl.has(l.id) && vl.add(l.id) && dataOk(l.data) && (num(l.valor) > 0 || (num(l.valor) === 0 && num(l.bruto) > 0)) && +l.valor <= 1e8)
     .map(l => ({ id: l.id, data: l.data, valor: +l.valor, ...(num(l.bruto) > +l.valor && +l.bruto <= 1e8 ? { bruto: +l.bruto } : {}), cat: idOk(l.cat) ? l.cat : 'outros', desc: txt(l.desc, 80), origem: ['extrato', 'auto', 'aviso', 'bot', 'atalho', 'estimativa'].includes(l.origem) ? l.origem : 'mao',
-      ...(idOk(l.cartao) ? { cartao: l.cartao } : {}), ...(idOk(l.compra) && Array.isArray(l.parc) && l.parc.length === 2 && l.parc.every(n => Number.isInteger(n) && n >= 1 && n <= 48) ? { compra: l.compra, parc: [l.parc[0], l.parc[1]] } : {}), ...(typeof l.dois === 'boolean' ? { dois: l.dois } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
+      ...(idOk(l.cartao) ? { cartao: l.cartao } : {}), ...(idOk(l.compra) && Array.isArray(l.parc) && l.parc.length === 2 && l.parc.every(n => Number.isInteger(n) && n >= 1 && n <= 48) ? { compra: l.compra, parc: [l.parc[0], l.parc[1]] } : {}), ...(typeof l.dois === 'boolean' ? { dois: l.dois } : {}), ...(l.origem === 'extrato' && txt(l.doBanco, 80) ? { doBanco: txt(l.doBanco, 80) } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   D.regrasGasto = Object.fromEntries(Object.entries(x.regrasGasto && typeof x.regrasGasto === 'object' ? x.regrasGasto : {}).filter(([k, v]) => chaveOk(k) && idOk(v)).slice(-500));
   D.guardados = lista(x.guardados).filter(l => idOk(l.id) && dataOk(l.data) && (l.caixinha === true || !CAIXINHA.test(txt(l.desc, 80))) && num(l.valor) && Math.abs(+l.valor) <= 1e8).map(l => ({ id: l.id, data: l.data, valor: +l.valor, desc: txt(l.desc, 80), ...(l.nada ? { nada: true } : {}), ...(l.caixinha === true ? { caixinha: true } : {}) })).sort((a, b) => a.data.localeCompare(b.data)).slice(-MAX_LANC);
   /* versão 0.9: envio para corretora que entrou como gasto ("Pix para Clear Corretora") é a pessoa investindo. Passa para o guardado */
@@ -179,7 +180,9 @@ export function normalizar(x) {
     id: c.id, nome: txt(c.nome), valor: din(c.valor), dia: Math.round(faixa(num(c.dia), 1, 31) ?? 1), cat: idOk(c.cat) ? c.cat : 'contas', chave: txt(c.chave, 80),
     pagas: Object.fromEntries(Object.entries(c.pagas && typeof c.pagas === 'object' ? c.pagas : {}).filter(([m, v]) => mesOk(m) && idOk(v)).sort(([a], [b]) => a.localeCompare(b)).slice(-24)),
     ...(c.auto ? { auto: true, desde: dataOk(c.desde) ? c.desde : null } : {}), ...(dataOk(c.espera) ? { espera: c.espera } : {}),
-  }));
+    ...(dataOk(c.uma) ? { uma: c.uma, ...(codBoleto(c.codigo) ? { codigo: c.codigo } : {}) } : {}),
+    ...(!c.uma && c.boleto && mesOk(c.boleto.mes) && dataOk(c.boleto.data) && num(c.boleto.valor) > 0 ? { boleto: { mes: c.boleto.mes, data: c.boleto.data, valor: din(c.boleto.valor), ...(codBoleto(c.boleto.codigo) ? { codigo: c.boleto.codigo } : {}) } } : {}),
+  })).filter(c => !c.uma || diasEntre(c.uma, hojeISO()) <= 90);   /* boleto antigo sai da lista; o gasto fica */
   const vcc = new Set(), diaDe = v => Math.round(faixa(num(v), 1, 31) ?? 1);
   D.cartoes = lista(x.cartoes).filter(c => idOk(c.id) && !vcc.has(c.id) && vcc.add(c.id) && txt(c.nome, 30)).slice(0, 12).map(c => ({
     id: c.id, nome: txt(c.nome, 30), limite: num(c.limite) > 0 ? din(c.limite) : null, fecha: diaDe(c.fecha), vence: diaDe(c.vence), ...(c.semDatas === true ? { semDatas: true } : {}), ...(/^[a-z0-9]{1,14}$/.test(c.banco || '') ? { banco: c.banco } : {}), ...(c.preto === true ? { preto: true } : {}), cor: CORES_DESEJO.includes(c.cor) ? c.cor : 'roxo', ...(c.auto === true ? { auto: true, desde: dataOk(c.desde) ? c.desde : hojeISO() } : {}),
@@ -217,6 +220,7 @@ export function normalizar(x) {
   D.racha = lista(x.racha).filter(r => idOk(r.id) && !vrc.has(r.id) && vrc.add(r.id) && txt(r.pessoa) && num(r.valor) > 0 && dataOk(r.data)).slice(-200).map(r => ({
     id: r.id, pessoa: txt(r.pessoa, 40), valor: din(r.valor), motivo: txt(r.motivo, 60), data: r.data, pago: dataOk(r.pago) ? r.pago : null,
     tipo: ['racha', 'emprestei', 'devo'].includes(r.tipo) ? r.tipo : 'racha', prazo: dataOk(r.prazo) ? r.prazo : null,
+    ...(Number.isInteger(r.n) && r.n >= 2 && r.n <= 120 && num(r.parcela) > 0 ? { n: r.n, feitas: Math.min(r.n, Math.max(0, Math.floor(num(r.feitas) || 0))), parcela: din(r.parcela), ...(r.dia >= 1 && r.dia <= 31 ? { dia: Math.floor(r.dia) } : {}) } : {}), ...(typeof r.gasta === 'string' && chaveOk(r.gasta) ? { gasta: r.gasta.slice(0, 30) } : {}),
   }));
   const nomesOk = v => [...new Set((Array.isArray(v) ? v : []).map(n => txt(n, 40)).filter(Boolean))].slice(0, 20);
   const vro = new Set();

@@ -27,7 +27,7 @@ export function baseGastos(D, hoje) {
   /* uma compra só de 30% da renda ou mais (tênis, celular) não é gasto de todo mês */
   const renda = rendaDoMes(D), grandes = {}, tira = (id, mes) => id !== 'compras' || !(renda > 0) ? 0 : soma(D.lancamentos.filter(l => l.cat === id && mesDe(l.data) === mes && l.valor >= renda * AJUSTES.grande).map(l => l.valor));
   const semGrande = (id, x, mes) => { const t = Math.min(x, tira(id, mes)); if (t) grandes[id] = (grandes[id] || 0) + t; return x - t; };
-  const contas = id => soma((D.contas || []).filter(c => catDe(c.cat, cats(D)).id === id).map(c => c.valor));
+  const contas = id => soma((D.contas || []).filter(c => !c.uma && catDe(c.cat, cats(D)).id === id).map(c => c.valor));
   if (ms.length) {
     const g = {}; ms.forEach(m => Object.entries(m.gastos).forEach(([k, x]) => { const id = catDe(k, cats(D)).id; g[id] = (g[id] || 0) + semGrande(id, x, m.mes) / ms.length; }));
     Object.entries(g).forEach(([id, x]) => por(id, x, ms.length > 1 ? `Sua média de ${ms.length} meses é ${fmt0(x)}.` : `No último mês completo foram ${fmt0(x)}.`));
@@ -71,7 +71,7 @@ export function montarGastos(D, hoje, { paga = [], fica = [], valores = {}, fixo
   /* valor fechado: o que a pessoa disse; senão, conta fixa ou mensalidade que o Tino viu */
   const fecha = c => fixos[c.id] ?? (valores[c.id] > 0 ? valores[c.id] : FIXAS.has(c.id) && B.cats[c.id] ? cima(B.cats[c.id].media, 1) : visto[c.id] ? cima(visto[c.id], 1) : null);
   const F = cats(D).map(c => ({ id: c.id, c, valor: fecha(c), foi: B.foi[c.id] || 0, conta: FIXAS.has(c.id) })).filter(x => x.valor > 0), fechados = new Set(F.map(x => x.id));
-  const deFora = Math.max(0, (D.guia?.fixas || 0) - soma(cats(D).filter(c => FIXAS.has(c.id)).map(c => F.find(x => x.id === c.id)?.valor || B.cats[c.id]?.media || 0)) - soma((D.contas || []).filter(c => !FIXAS.has(catDe(c.cat, cats(D)).id)).map(c => c.valor)) - soma(Object.entries(valores).filter(([id]) => !FIXAS.has(id)).map(x => x[1])));
+  const deFora = Math.max(0, (D.guia?.fixas || 0) - soma(cats(D).filter(c => FIXAS.has(c.id)).map(c => F.find(x => x.id === c.id)?.valor || B.cats[c.id]?.media || 0)) - soma((D.contas || []).filter(c => !c.uma && !FIXAS.has(catDe(c.cat, cats(D)).id)).map(c => c.valor)) - soma(Object.entries(valores).filter(([id]) => !FIXAS.has(id)).map(x => x[1])));
   const resto = Math.round(deFora) >= 1 ? cima(deFora, 1) : 0;   // contas que ela informou no começo e não aparecem em nenhuma categoria
   const semValor = resto > 0 ? [] : falta.filter(f => !f.valor), fechado = resto + soma(F.map(x => x.valor));
 

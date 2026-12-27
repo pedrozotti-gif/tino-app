@@ -204,7 +204,7 @@ const ACOES = {
   'guardei': b => guardei(b.dataset.para, +b.dataset.valor) || toast('Não achei onde registrar. Abra Meu plano e salve de novo.', 'erro'),
   'guardar-tino': () => H.guardarTino(), 'tino-toque': () => H.guardarTino(), 'guardar-mudar': b => H.guardarMudar(b), 'guardar-valor': b => H.guardarValor(b), 'guardar-passei': () => H.guardarPassei(), 'guardar-desfazer': () => H.guardarDesfazer(),
   'quitei': b => pedirDeNovo(b, 'quitei', 'Quitou mesmo?') && mudou('Parabéns! Agora o plano segue para a reserva.', () => { S.D.guia.divida = 'nao'; S.D.guia.ritmo ||= 'forte'; S.D.dividas.forEach(d => { d.quitada ||= hojeISO(); }); }),
-  'conta-nova': () => Q.abrirConta(), 'conta-editar': b => Q.abrirConta(b.dataset.id), 'conta-apagar': b => Q.apagarConta(b.dataset.id), 'contas-achadas': () => Q.abrirAchadas(), 'saldo-conta': () => Q.abrirSaldo(),
+  'boleto-novo': () => Q.abrirBoleto(), 'boleto-copiar': b => Q.copiarCodigo(b.dataset.id), 'conta-nova': () => Q.abrirConta(), 'conta-editar': b => Q.abrirConta(b.dataset.id), 'conta-apagar': b => Q.apagarConta(b.dataset.id), 'contas-achadas': () => Q.abrirAchadas(), 'saldo-conta': () => Q.abrirSaldo(),
   'conta-paguei': b => Q.paguei(b.dataset.id, b.dataset.mes), 'conta-desfaz': b => Q.desfazerPago(b.dataset.id, b.dataset.mes),
   'divida-nova': () => V.abrirDivida(), 'divida-editar': b => V.abrirDivida(b.dataset.id), 'divida-apagar': b => V.apagarDivida(b.dataset.id), 'divida-quitei': b => pedirDeNovo(b, 'dv' + b.dataset.id, 'Quitou mesmo?') && V.quiteiDivida(b.dataset.id),
   'sug-depois': b => esconderSugestao(b.dataset.id),
@@ -343,7 +343,7 @@ const syncDois = () => { if (S.D.dois && document.visibilityState === 'visible')
 syncDois(); setInterval(syncDois, 60e3); document.addEventListener('visibilitychange', syncDois);
 document.addEventListener('visibilitychange', syncCofre);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AU.rodarAuto() && atual === 'painel' && !document.querySelector('dialog[open]')) app.redesenhar(); });
-/* instalar como app: Chrome e Edge avisam que dá; o botão fica na tela Atalho e Telegram */
+/* instalar como app: Chrome e Edge avisam que dá; o botão fica na tela Atalho e mensagens */
 function instalar() { const p = app.instalar; if (!p) return; app.instalar = null; p.prompt(); p.userChoice.finally(() => app.redesenhar()); }
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); app.instalar = ev; if (atual === 'auto') app.redesenhar(); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});

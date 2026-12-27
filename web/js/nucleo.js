@@ -22,7 +22,7 @@ export const VIEWS = [
   { id: 'planogastos', nome: 'Plano de gastos', dentro: 'gastos' },
   { id: 'role', nome: 'Rolê', dentro: 'racha' },
   { id: 'dois', nome: 'Tino a dois', dentro: 'racha' },
-  { id: 'auto', nome: 'Atalho e Telegram', dentro: 'mais' },
+  { id: 'auto', nome: 'Atalho e mensagens', dentro: 'mais' },
   { id: 'vazamentos', nome: 'Assinaturas e cobranças', dentro: 'mais' },
   { id: 'salario', nome: 'Renda que varia', dentro: 'mais' },
   { id: 'futuro', nome: 'Daqui a 10 anos', dentro: 'mais' },

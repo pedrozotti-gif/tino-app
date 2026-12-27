@@ -33,7 +33,7 @@ export const atalhoLigado = () => !!estadoAtalho().chave;
 
 async function pedir(rota, corpo, chaveApp) {
   const n = await nuvem(); if (!n) throw new Error('sem nuvem');
-  const r = await fetch(`${n.url}/app/${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + chaveApp }, body: JSON.stringify(corpo || {}) });
+  const r = await fetch(`${n.url}/app/${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + chaveApp }, body: JSON.stringify({ ...corpo, v: 2 }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || 'A nuvem não respondeu.');
   return j;

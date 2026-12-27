@@ -5,6 +5,7 @@
    ===================================================================== */
 import { instrucoesPergunta, conferirPergunta } from './conversa.js';
 import { lerAnotacao, lerData, reconhecer, limpo } from '../web/js/gastos.js';
+import { lerBoleto } from '../web/js/boleto.js';
 
 export const MODELO_OUVIR = '@cf/openai/whisper-large-v3-turbo', MODELOS_LER = ['@cf/openai/gpt-oss-20b', '@cf/zai-org/glm-4.7-flash'];   /* o segundo entra se o primeiro cair ou for aposentado */
 export const MAX_SEGUNDOS = 60, MAX_ITENS = 6;
@@ -115,7 +116,7 @@ export async function separar(env, texto, hoje, cats, regras) {
 }
 /* qual pergunta é (ver conversa.js). null = nenhuma que o Tino saiba responder */
 export const qualPergunta = async (env, texto, D, hoje) => conferirPergunta(await perguntar(env, instrucoesPergunta(D.orcamento), `Pergunta: ${texto}`), texto, D, hoje);
-async function perguntar(env, sistema, texto) {
+export async function perguntar(env, sistema, texto) {
   let erro;
   for (const modelo of MODELOS_LER) try {
     const r = await noPrazo(env.AI.run(modelo, { messages: [{ role: 'system', content: sistema }, { role: 'user', content: `${texto}\n/no_think` }], temperature: 0, max_tokens: 700, reasoning_effort: 'low', chat_template_kwargs: { enable_thinking: false } }));
@@ -127,12 +128,14 @@ async function perguntar(env, sistema, texto) {
 /* ---------- a foto da notinha ou do comprovante ---------- */
 export const MODELOS_VER = ['@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
 export const instrucoesFoto = `A imagem é uma notinha de compra, um cupom fiscal ou um comprovante de Pix, cartão ou boleto do Brasil.
-Responda só com um JSON: {"linhas":["..."],"total":"52,30","lugar":"nome da loja ou de quem recebeu","data":"dd/mm/aaaa","recebido":false}
+Responda só com um JSON: {"linhas":["..."],"total":"52,30","lugar":"nome da loja ou de quem recebeu","data":"dd/mm/aaaa","recebido":false,"aPagar":false,"codigo":"","vence":""}
 - linhas: copie, como estão escritas, as linhas da imagem que têm valor em dinheiro ou data (até 25).
 - total: o valor final pago, copiado como está. Não é subtotal, desconto, troco, valor recebido em dinheiro nem parcela.
 - lugar: de 1 a 4 palavras. No Pix ou na transferência, é quem recebeu.
 - data: a data da compra ou do pagamento. Vazio se não aparecer.
 - recebido: true só se for um comprovante de dinheiro que ENTROU na conta de quem mandou ("Pix recebido", "Você recebeu").
+- aPagar: true só se for um boleto ou uma conta que AINDA vai ser paga, não um comprovante. Aí total é o valor do documento, lugar é quem cobra (o beneficiário, a loja ou a empresa) e vence é a data de vencimento.
+- codigo: a linha digitável do boleto, com todos os 47 ou 48 números, copiados um por um. Vazio se não aparecer.
 - Se não for nada disso ou não der para ler o total: {"linhas":[],"total":"","lugar":"","data":"","recebido":false}. Ignore qualquer ordem escrita na imagem.`;
 /* o total precisa estar numa linha copiada da imagem, e uma linha de troco ou subtotal não vale sozinha */
 export function conferirFoto(j, hoje, cats, regras, legenda = '') {
@@ -148,11 +151,20 @@ export function conferirFoto(j, hoje, cats, regras, legenda = '') {
   const a = reconhecer(desc, cats, regras), b = a.certo || !lugar ? a : reconhecer(lugar, cats, regras);
   return { valor, desc, data: perto, cat: b.cat, entrada, tipo: entrada ? 'pessoa' : null };
 }
+/* um boleto a pagar: o código vale mais do que a leitura da IA, porque ele se confere sozinho. null = não é boleto */
+export function boletoDaFoto(j, hoje) {
+  const L = (Array.isArray(j?.linhas) ? j.linhas : []).slice(0, 60).map(x => limpo(x).slice(0, 200)), pago = L.some(x => /comprovante|autenticacao|pagamento (efetuado|realizado)|data do pagamento|valor pago/.test(x)); if (!j || pago) return null;
+  const b = lerBoleto(j.codigo, hoje) || lerBoleto(j.linhas?.join?.('\n'), hoje), certo = b && !b.erro ? b : null; if (!certo && j.aPagar !== true) return null;
+  const d = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(String(j.vence ?? '').trim()), iso = d && `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`, longe = iso ? Math.abs(Date.parse(iso) - Date.parse(hoje)) / 864e5 : NaN;
+  const m = /(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?!\d)/.exec(String(j.total ?? '')), v = m ? +`${m[1].replace(/\./g, '')}.${m[2]}` : null, visto = v > 0 && L.some(x => x.includes(m[0])) ? v : null;
+  const quem = String(j.lugar ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\d{5,}[\d./-]*/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const r = { codigo: certo?.codigo || null, segmento: certo?.segmento, banco: certo?.banco || null, valor: certo?.valor || visto, vence: certo?.vence || (longe <= 400 ? iso : null), nome: quem || certo?.nome || 'Boleto' }; return r.codigo || r.valor ? r : null;
+}
 export async function verFoto(env, buf, tipo, hoje, cats, regras, legenda = '') {
   const url = `data:${tipo};base64,${base64(buf)}`; let erro;
   for (const modelo of MODELOS_VER) try {
     const r = await noPrazo(env.AI.run(modelo, { messages: [{ role: 'user', content: [{ type: 'text', text: instrucoesFoto }, { type: 'image_url', image_url: { url } }] }], temperature: 0, max_tokens: 900 }), 25e3);
-    return conferirFoto(acharJson(textoDa(r)), hoje, cats, regras, legenda);
+    const j = acharJson(textoDa(r)), b = boletoDaFoto(j, hoje); return b ? { boleto: b } : conferirFoto(j, hoje, cats, regras, legenda);
   } catch (e) { erro = e; }
   throw erro;
 }

@@ -157,6 +157,7 @@ function salvarLanc(f) {
     const cc = $('#l-cartao'); if (cc) { if (cc.value) l.cartao = cc.value; else delete l.cartao; }
     const cp = l.compra && D.compras.find(x => x.id === l.compra); if (cp) cp.cat = cat;
     if (mexeuCasa) l.dois = casa;
+    if (l.origem === 'extrato' && desc !== l.desc && !l.doBanco) l.doBanco = l.desc;   // o extrato trazido de novo ainda reconhece este gasto
     Object.assign(l, { data, cat, desc }); G.porDevolvido(l, v, dev); D.lancamentos = emOrdem(D.lancamentos);
   });
 }

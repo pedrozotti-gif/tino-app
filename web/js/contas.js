@@ -1,4 +1,6 @@
 /* Contas a vencer: o que vence, o que já foi pago e quanto sobra até o próximo salário. Funções puras (testadas em testes/contas.test.mjs).
+   Boleto: uma conta com uma (a data, 'AAAA-MM-DD', porque não se repete) e codigo (o de copiar e pagar).
+   Conta fixa que chegou por boleto neste mês guarda boleto: { mes, data, valor, codigo }.
    Conta: { id, nome, valor, dia, cat, chave (para achar no extrato), pagas: { 'AAAA-MM': id do gasto, 'antes' ou 'sim' } } */
 import { soma, mesDe, addMes, diasEntre } from './calculos.js';
 import { chaveDe, catDe } from './gastos.js';
@@ -10,14 +12,25 @@ const ultimoDia = mes => { const [a, m] = mes.split('-').map(Number); return new
 export const venceEm = (mes, dia) => `${mes}-${p2(Math.min(dia, ultimoDia(mes)))}`;
 export const chaveDaConta = c => c.chave || chaveDe(c.nome);
 
+export const contasFixas = D => (D.contas || []).filter(c => !c.uma);
+/* o boleto fica no mês dele; se não foi pago, continua aparecendo como atrasado (até 60 dias) */
+function boletoDoMes(c, gastos, todos, mes, hoje) {
+  const m = mesDe(c.uma), n = diasEntre(hoje, c.uma), marca = Object.keys(c.pagas).length ? c.pagas[m] || Object.values(c.pagas)[0] : null;
+  if (mes !== m && !(mes > m && mes === mesDe(hoje) && n >= -60)) return null;
+  /* pago por fora: o extrato mostra o mesmo valor, com o nome dele ou como pagamento de boleto */
+  const k = chaveDaConta(c), g = marca ? todos.find(l => l.id === marca) : todos.find(l => Math.abs(l.valor - c.valor) < .005 && Math.abs(diasEntre(c.uma, l.data)) <= 60 && ((k && chaveDe(l.desc) === k) || (l.origem === 'extrato' && /boleto|pagamento|pagto|titulo/i.test(l.desc))));
+  if ((marca || g) && mes !== m) return null;
+  return { c, data: c.uma, n, valor: g ? g.valor : c.valor, codigo: c.codigo || null, paga: !!(marca || g), estado: marca || g ? 'paga' : n < 0 ? 'atrasada' : n === 0 ? 'hoje' : n <= 3 ? 'perto' : 'depois' };
+}
 /* as contas de um mês, por data, com as faturas dos cartões e as parcelas de carnê junto. estado: paga, atrasada, hoje, perto (até 3 dias) ou depois */
 export function contasDoMes(D, mes, hoje) {
   const gastos = D.lancamentos.filter(l => mesDe(l.data) === mes);
   return [...D.contas.map(c => {
-    const data = venceEm(mes, c.dia), k = chaveDaConta(c), marca = Object.hasOwn(c.pagas, mes) ? c.pagas[mes] : null;
+    if (c.uma) return boletoDoMes(c, gastos, D.lancamentos, mes, hoje);
+    const b = c.boleto?.mes === mes ? c.boleto : null, data = b?.data || venceEm(mes, c.dia), k = chaveDaConta(c), marca = Object.hasOwn(c.pagas, mes) ? c.pagas[mes] : null;
     const g = (marca && gastos.find(l => l.id === marca)) || (k && gastos.find(l => chaveDe(l.desc) === k)) || null, n = diasEntre(hoje, data);
-    return { c, data, n, valor: g ? g.valor : c.valor, paga: !!(marca || g), estado: marca || g ? 'paga' : n < 0 ? 'atrasada' : n === 0 ? 'hoje' : n <= 3 ? 'perto' : 'depois' };
-  }), ...faturasDoMes(D, mes, hoje), ...carnesDoMes(D, mes, hoje)].sort((a, b) => a.data.localeCompare(b.data) || b.valor - a.valor);
+    return { c, data, n, valor: g ? g.valor : b ? b.valor : c.valor, codigo: b?.codigo || null, paga: !!(marca || g), estado: marca || g ? 'paga' : n < 0 ? 'atrasada' : n === 0 ? 'hoje' : n <= 3 ? 'perto' : 'depois' };
+  }).filter(Boolean), ...faturasDoMes(D, mes, hoje), ...carnesDoMes(D, mes, hoje)].sort((a, b) => a.data.localeCompare(b.data) || b.valor - a.valor);
 }
 
 /* próximo dia de receber, depois de hoje. null = a pessoa não disse o dia */

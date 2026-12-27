@@ -11,12 +11,16 @@ import { gastoTipico, pixPessoas, comLimites, metaGuardar, separarPix, somaPorCa
 import { quemPagou } from './automatico.js';
 import { comPessoas } from './estado.js';
 import { bancoDe } from './bandeiras.js';
+import { abertos, partilhaDoMes } from './amigos.js';
+import { abertas } from './dividas.js';
+import { baixar, aplicar } from './acoes.js';
+import { ofensiva, notaDoMes } from './ofensiva.js';
 
 const CHAVE_BOT = 'tino-app:bot';
 
 /* ---------- partes puras (testadas em testes/bot-app.test.mjs) ---------- */
 /* só o que o bot usa: limites, contas, renda e os gastos do mês passado para cá (a semana do Hoje pode pegar o mês anterior) */
-export function fatiaParaBot(D, hoje) {
+export function fatiaParaBot(D, hoje, guardado = null) {
   /* com cartão, a fatura que vence agora pode ter compra de dois meses atrás */
   const temCartao = D.cartoes?.length > 0, desde = `${addMes(mesDe(hoje), temCartao ? -2 : -1)}-01`, primeiro = D.lancamentos[0]?.data, porMes = {};
   /* dos meses mais antigos vai só o total de cada categoria, para responder "quanto gastei em agosto?" */
@@ -33,15 +37,24 @@ export function fatiaParaBot(D, hoje) {
     guardadoMes: { [mesDe(hoje)]: guardadoMes(D, mesDe(hoje)) },
     ...(D.planoGastos?.fixos ? { planoGastos: { fixos: D.planoGastos.fixos } } : {}),   // valor fechado não entra no "por dia"
     orcamento: comLimites(D, mesDe(hoje)).map(c => ({ id: c.id, nome: c.nome, limite: c.limite ?? null })),
-    contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {} })),
+    contas: D.contas.map(c => ({ id: c.id, nome: c.nome, valor: c.valor, dia: c.dia, cat: c.cat, pagas: c.pagas || {}, ...(c.uma ? { uma: c.uma, codigo: c.codigo } : c.boleto ? { boleto: c.boleto } : {}) })),
     desde, ...(Object.keys(porMes).length ? { porMes } : {}),
     ...(D.desejos?.some(d => !d.comprado) ? { desejos: D.desejos.filter(d => !d.comprado).slice(-20).map(d => ({ nome: d.nome, alvo: d.alvo, guardado: d.guardado, ...(d.ate ? { ate: d.ate, porMes: d.porMes || 0 } : {}), ...(d.ini ? { ini: d.ini } : {}), ...(d.moeda ? { moeda: d.moeda } : {}) })) } : {}),
     ...tipicoParaBot(D, hoje),
+    ...(guardado ? { geral: geralParaBot(D, hoje, guardado), ...(guardado.alvoReserva > 0 ? { reserva: { tem: guardado.reserva, alvo: guardado.alvoReserva } } : {}) } : {}),
     ...(temCartao ? { cartoes: D.cartoes } : {}),
     ...(D.compras?.length ? { compras: D.compras.filter(p => faltaPagar(p) > 0 || D.lancamentos.some(l => l.compra === p.id && l.data >= desde)) } : {}),
+    ...(guardado ? { racha: (D.racha || []).filter(r => !r.pago).slice(-80) } : {}),
     lancamentos: D.lancamentos.filter(l => l.data >= desde).map(l => ({ id: l.id, data: l.data, valor: l.valor, cat: l.cat, desc: l.desc, ...(l.cartao ? { cartao: l.cartao } : {}), ...(l.compra ? { compra: l.compra, parc: l.parc } : {}), ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
     regrasGasto: D.regrasGasto || {},
   };
+}
+/* para o bot saber como anda tudo. guardado = { total, reserva, alvoReserva }, que só o app calcula. Vai só para quem ligou o WhatsApp */
+function geralParaBot(D, hoje, G) {
+  const mes = mesDe(hoje), A = abertos(D.racha || []), n = notaDoMes(D, mes, hoje), q = L => L.slice(0, 20).map(p => ({ pessoa: p.pessoa, total: p.total }));
+  return { total: G.total || 0, reserva: { tem: G.reserva || 0, alvo: G.alvoReserva || 0 }, ...(n ? { nota: { n: n.nota, faixa: n.faixa?.nome || '' } } : {}), fogo: ofensiva(D, hoje).dias,
+    dividas: abertas(D.dividas || []).slice(0, 20).map(d => ({ nome: d.nome, saldo: d.saldo, parcela: d.parcela || 0 })), meDevem: q(A.meDevem), devo: q(A.devo),
+    partilhas: (D.partilhas || []).slice(0, 20).map(p => { const m = partilhaDoMes(p, mes); return { nome: p.nome, falta: m.aReceber, quem: m.faltam }; }).filter(p => p.falta > 0) };
 }
 /* para o bot montar um plano: quanto a pessoa gasta por mês e em que dá para mexer */
 function tipicoParaBot(D, hoje) {
@@ -51,10 +64,12 @@ function tipicoParaBot(D, hoje) {
 /* junta o que veio do Telegram. Devolve os ids que o app já tem (para o bot apagar da caixa) e se algo mudou */
 export function mesclarCaixa(D, itens) {
   const tem = new Set([...D.lancamentos, ...(D.compras || [])].map(l => l.id)), vistos = [], cats = new Set(D.orcamento.map(c => c.id));
-  let novos = 0, apagados = 0, atalho = 0, avisos = 0;
+  let novos = 0, apagados = 0, atalho = 0, avisos = 0, mudancas = 0; const limites = (itens || []).some(i => i?.acao?.t === 'limite') ? structuredClone(D.orcamento) : null;
   for (const i of itens || []) {
     if (typeof i?.id !== 'string') continue;
     vistos.push(i.id);
+    /* "paguei a luz", "guardei 50": o bot mudou algo. Os ids vêm em ordem, então o que já foi feito não se repete */
+    if (i.acao) { D.vistos ||= {}; if (!(i.id > (D.vistos.acao || ''))) continue; if (aplicar(D, i, hojeISO())) mudancas++; D.vistos.acao = i.id.slice(0, 20); continue; }
     if (i.apagar) { const n = D.lancamentos.length + (D.entradas || []).length + (D.desejos || []).length; if (/^pl/.test(i.apagar)) D.desejos = (D.desejos || []).filter(d => d.id !== i.apagar); if (D.compras?.some(p => p.id === i.apagar)) apagarCompra(D, i.apagar); D.lancamentos = D.lancamentos.filter(l => l.id !== i.apagar); separarPix(D, i.apagar); D.entradas = (D.entradas || []).filter(e => e.id !== i.apagar); D.entradas.forEach(e => { if (e.de === i.apagar) delete e.de; }); apagados += n - D.lancamentos.length - D.entradas.length - (D.desejos || []).length; continue; }
     /* "quero ir para a Itália" no Telegram: vira um desejo com data */
     if (i.desejo) {
@@ -78,14 +93,14 @@ export function mesclarCaixa(D, itens) {
     tem.add(i.id); novos++; if (i.origem === 'atalho') atalho++;
   }
   if (novos) D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
-  return { vistos, novos, apagados, atalho, avisos };
+  return { vistos, novos, apagados, atalho, avisos, mudancas, limites };
 }
 /* um aviso do banco que chegou sozinho. O que já foi anotado de outro jeito no mesmo dia, com o mesmo valor, não entra de novo */
 function porAviso(D, i) {
   const valor = Math.round(+i.valor * 100) / 100, desc = String(i.desc || '').slice(0, 80), igual = v => Math.abs(v - valor) < .005;
   if (i.entrada) {
     if ((D.entradas || []).some(e => e.id === i.id || (igual(e.valor) && e.data === i.data && !/^av/.test(e.id)))) return false;
-    const p = quemPagou(D.racha || [], { tipo: 'entrou', valor, pessoa: i.pessoa }); if (p) D.racha.forEach(r => { if (p.ids.includes(r.id)) r.pago = i.data; });
+    const p = quemPagou(D.racha || [], { tipo: 'entrou', valor, pessoa: i.pessoa }); if (p) D.racha.forEach(r => { if (p.ids.includes(r.id)) baixar(r, Math.min(r.valor, p.ids.length > 1 ? r.valor : p.valor), i.data); });
     D.entradas = [...(D.entradas || []), { id: i.id, data: i.data, valor, desc: desc.slice(0, 60), ...(i.tipo === 'pessoa' ? { tipo: 'pessoa' } : {}) }].sort((a, b) => a.data.localeCompare(b.data)).slice(-3000); return true;
   }
   if (D.lancamentos.some(l => l.origem !== 'aviso' && l.data === i.data && igual(l.bruto ?? l.valor))) return false;
@@ -108,12 +123,12 @@ let NUVEM;
 const resumo = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + t.length; };
 export async function nuvem() {
   if (NUVEM !== undefined) return NUVEM;
-  try { const r = await fetch('nuvem.json', { cache: 'no-store' }); const j = r.ok ? await r.json() : null; NUVEM = j?.url && j?.bot ? j : null; } catch { NUVEM = null; }
+  try { const r = await fetch('nuvem.json', { cache: 'no-store' }); const j = r.ok ? await r.json() : null; NUVEM = j?.url && (j?.bot || j?.zap) ? j : null; } catch { NUVEM = null; }
   return NUVEM;
 }
 async function pedir(rota, corpo) {
   const n = await nuvem(), b = estadoBot(); if (!n || !b.chave) throw new Error('sem bot');
-  const r = await fetch(`${n.url}/app/${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + b.chave }, body: JSON.stringify(corpo || {}), keepalive: true });
+  const r = await fetch(`${n.url}/app/${rota}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + b.chave }, body: JSON.stringify({ ...corpo, v: 2 }), keepalive: true });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || 'O bot não respondeu.');
   return j;
@@ -124,27 +139,35 @@ export function prepararLigar(n) {
   if (!b.chave) b.chave = aleatorio(32);
   if (!b.codigo || Date.now() - (b.codigoEm || 0) > 50 * 60e3) { b.codigo = aleatorio(12); b.codigoEm = Date.now(); }
   gravarBot(b);
-  return `https://t.me/${n.bot}?start=${b.codigo}`;
+  return n.zap ? `https://wa.me/${n.zap}?text=${encodeURIComponent('Ligar meu Tino ' + b.codigo)}` : `https://t.me/${n.bot}?start=${b.codigo}`;
 }
-export async function ligar(D, hoje) {
+/* onde o bot está: no WhatsApp quando o número já existe (nuvem.json), senão no Telegram */
+export const canal = n => n?.zap ? 'WhatsApp' : 'Telegram';
+export const abrirBot = n => n.zap ? `https://wa.me/${n.zap}` : `https://t.me/${n.bot}`;
+export async function ligar(D, hoje, guardado, salvar) {
   const b = estadoBot();
   await pedir('ligar', { codigo: b.codigo });
   b.pedido = Date.now(); gravarBot(b);
-  return sincronizar(D, hoje);
+  b.canal = canal(await nuvem()); gravarBot(b);
+  return sincronizar(D, hoje, guardado, salvar);
 }
 /* devolve { ligado, novos, apagados } ou null quando não há bot */
-export async function sincronizar(D, hoje) {
+export async function sincronizar(D, hoje, guardado = null, salvar = () => {}) {
   /* só depois do toque em "Ligar no Telegram": abrir a tela cria a chave (para o link ficar pronto), mas não manda nada */
   const b = estadoBot(); if (!b.chave || !(b.ligado || b.pedido) || !(await nuvem())) return null;
   /* o KV grátis aceita poucas gravações por dia: a fatia só vai quando mudou */
-  const fatia = JSON.stringify(fatiaParaBot(D, hoje)), marca = resumo(fatia), mandar = marca !== b.enviado;
+  const fatia = JSON.stringify(fatiaParaBot(D, hoje, b.canal === 'WhatsApp' ? guardado : null)), marca = resumo(fatia), mandar = marca !== b.enviado;
   let r = await pedir('sync', mandar ? { fatia: JSON.parse(fatia) } : {});
   if (!mandar && r.fatia === false) r = await pedir('sync', { fatia: JSON.parse(fatia) });  /* o bot perdeu a fatia: manda de novo */
   { const e = estadoBot(); e.enviado = marca; gravarBot(e); }
-  const m = mesclarCaixa(D, r.caixa);
-  if (m.vistos.length) r = await pedir('sync', { vistos: m.vistos });
+  const r0 = r.caixa, m = mesclarCaixa(D, r.caixa);
+  if (m.vistos.length) salvar(m);   // guarda antes de avisar o bot: fechar o app no meio não perde nada
+  if (m.vistos.length) {
+    /* junto, os dados já com o que o bot fez: senão ele esquece até a próxima vez */
+    const nova = JSON.stringify(fatiaParaBot(D, hoje, b.canal === 'WhatsApp' ? guardado : null)); r = await pedir('sync', { vistos: m.vistos, fatia: JSON.parse(nova) }); const e = estadoBot(); e.enviado = resumo(nova); gravarBot(e);
+  }
   const n = estadoBot(); n.ligado = !!r.ligado; n.avisos = r.avisos !== false; n.em = Date.now(); if (r.ligado) { delete n.codigo; delete n.pedido; } gravarBot(n);
-  return { ligado: n.ligado, novos: m.novos, apagados: m.apagados };
+  return { ligado: n.ligado, novos: m.novos, apagados: m.apagados, mudancas: m.mudancas, dividas: (r0 || []).some(i => /ivida$/.test(i?.acao?.t || '')) };
 }
 export async function desligar() {
   try { await pedir('desligar'); } finally { localStorage.removeItem(CHAVE_BOT); }
