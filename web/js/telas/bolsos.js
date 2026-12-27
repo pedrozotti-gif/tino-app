@@ -1,6 +1,5 @@
 /* As abas Guardar e Mais e os Desejos (o que a pessoa está juntando para comprar).
    Guardar e Mais levam às telas que já existiam. O racha e o resto do dinheiro com amigos ficam em amigos.js. */
-import { cartaoMais } from './perfil.js';
 import { statusCofre } from './backup.js';
 import { $, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtData, plural, novoId, toast } from '../util.js';
 import { S, ICONES_DESEJO, CORES_DESEJO } from '../estado.js';
@@ -112,7 +111,6 @@ export function vMais() {
   const k = p => `data-k="${p}"`;
   let gi = 0; const g = (t, itens) => `<section class="mais-sec" aria-labelledby="hm-${++gi}"><h2 class="mais-grupo" id="hm-${gi}">${t}</h2><ul class="atalhos">${itens.join('')}</ul></section>`;
   return `${topo('Mais', 'Tudo o que não está nas outras abas')}<div class="tela-pilha entrar">
-    ${cartaoMais()}
     <div class="campo mais-busca"><label for="mais-busca" class="sr-only">Procurar uma tela</label><input type="search" id="mais-busca" placeholder="Procurar: contas, assinatura, WhatsApp..." autocomplete="off" enterkeyhint="search"></div>
     <p class="muted mais-nada" id="maisNada" role="status" hidden>Nada com esse nome. Tente outra palavra, como "contas" ou "guardar".</p>
     <section class="mais-sec" aria-labelledby="hm-top"><h2 class="sr-only" id="hm-top">Mais usados</h2><ul class="atalhos mais-top">${[

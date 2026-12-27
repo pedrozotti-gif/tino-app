@@ -23,6 +23,7 @@ import * as VI from './telas/vida.js';
 import * as PO from './telas/postar.js';
 import * as OF from './telas/ofensiva.js';
 import * as DS from './telas/desafio.js';
+import * as ST from './story.js';
 import * as PF from './telas/perfil.js';
 import * as OG from './telas/onde.js';
 import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
@@ -62,8 +63,8 @@ function renderNav() {
   const curto = innerWidth <= 760, fechado = document.body.classList.contains('menu-fechado') && !curto;
   const aqui = VIEWS.find(v => v.id === atual)?.dentro || atual;
   document.body.dataset.area = aqui;
-  const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
-  $('#nav').innerHTML = MENU.map(b).join('');   /* só as 5 áreas: o resto mora dentro delas e em Mais */
+  const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${v.id === 'perfil' ? PF.fotoMenu() : ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
+  $('#nav').innerHTML = MENU.map(b).join('');   /* só as 6 áreas: o resto mora dentro delas e em Mais */
   const m = $('#btnMenu'), t = fechado ? 'Abrir o menu' : 'Recolher o menu';
   m.innerHTML = ic('recolher', 22) + `<span>${t}</span>`; m.setAttribute('aria-label', t); m.setAttribute('aria-expanded', String(!fechado));
   /* o rodapé só fala quando há algo a avisar sobre o mercado */
@@ -166,7 +167,7 @@ function entrarNoTino() {
 
 /* ---------- cliques ---------- */
 const ACOES = {
-  ...PF.ACOES,
+  ...PF.ACOES, ...ST.ACOES,
   'fechar-dialogo': fecharDialogo,
   'tema': () => { const n = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro'; document.documentElement.dataset.tema = n; pref('tema', n); app.redesenhar(); },
   'tutorial': () => T.abrirTutorial(chaveTut()), 'tutorial-de-novo': () => { T.recomecarTutorial(); toast('Pronto. Cada tela vai se explicar de novo.'); T.talvezTutorial(chaveTut()); },
@@ -194,7 +195,7 @@ const ACOES = {
   'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
   'usar-sugestao': b => { const c = document.getElementById('p-aporte'); if (c) { c.value = String(b.dataset.v).replace('.', ','); c.focus(); toast('Valor colocado. Toque em Salvar para confirmar.'); } },
   'organizar': () => E.abrirOrganizar(), 'extrato-guia': () => X.abrirGuia(), 'extrato-depois': () => X.lembrarDepois(),
-  'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'pix-pessoas': () => E.abrirPixPessoas(), 'pix-parte': b => E.escolherCompra(b.dataset.id), 'pix-ligar': b => E.ligarPix(b.dataset.id, b.dataset.gasto), 'pix-separar': b => E.separarPix(b.dataset.id), 'pg-visao': b => PG.verMes(b.dataset.v), 'pg-sugestao': b => PG.voltarSugestao(b.dataset.id), 'pg-tirar': b => PG.tirarFixo(b.dataset.id), 'pg-abrir': () => PG.abrirPlanoGastos(), 'pg-chip': b => PG.tocarChip(b), 'pg-seguir': b => PG.seguir(b.dataset.q), 'pg-voltar': b => PG.voltar(b.dataset.q), 'pg-mudar': b => PG.mudarResposta(b.dataset.q), 'pg-passo': b => PG.mexerPasso(b), 'pg-usar': () => PG.usarPlano(), 'pix-apagar': b => E.apagarPix(b.dataset.id), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
+  'amostra-mandar': () => X.mandarAmostra(), 'cat-abrir': b => E.abrirCategoria(b.dataset.id, b.dataset.mes), 'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'pix-pessoas': () => E.abrirPixPessoas(), 'pix-parte': b => E.escolherCompra(b.dataset.id), 'pix-ligar': b => E.ligarPix(b.dataset.id, b.dataset.gasto), 'pix-separar': b => E.separarPix(b.dataset.id), 'pg-visao': b => PG.verMes(b.dataset.v), 'pg-sugestao': b => PG.voltarSugestao(b.dataset.id), 'pg-tirar': b => PG.tirarFixo(b.dataset.id), 'pg-abrir': () => PG.abrirPlanoGastos(), 'pg-chip': b => PG.tocarChip(b), 'pg-seguir': b => PG.seguir(b.dataset.q), 'pg-voltar': b => PG.voltar(b.dataset.q), 'pg-mudar': b => PG.mudarResposta(b.dataset.q), 'pg-passo': b => PG.mexerPasso(b), 'pg-usar': () => PG.usarPlano(), 'pix-apagar': b => E.apagarPix(b.dataset.id), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
   'q-resp': b => respondeu(b.dataset.q, b.dataset.v),
   'q-voltar': () => { if (!S.D.pronto && history.state?.q) return history.back(); const f = P.passoFluxo(); if (f.i > 0) P.irFluxo(P.passoAtras()); else return app.irPara('painel'); desenhar(true); },
   'q-mudar': b => P.abrirPergunta(b.dataset.q),
@@ -219,7 +220,7 @@ const ACOES = {
   'partilha-nova': () => A.abrirPartilha(), 'partilha-editar': b => A.abrirPartilha(b.dataset.id), 'partilha-apagar': b => A.apagarPartilha(b.dataset.id), 'partilha-pagou': b => A.partilhaPagou(b.dataset.id, b.dataset.pessoa),
   'colar': () => AU.abrirColar(), 'colar-area': () => AU.colarArea(), 'auto-ok': b => AU.autoOk(b.dataset.id), 'auto-tudo': () => AU.autoTudo(), 'auto-mudou': b => AU.autoMudou(b.dataset.id), 'auto-nao': b => AU.autoNao(b.dataset.id),
   'onde-nivel': b => OG.escolherNivel(b), 'onde-comparar': () => { compararValor(OG.valorOferta()); app.irPara('comparar'); }, 'oferta-ex': b => OG.exemploOferta(b), 'postar-comeco': () => OG.postarComeco(), 'postar-desejo': b => PO.postarDesejo(b.dataset.id), 'postar-desafio': b => PO.postarDesafio(b.dataset.id), 'postar-mes': () => PO.postarMes(), 'entrada-nova': b => VI.abrirEntrada('', b?.dataset?.tipo || ''), 'salario-mudar': () => VI.abrirMudarSalario(), 'salario-desligar': () => VI.desligarSalario(), 'futuro-compartilhar': () => VI.compartilharFuturo(), 'desafio-novo': b => VI.abrirNovoDesafio(b.dataset.tipo), 'desafio-sem': b => VI.abrirNovoDesafio('sem', b.dataset.cat), 'dsf-semana': b => VI.semanaFeita(b.dataset.id), 'dsf-troco': b => VI.trocoSeparado(b.dataset.id), 'dsf-fim': b => VI.encerrarDesafio(b.dataset.id), 'sal-nao': () => H.salarioDepois(), 'conectar': b => AU.conectar(b.dataset.v), 'conectar-nao': () => AU.conectarDepois(), 'vz-cancelei': b => VZ.vzCancelei(b.dataset.k), 'vz-uso': b => VZ.vzUso(b.dataset.k), 'vz-apagar': b => VZ.vzApagar(b.dataset.k), 'lac-estimar': () => H.lacEstimar(), 'lac-nada': () => H.lacNada(), 'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'at-ligar': () => AU.atLigar(), 'at-trocar': () => AU.atLigar(true), 'at-instalar': () => AU.atInstalar(), 'at-copiar': () => AU.atCopiar(), 'at-sync': () => AU.atSync(), 'at-desligar': () => AU.atDesligar(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
-  'av-link': () => AU.avLink(), 'av-fechou': () => AU.avLink(true), 'av-ligar': () => AU.atLigar(), 'ver-ofensiva': () => OF.abrirOfensiva(), 'ver-nota': () => OF.abrirNota(), 'nao-gastei': b => OF.naoGastei(b.dataset.dia), 'of-visto': () => OF.marcoVisto(), 'missao-escolher': b => OF.missaoEscolher(b.dataset.sab, b.dataset.t), 'dsf-criar': () => DS.abrirCriar(), 'dsf-convidar': b => DS.abrirConvite(b.dataset.id), 'dsf-copiar': b => DS.copiar(b.dataset.id), 'dsf-compartilhar': b => DS.compartilhar(b.dataset.id), 'dsf-atualizar': () => DS.sincronizar(true), 'dsf-gerenciar': b => DS.abrirGerenciar(b.dataset.id), 'dsf-sair': b => DS.sair(b.dataset.id, b), 'dsf-tirar': b => DS.tirar(b.dataset.id, b.dataset.membro, b),
+  'au-video': b => AU.auVideo(b.dataset.v), 'au-flutuar': () => AU.auFlutuar(), 'av-link': () => AU.avLink(), 'av-fechou': () => AU.avLink(true), 'av-ligar': () => AU.atLigar(), 'ver-ofensiva': () => OF.abrirOfensiva(), 'ver-nota': () => OF.abrirNota(), 'nao-gastei': b => OF.naoGastei(b.dataset.dia), 'of-visto': () => OF.marcoVisto(), 'missao-escolher': b => OF.missaoEscolher(b.dataset.sab, b.dataset.t), 'dsf-criar': () => DS.abrirCriar(), 'dsf-convidar': b => DS.abrirConvite(b.dataset.id), 'dsf-copiar': b => DS.copiar(b.dataset.id), 'dsf-compartilhar': b => DS.compartilhar(b.dataset.id), 'dsf-atualizar': () => DS.sincronizar(true), 'dsf-gerenciar': b => DS.abrirGerenciar(b.dataset.id), 'dsf-sair': b => DS.sair(b.dataset.id, b), 'dsf-tirar': b => DS.tirar(b.dataset.id, b.dataset.membro, b),
   'postar-ofensiva': () => OF.postarOfensiva(), 'postar-nota': () => OF.postarNota(),
   'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
   'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
@@ -290,7 +291,7 @@ document.addEventListener('change', async ev => {
   if (t.name === 'banco') X.escolherBanco(t.value);
   if (['extrato', 'x-extrato', 'g-extrato'].includes(t.id) && t.files[0]) {
     const f = t.files[0];
-    try { if (t.id !== 'g-extrato') await E.abrirImportacao(f); else { const r = await P.gastosPergunta.extrato(f); if (r.msg) toast(r.msg); else desenhar(true); } } catch (e) { toast(e.message, 'erro'); }
+    try { if (t.id !== 'g-extrato') await E.abrirImportacao(f); else { const r = await P.gastosPergunta.extrato(f); if (r.msg) toast(r.msg); else desenhar(true); } } catch (e) { X.abrirProblema(e); }
     t.value = '';
   }
   if (t.id === 'f-mes') { M.trocarMes(t.value); desenhar(false); $('#f-mes')?.focus(); }

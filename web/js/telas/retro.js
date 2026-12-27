@@ -5,6 +5,7 @@ import { S, salvar } from '../estado.js';
 import { hojeISO, mesDe, addMes } from '../calculos.js';
 import { app, topo, vazio, abrirDialogo, mudou, mascote } from '../nucleo.js';
 import { retrospectiva, resumoSemana, situacaoMetas, metasSugeridas, TIPOS_META, estiloDoAno, conquistas } from '../dia.js';
+import { story } from '../story.js';
 import { tenho } from './bolsos.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`;
@@ -153,39 +154,9 @@ export function pausarStory() { RT.pausa = !RT.pausa; mostrar(RT.i); }
 /* a imagem para o story (1080x1920): o estilo e os destaques, sem valores em reais */
 export async function imagemRetro(p) {
   const r = retrospectiva(S.D, p, hojeISO()); if (!r) return;
-  const est = estiloDoAno(r), W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const x = cv.getContext('2d');
-  try { await Promise.all(['700 120px Outfit', '600 56px Outfit', '500 44px "DM Sans"'].map(f => document.fonts.load(f))); } catch { /* usa a fonte do sistema */ }
-  const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#8B4BF5'); g.addColorStop(.5, '#6D28D9'); g.addColorStop(1, '#3B1580'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const bola = (cx, cy, rr, cor) => { const rg = x.createRadialGradient(cx, cy, 0, cx, cy, rr); rg.addColorStop(0, cor); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.fillRect(cx - rr, cy - rr, rr * 2, rr * 2); };
-  bola(920, 160, 520, 'rgba(255,255,255,.22)'); bola(120, 1760, 560, 'rgba(94,242,194,.28)');
-  const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(mascote('feliz', 240));
-  try { await img.decode(); x.drawImage(img, 90, 150, 240, 240); } catch { /* sem o Tino desenhado */ }
-  const quebra = (txt, max) => { const L = []; let l = ''; for (const w of String(txt).split(' ')) { const t = l ? l + ' ' + w : w; if (x.measureText(t).width > max && l) { L.push(l); l = w; } else l = t; } return [...L, l]; };
-  x.fillStyle = '#fff'; x.textBaseline = 'top';
-  x.font = '600 52px Outfit'; x.fillText(`Meu ${r.ano ? r.periodo : `${nomeMes(r.periodo)} de ${r.periodo.slice(0, 4)}`} no Tino`, 90, 450);
-  x.globalAlpha = .85; x.font = '500 40px "DM Sans"'; x.fillText(r.ano ? 'Meu estilo do ano' : 'Meu estilo do mês', 90, 560); x.globalAlpha = 1;
-  x.font = '700 128px Outfit'; let y = 620; quebra(est.nome, 900).forEach(l => { x.fillText(l, 90, y); y += 140; });
-  x.font = '500 42px "DM Sans"'; y += 10; quebra(est.frase, 900).slice(0, 4).forEach(l => { x.fillText(l, 90, y); y += 58; });
-  const st = [['Mais em', r.grupos[0].nome], r.lugar && ['Lugar favorito', `${r.lugar.nome} (${r.lugar.vezes}x)`], ['Dias sem gastar', String(r.semGastar)],
-    r.amigos.contas + r.amigos.roles ? ['Contas divididas', String(r.amigos.contas + r.amigos.roles)] : r.desejos.length ? ['Desejos realizados', String(r.desejos.length)] : null].filter(Boolean);
-  const cq = conquistasDe(r).filter(c => c.id !== 'marco').slice(0, 3); st.splice(cq.length ? 2 : 4);
-  y = Math.max(y + 50, 1100);
-  st.forEach(([k, v]) => {
-    x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.roundRect(90, y, 900, 124, 34); x.fill();
-    x.fillStyle = 'rgba(255,255,255,.85)'; x.font = '500 34px "DM Sans"'; x.fillText(k, 130, y + 22);
-    x.fillStyle = '#fff'; x.font = '600 48px Outfit'; x.fillText(quebra(v, 820)[0], 130, y + 60); y += 144;
-  });
-  if (cq.length) { y += 16; x.fillStyle = '#FFD88A'; x.font = '600 34px "DM Sans"'; x.fillText('CONQUISTAS', 90, y); y += 60;
-    cq.forEach(c => { x.fillStyle = '#FFD88A'; x.beginPath(); x.arc(112, y + 24, 20, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff'; x.font = '600 42px Outfit'; x.fillText(quebra(c.t, 820)[0], 150, y); y += 70; }); }
-  const logo = new Image(); logo.src = 'marca/app/simbolo-128.png?v=2';
-  try { await logo.decode(); x.drawImage(logo, 90, 1770, 76, 76); } catch { x.fillStyle = '#5EF2C2'; x.beginPath(); x.arc(110, 1810, 14, 0, Math.PI * 2); x.fill(); }
-  x.fillStyle = '#fff'; x.font = '700 52px Outfit'; x.fillText('tino', 184, 1778);
-  const blob = await new Promise(k => cv.toBlob(k, 'image/png')); if (!blob) return toast('Não consegui montar a imagem.', 'erro');
-  const nome = `tino-retrospectiva-${p}.png`, arq = new File([blob], nome, { type: 'image/png' });
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [arq] })) { navigator.share({ files: [arq] }).catch(() => {}); return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  toast('Imagem pronta: está nos seus downloads.');
+  const est = estiloDoAno(r), cq = conquistasDe(r).filter(c => c.id !== 'marco')[0], amigos = r.amigos.contas + r.amigos.roles;
+  return story({ arquivo: `tino-retrospectiva-${p}.png`, mundo: r.ano ? 'ouro' : 'noite', cara: 'uau', aderece: 'festa', fita: r.ano ? `Minha retrospectiva ${r.periodo}` : `Meu ${nomeMes(r.periodo)}`, sobre: r.ano ? 'Meu estilo do ano' : 'Meu estilo do mês', titulo: est.nome, frase: est.frase, ...(cq ? { selo: cq.t } : {}),
+    destaques: [['Mais em', r.grupos[0].nome], ['Dias sem gastar', String(r.semGastar)], r.lugar && ['Lugar favorito', r.lugar.nome], amigos ? ['Contas divididas', String(amigos)] : r.desejos.length ? ['Desejos realizados', String(r.desejos.length)] : null].filter(Boolean) });
 }
 export function textoRetro(p) {
   const r = retrospectiva(S.D, p, hojeISO()); if (!r) return '';

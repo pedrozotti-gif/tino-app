@@ -1,5 +1,6 @@
 /* Desafio entre amigos: o cartão na aba Amigos, criar, convidar, entrar pelo link, sair.
    As contas e a nuvem ficam em ../desafio.js. Aqui só a tela. Nenhum valor em reais aparece ou sai daqui. */
+import { svgChama } from '../fogo.js';
 import { $, ic, esc, campo, mostrarErros, nomeMes, plural, toast } from '../util.js';
 import { S, salvar } from '../estado.js';
 import { hojeISO, mesDe } from '../calculos.js';
@@ -47,7 +48,7 @@ function linhaMembro(m, mes) {
   return `<li class="dsf-linha${m.eu ? ' dsf-eu' : ''}">
     <span class="dsf-pos m${m.pos === 1 ? ' dsf-ouro' : ''}" aria-label="${semMes ? 'sem posição' : ordinal(m.pos) + ' lugar'}">${semMes ? '–' : m.pos === 1 ? ic('coroa', 18) : ordinal(m.pos)}</span>
     <span class="dsf-quem"><strong>${esc(m.apelido)}${m.eu ? ' <small>(você)</small>' : ''}</strong>
-      <small>${semMes ? `ainda não apareceu em ${nomeMes(mes)}` : `<span class="dsf-fogo fogo-${nv}">${ic('fogo', 13)}${plural(m.fogo, 'dia', 'dias')}</span>${m.missao?.semana ? ` · ${ic('ok', 13)} missão` : ''}${m.trofeus ? ` · ${plural(m.trofeus, 'troféu', 'troféus')}` : ''}`}</small></span>
+      <small>${semMes ? `ainda não apareceu em ${nomeMes(mes)}` : `<span class="dsf-fogo fogo-${nv}">${svgChama(nv, 18)}${plural(m.fogo, 'dia', 'dias')}</span>${m.missao?.semana ? ` · ${ic('ok', 13)} missão` : ''}${m.trofeus ? ` · ${plural(m.trofeus, 'troféu', 'troféus')}` : ''}`}</small></span>
     ${semMes ? '<span class="dsf-nota muted">–</span>' : `<span class="dsf-nota"><span class="dsf-emb" aria-hidden="true">${svgEmblema(m.faixa, 26)}</span><strong class="m">${m.nota}</strong></span>`}
   </li>`;
 }

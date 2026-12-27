@@ -35,7 +35,7 @@ CODIGO = re.compile(r"^[A-Z]{4}\d{1,2}[A-Z]?$")
 MAX_CODIGOS = 80
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Tino/0.1"
 TIPOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-         ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json"}
+         ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json"}
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.workers.dev; object-src 'none'; "
        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 trava = threading.Lock()
@@ -246,12 +246,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def responder(self, codigo, corpo, tipo="application/json; charset=utf-8"):
+    def responder(self, codigo, corpo, tipo="application/json; charset=utf-8", extra=None):
         if not isinstance(corpo, bytes):
             corpo = json.dumps(corpo, ensure_ascii=False).encode("utf-8")
         self.send_response(codigo)
         for k, v in (("Content-Type", tipo), ("Content-Length", str(len(corpo))), ("Cache-Control", "no-cache"),
-                     ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), ("Content-Security-Policy", CSP)):
+                     ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), ("Content-Security-Policy", CSP), ("Accept-Ranges", "bytes"), *(extra or {}).items()):
             self.send_header(k, v)
         self.end_headers()
         if self.command != "HEAD":
@@ -275,7 +275,13 @@ class Handler(BaseHTTPRequestHandler):
         if not alvo.startswith(os.path.realpath(WEB) + os.sep) or not tipo or not os.path.isfile(alvo):
             return self.responder(404, {"erro": "não encontrado"})
         with open(alvo, "rb") as f:
-            self.responder(200, f.read(), tipo)
+            corpo = f.read()
+        faixa = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))   # vídeo: o navegador pede em pedaços para poder pular
+        if faixa and int(faixa[1]) < len(corpo):
+            a = int(faixa[1]); b = min(int(faixa[2] or len(corpo) - 1), len(corpo) - 1)
+            if b >= a:
+                return self.responder(206, corpo[a:b + 1], tipo, {"Content-Range": f"bytes {a}-{b}/{len(corpo)}"})
+        self.responder(200, corpo, tipo)
 
     do_HEAD = do_GET
 

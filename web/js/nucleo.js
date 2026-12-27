@@ -14,6 +14,7 @@ export const VIEWS = [
   { id: 'gastos', nome: 'Meus gastos', curto: 'Gastos', icone: 'recibo', principal: true },
   { id: 'racha', nome: 'Dividir com amigos', curto: 'Dividir', icone: 'pessoas', principal: true },
   { id: 'guardar', nome: 'Guardar', icone: 'moeda', principal: true },
+  { id: 'perfil', nome: 'Meu perfil', curto: 'Perfil', icone: 'pessoas', principal: true },
   { id: 'mais', nome: 'Mais', icone: 'pontos', principal: true },
   /* telas que moram dentro de uma aba: não aparecem no menu, abrem pela própria aba */
   { id: 'contas', nome: 'Contas a pagar', dentro: 'gastos' },
@@ -43,7 +44,6 @@ export const VIEWS = [
   { id: 'comparar', nome: 'Comparador', dentro: 'mais' },
   { id: 'aprenda', nome: 'Aprenda', dentro: 'mais' },
   { id: 'ajustes', nome: 'Ajustes', dentro: 'mais' },
-  { id: 'perfil', nome: 'Meu perfil', dentro: 'mais' },
 ];
 export const MENU = VIEWS.filter(v => !v.dentro);
 /* no computador, o menu do lado também leva direto às telas mais usadas, com o nome do que fazem */

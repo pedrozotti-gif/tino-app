@@ -7,7 +7,9 @@
      pa:<arroba>      de quem é o @        pc:<cod>  de quem é o link
      am:<id>:<amigo>  amizade (uma de cada lado)
      pe:<para>:<de>   pedido esperando     pb:<id>:<outro>  bloqueado
-     rc:<para>:<de>:<conquista>  a reação, uma por pessoa em cada conquista */
+     rc:<para>:<de>:<conquista>  a reação, uma por pessoa em cada conquista
+     ab:<id> <bot>    a conta do bot da mesma pessoa, para o pedido chegar no chat; bp:<bot> <id> é o caminho de volta (os botões)
+     pn:<para>:<de>   já avisou desse pedido (some em 7 dias: pedir de novo não vira spam) */
 export const MAX_AMIGOS = 100, MAX_PEDIDOS = 50, MAX_FOTO = 40_000;
 const TTL = 400 * 86400, TTL_PEDIDO = 60 * 86400, TTL_REACAO = 45 * 86400;
 export const ARROBA_OK = /^[a-z0-9][a-z0-9_.]{2,18}[a-z0-9]$/;
@@ -35,7 +37,8 @@ export function limparPerfil(p) {
 }
 const codigo = () => [...crypto.getRandomValues(new Uint8Array(10))].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b & 31]).join('');
 
-export async function doAmigos(rota, id, corpo, env, json) {
+/* idBot: a conta do bot de quem está pedindo (null = não falou do bot, '' = está sem bot). avisar(bot, tipo, quem) manda a mensagem no chat */
+export async function doAmigos(rota, id, corpo, env, json, { idBot = null, avisar = async () => {} } = {}) {
   const ler = async k => { const v = await env.KV.get(k); return v ? JSON.parse(v) : null; };
   const gravar = (k, v, t = TTL) => env.KV.put(k, JSON.stringify(v), { expirationTtl: t });
   const apagar = k => env.KV.delete(k);
@@ -62,6 +65,8 @@ export async function doAmigos(rota, id, corpo, env, json) {
     if (eu?.arroba && eu.arroba !== arroba) await apagar('pa:' + eu.arroba);
     await env.KV.put('pa:' + arroba, id, { expirationTtl: TTL }); await env.KV.put('pc:' + cod, id, { expirationTtl: TTL });
     await gravar('pf:' + id, { ...p, arroba, cod, em: Date.now() });
+    if (idBot !== null) { const antes = await env.KV.get('ab:' + id); if (antes && antes !== idBot) { await apagar('ab:' + id); await apagar('bp:' + antes); }
+      if (idBot) { await env.KV.put('ab:' + id, idBot, { expirationTtl: TTL }); await env.KV.put('bp:' + idBot, id, { expirationTtl: TTL }); } }
     return json({ cod, arroba });
   }
   if (!eu) return json({ erro: 'Crie o seu perfil primeiro.', semPerfil: true }, 404);
@@ -69,6 +74,7 @@ export async function doAmigos(rota, id, corpo, env, json) {
   if (rota === 'apagar') {
     for (const a of await lista(`am:${id}:`, 1000)) { await apagar(`am:${id}:${a}`); await apagar(`am:${a}:${id}`); for (const r of await lista(`rc:${a}:${id}:`, 100)) await apagar(`rc:${a}:${id}:${r}`); }
     for (const pre of [`pe:${id}:`, `pb:${id}:`, `rc:${id}:`]) for (const k of await lista(pre, 1000)) await apagar(pre + k);
+    const bt = await env.KV.get('ab:' + id); if (bt) { await apagar('ab:' + id); await apagar('bp:' + bt); }
     await apagar('pa:' + eu.arroba); await apagar('pc:' + eu.cod); await apagar('pf:' + id);
     return json({ ok: true });
   }
@@ -83,21 +89,25 @@ export async function doAmigos(rota, id, corpo, env, json) {
   if (outro === id) return json({ erro: 'Esse é o seu próprio perfil. Mande o link para um amigo.' }, 400);
   const amigo = await env.KV.get(`am:${id}:${outro}`);
   const juntar = async () => { const v = { desde: Date.now() }; await gravar(`am:${id}:${outro}`, v); await gravar(`am:${outro}:${id}`, v); await apagar(`pe:${id}:${outro}`); await apagar(`pe:${outro}:${id}`); };
+  /* o aviso no chat nunca derruba o pedido: se falhar, a pessoa vê no app */
+  const contar = async tipo => { const bt = await env.KV.get('ab:' + outro); if (bt) await avisar(bt, tipo, cartao(eu)).catch(e => console.log('aviso de amigo', e?.message)); };
   const cheio = async x => (await lista(`am:${x}:`, MAX_AMIGOS + 1)).length >= MAX_AMIGOS;
   if (rota === 'ver') return json({ ...cartao(dele), amigo: !!amigo, pedi: !!await env.KV.get(`pe:${outro}:${id}`), pediu: !!await env.KV.get(`pe:${id}:${outro}`) });
   if (rota === 'pedir') {
     if (amigo) return json({ amigo: true });
     if (await cheio(id) || await cheio(outro)) return json({ erro: `Já chegou no limite de ${MAX_AMIGOS} amigos.` }, 409);
     await apagar(`pb:${id}:${outro}`);
-    if (await env.KV.get(`pe:${id}:${outro}`)) { await juntar(); return json({ amigo: true }); }   /* os dois pediram */
+    if (await env.KV.get(`pe:${id}:${outro}`)) { await juntar(); await contar('aceitou'); return json({ amigo: true }); }   /* os dois pediram */
     if ((await lista(`pe:${outro}:`, MAX_PEDIDOS + 1)).length >= MAX_PEDIDOS) return json({ erro: 'Essa pessoa está com muitos pedidos esperando. Tente outro dia.' }, 409);
-    await gravar(`pe:${outro}:${id}`, { em: Date.now() }, TTL_PEDIDO); return json({ pedi: true });
+    await gravar(`pe:${outro}:${id}`, { em: Date.now() }, TTL_PEDIDO);
+    if (!await env.KV.get(`pn:${outro}:${id}`)) { await gravar(`pn:${outro}:${id}`, 1, 7 * 86400); await contar('pedido'); }
+    return json({ pedi: true });
   }
   if (rota === 'aceitar') {
     if (amigo) return json({ amigo: true });
     if (!await env.KV.get(`pe:${id}:${outro}`)) return json({ erro: 'Esse pedido não existe mais.' }, 404);
     if (await cheio(id) || await cheio(outro)) return json({ erro: `Já chegou no limite de ${MAX_AMIGOS} amigos.` }, 409);
-    await juntar(); return json({ amigo: true });
+    await juntar(); await contar('aceitou'); return json({ amigo: true, nome: dele.nome });
   }
   if (rota === 'recusar' || rota === 'tirar' || rota === 'bloquear') {
     for (const k of [`pe:${id}:${outro}`, `pe:${outro}:${id}`, `am:${id}:${outro}`, `am:${outro}:${id}`]) await apagar(k);

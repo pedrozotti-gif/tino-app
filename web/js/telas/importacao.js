@@ -4,7 +4,7 @@ import { $, $$, ic, esc, campo, seletor, fmt, fmt0, fmtData, plural, novoId } fr
 import { S, CORES_DESEJO } from '../estado.js';
 import { hojeISO, soma, diasEntre } from '../calculos.js';
 import * as G from '../gastos.js';
-import { abrirArquivo } from '../arquivos.js';
+import { abrirArquivo, mascarar } from '../arquivos.js';
 import { ligarFatura, acertarDatas, cartaoDaFatura, cartaoPelaFatura, pagarPeloExtrato, completarCartao, MAX_CARTOES } from '../cartoes.js';
 
 /* PDF do banco costuma ter senha (quase sempre um pedaço do CPF). Ela é usada aqui e não fica guardada */
@@ -22,10 +22,16 @@ async function lerDoAparelho(f) {
   if (f.size > 15e6) throw new Error('Esse arquivo é grande demais. Exporte um período menor, como 3 meses.');
   return abrirArquivo(await f.arrayBuffer(), hojeISO(), pedirSenha);
 }
+/* não deu para ler: o erro leva junto o formato do arquivo (sem os dados da pessoa), para a tela oferecer ajuda */
+async function lerComAjuda(f) {
+  let x; const t = String(f.name || '').split('.').pop().toUpperCase().slice(0, 5);
+  try { x = await lerDoAparelho(f); return G.lerExtrato(x, hojeISO()); }
+  catch (e) { const l = e.linhas || (typeof x === 'string' ? x.split(/\r?\n/) : x?.R?.map(c => c.join(' | '))); if (l?.some(s => s.trim())) e.amostra = `${t}\n${mascarar(l)}`; throw e; }
+}
 
 /* lê um arquivo e junta com o que já estava na revisão (conta + cartão). I: { novos, guardado, recebidos, fora, repetidos, de, ate, mapa } */
 export async function lerArquivo(arquivo, cats, I = null) {
-  const x = G.lerExtrato(await lerDoAparelho(arquivo), hojeISO()); /* fatura em PDF: a parcela pode vir com o dia da compra, de meses atrás */ if (x.cartao) { x.gastos = acertarDatas(x.gastos, S.D.cartoes.length === 1 ? S.D.cartoes[0] : null); x.de = x.gastos.map(g => g.data).sort()[0] || x.de; }
+  const x = await lerComAjuda(arquivo); /* fatura em PDF: a parcela pode vir com o dia da compra, de meses atrás */ if (x.cartao) { x.gastos = acertarDatas(x.gastos, S.D.cartoes.length === 1 ? S.D.cartoes[0] : null); x.de = x.gastos.map(g => g.data).sort()[0] || x.de; }
   const ex = l => ({ ...l, origem: 'extrato' });
   const ja = [...S.D.lancamentos, ...S.D.guardados.map(ex), ...(I?.novos || []).map(ex)], { novos, repetidos } = G.prepararImportacao(x.gastos, ja, cats, S.D.regrasGasto);
   const fora = { ...I?.fora }; Object.entries(x.fora).forEach(([k, n]) => { fora[k] = (fora[k] || 0) + n; });
@@ -38,7 +44,8 @@ export async function lerArquivo(arquivo, cats, I = null) {
   const avisos = [...(I?.avisos || []), ...(x.diz ? [`Li ${fmt(x.diz.lido)} em compras e a fatura diz ${fmt(x.diz.total)}. Pode ser juros, saldo de outro mês ou uma linha que não deu para ler. Compare antes de guardar.`] : [])];
   /* de qual cartão é: o que a fatura diz; se ela é de um cartão que o Tino não conhece, ele cadastra */
   const conhecido = x.cartao ? cartaoDaFatura(S.D.cartoes, x.doCartao) : null, novo = x.cartao && !conhecido && S.D.pronto && S.D.cartoes.length < MAX_CARTOES && (x.doCartao?.nome || !S.D.cartoes.length) ? cartaoPelaFatura(x.doCartao) : null;
-  return { avisos, pagos: [...(I?.pagos || []), ...(x.pagos || [])], cartaoNovo: I?.cartaoNovo || novo, descrito: I?.descrito || (x.cartao ? cartaoPelaFatura(x.doCartao) : null), noCartao: I?.noCartao || (conhecido ? conhecido.id : novo ? 'novo' : S.D.cartoes.length === 1 ? S.D.cartoes[0].id : ''), cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
+  const prova = [...(I?.prova || []), { lidos: x.lidos, conf: x.conf }], naoLi = [...(I?.naoLi || []), ...x.naoLi];
+  return { avisos, prova, naoLi, pagos: [...(I?.pagos || []), ...(x.pagos || [])], cartaoNovo: I?.cartaoNovo || novo, descrito: I?.descrito || (x.cartao ? cartaoPelaFatura(x.doCartao) : null), noCartao: I?.noCartao || (conhecido ? conhecido.id : novo ? 'novo' : S.D.cartoes.length === 1 ? S.D.cartoes[0].id : ''), cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
     caixinha: [...(I?.caixinha || []), ...G.soNovos(x.caixinha, [...S.D.guardados, ...(I?.caixinha || [])])], caixa: I?.caixa || S.D.caixinha || 'reserva', comeco: !!I?.comeco,
     fora, repetidos: (I?.repetidos || 0) + repetidos, de: I && I.de < x.de ? I.de : x.de, ate: I && I.ate > x.ate ? I.ate : x.ate, mapa: I?.mapa || {} };
 }
@@ -142,12 +149,20 @@ document.addEventListener('change', e => {
   const s = e.target; if (s?.tagName !== 'SELECT' || !s.id) return;
   document.querySelectorAll(`[data-imp-chip="${s.id}"]`).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === s.value)));
 });
+/* a prova de que nada ficou para trás: o saldo do banco fecha com o que foi lido, e o que não deu para ler aparece na tela */
+function provaHtml(I) {
+  const P = I.prova || [], n = I.naoLi || [], lidos = soma(P.map(p => p.lidos)), buracos = P.flatMap(p => p.conf?.buracos || []), certo = P.length && P.every(p => p.conf && !p.conf.buracos.length); if (!lidos) return '';
+  const quando = b => b.de === b.ate ? `no dia ${fmtData(b.de)}` : `entre ${fmtData(b.de)} e ${fmtData(b.ate)}`;
+  return `${certo && !n.length ? `<p class="status-meta ok">${ic('ok', 18)}<span><strong>Conferido com o saldo do banco.</strong> ${plural(lidos, 'lançamento lido', 'lançamentos lidos')}, nenhum ficou para trás.</span></p>` : `<p class="muted pequeno">${plural(lidos, 'lançamento lido', 'lançamentos lidos')} neste arquivo.</p>`}
+    ${buracos.length ? `<div class="status-meta falta">${ic('aviso', 18)}<span><strong>O saldo do banco não fecha com o que eu li.</strong> ${buracos.slice(0, 3).map(b => `Faltou ${b.falta < 0 ? 'uma saída' : 'uma entrada'} de ${fmt(Math.abs(b.falta))} ${quando(b)}.`).join(' ')}${buracos.length > 3 ? ` E mais ${buracos.length - 3}.` : ''} Confira no app do banco e anote à mão.</span></div>` : ''}
+    ${n.length ? `<details class="imp-como"${n.length < 4 ? ' open' : ''}><summary>${plural(n.length, 'linha que não entendi', 'linhas que não entendi')}</summary><p class="muted pequeno">Se alguma for gasto, anote à mão depois de guardar.</p><ul>${n.slice(0, 30).map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}`;
+}
 export function revisaoHtml(I, cats, soDuvidas = false) {
   const dv = G.duvidas(I.novos), por = {}; I.novos.filter(n => n.certo && !['meu', 'nada'].includes(n.cat)).forEach(n => { const c = G.catDe(n.cat, cats); (por[c.id] ||= { c, v: 0, nomes: new Set() }).v += n.valor; por[c.id].nomes.add(n.desc); });
   const linhas = Object.values(por).sort((a, b) => b.v - a.v), curto = diasEntre(I.de, I.ate) < 25;
   const notas = [...(curto ? [`Este extrato cobre de ${fmtData(I.de)} a ${fmtData(I.ate)}. Com 3 meses, a média fica mais certa.`] : []), ...Object.entries(I.fora).filter(([k]) => FORA[k]).map(([k, n]) => FORA[k](n)), ...(I.repetidos ? [`${plural(I.repetidos, 'gasto já estava', 'gastos já estavam')} no Tino e não ${I.repetidos === 1 ? 'entra' : 'entram'} de novo.`] : [])];
   const cn = I.cartaoNovo, doCartao = !soDuvidas && (S.D.cartoes.length || cn) && I.novos.some(n => n.doCartao), avisos = !soDuvidas && I.avisos?.length ? I.avisos.map(a => `<p class="status-meta falta">${ic('aviso', 18)}<span>${esc(a)}</span></p>`).join('') : '';
-  return `${avisos}${soDuvidas ? '' : `<dl class="fichas" id="impFichas">${fichas(I)}</dl><div id="impComo">${comoHtml(I)}</div>`}
+  return `${avisos}${soDuvidas ? '' : `<dl class="fichas" id="impFichas">${fichas(I)}</dl><div id="impComo">${comoHtml(I)}</div>${provaHtml(I)}`}
     ${doCartao ? seletor({ id: 'imp-cartao', rotulo: 'De qual cartão é essa fatura?', opcoes: [...S.D.cartoes.map(c => [c.id, c.nome]), ...(cn ? [['novo', `Cadastrar ${cn.nome}`]] : []), ['', S.D.cartoes.length ? 'Nenhum desses' : 'Não cadastrar']], valor: I.noCartao, attrs: 'data-nocartao', dica: cn ? `a fatura diz que ele vence dia ${cn.vence}. ${cn.certo ? `Fecha dia ${cn.fecha}` : `Deve fechar perto do dia ${cn.fecha}: confira depois em Cartão`}` : 'as parcelas que faltam entram nos próximos meses' }) : ''}
     ${dv.length ? `<section class="imp-bloco"><h3>${soDuvidas ? 'O que foi cada um?' : `Me ajude com ${plural(dv.length, 'nome', 'nomes')}`}</h3><p class="muted pequeno">O banco só mostra quem recebeu. Diga o que foi e o Tino lembra nas próximas vezes.</p><ul class="imp-duv">${dv.map((d, i) => duvida(d, i, I, cats)).join('')}</ul></section>` : ''}
     ${soDuvidas ? '' : entradasHtml(I) + trabalhoHtml(I) + caixinhaHtml(I)}

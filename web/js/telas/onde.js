@@ -110,6 +110,6 @@ export const primeiraCompra = () => S.D.movimentos.filter(m => m.tipo === 'compr
 export function postarComeco() {
   const d = primeiraCompra(); if (!d) return;
   const n = new Set(S.D.movimentos.filter(m => m.tipo === 'compra' && !m.inicial).map(m => m.ativo)).size;
-  return story({ arquivo: 'tino-comecei.png', cor: 'menta', cara: 'uau', kicker: 'Comecei a investir', titulo: 'Primeiro passo dado', frase: 'Começando pela reserva, no meu ritmo.',
+  return story({ arquivo: 'tino-comecei.png', mundo: 'jardim', cara: 'uau', aderece: 'broto', fita: 'Comecei a investir', titulo: 'Primeiro passo dado', frase: 'Começando pela reserva, no meu ritmo.', selo: 'Plantei a primeira',
     destaques: [['Investimentos', String(n)], ['Desde', `${diasEntre(d, hojeISO()) < 1 ? 'hoje' : plural(diasEntre(d, hojeISO()), 'dia', 'dias') + ' atrás'}`]] });
 }

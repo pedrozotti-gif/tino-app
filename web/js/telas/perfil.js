@@ -4,9 +4,9 @@ import { $, ic, esc, campo, mostrarErros, plural, toast, fmtData } from '../util
 import { S, salvar } from '../estado.js';
 import { hojeISO, diasEntre } from '../calculos.js';
 import { app, abrirDialogo, fecharDialogo, topo } from '../nucleo.js';
-import { nuvem } from '../bot.js';
+import { nuvem, estadoBot } from '../bot.js';
 import { minhaChave } from '../desafio.js';
-import { svgChama } from '../fogo.js';
+import { svgChama, svgMisterio } from '../fogo.js';
 import { svgEmblema } from '../emblema.js';
 import { ofensiva, notaDoMes, nivelFogo, faixaNota } from '../ofensiva.js';
 import { AVATARES, CAPAS, MOLDURAS, SELOS, ARROBA_OK, COD_OK, MAX_FOTO, limparArroba, selosDe, conquistasDe, fraseConquista, paraEnviar, avatar, linkPerfil, lerConvite, molduraAberta } from '../perfil.js';
@@ -28,8 +28,8 @@ function conferir() { if (EST.tem === null) { EST.tem = false; nuvem().then(n =>
 /* manda o perfil só quando mudou algo que os amigos veem */
 export async function enviarPerfil(forcar = false) {
   if (S.D.exemplo || (!publicado() && !forcar)) return;
-  const x = paraEnviar(S.D, hojeISO()), marca = JSON.stringify(x); if (!forcar && marca === EST.enviado) return;
-  const r = await pedir('salvar', { perfil: x }); EST.enviado = marca; if (r.cod !== p().cod) { p().cod = r.cod; salvar(); }
+  const x = paraEnviar(S.D, hojeISO()), b = estadoBot(), bot = b.ligado && b.chave || '', marca = JSON.stringify(x) + bot; if (!forcar && marca === EST.enviado) return;
+  const r = await pedir('salvar', { perfil: x, bot }); EST.enviado = marca; if (r.cod !== p().cod) { p().cod = r.cod; salvar(); }
 }
 export async function sincronizarAmigos(forcar = false) {
   if (S.D.exemplo || !S.D.pronto || !publicado() || !conferir()) return;
@@ -57,7 +57,7 @@ function heroi(x, acoes, eu) {
 }
 const selosHtml = (ids, eu) => {
   const L = eu ? [...SELOS.filter(s => ids.includes(s.id)), ...SELOS.filter(s => !ids.includes(s.id))] : SELOS.filter(s => ids.includes(s.id)); if (!L.length) return '';
-  const item = s => { const ok = ids.includes(s.id); return `<li class="${ok ? '' : 'falta'}">${desenhoSelo(s)}<strong>${s.nome}</strong>${ok ? '' : `<small>${s.como}</small>`}</li>`; };
+  const item = s => { const ok = ids.includes(s.id); return `<li class="${ok ? '' : 'falta'}">${s.fogo && !ok ? svgMisterio(46) : desenhoSelo(s)}<strong>${s.nome}</strong>${ok ? '' : `<small>${s.como}</small>`}</li>`; };
   return `<section class="card" aria-labelledby="hSe"><div class="card-cab"><h2 id="hSe">Selos</h2><span class="muted">${eu ? `${ids.length} de ${SELOS.length}` : ids.length}</span></div><ul class="pf-selos">${L.slice(0, 6).map(item).join('')}</ul>${L.length > 6 ? `<details class="mais"><summary>Ver todos</summary><ul class="pf-selos">${L.slice(6).map(item).join('')}</ul></details>` : ''}</section>`;
 };
 const reacoes = (a, c) => { const minha = (a.reagi || []).includes(c.id); return minha ? `<p class="pf-reagiu">${ic('ok', 16)}Você reagiu <button type="button" class="link" data-acao="pf-reagir" data-cod="${a.cod}" data-id="${c.id}" data-tipo="">Tirar</button></p>` : `<div class="pf-reacoes">${REACOES.map(([t, n, i]) => `<button type="button" class="btn btn-p" data-acao="pf-reagir" data-cod="${a.cod}" data-id="${c.id}" data-tipo="${t}">${ic(i, 16)}${n}</button>`).join('')}</div>`; };
@@ -99,8 +99,8 @@ function vAmigo(cod) {
     ${selosHtml(a.selos, false)}
     <section class="card" aria-labelledby="hCo"><h2 id="hCo">Conquistas</h2>${a.conquistas.length ? `<ul class="pf-conq">${a.conquistas.map(c => conquista(c, a, true)).join('')}</ul>` : '<p class="muted">Ainda sem conquistas para mostrar.</p>'}</section></div>`;
 }
-/* o cartão no alto de Mais, e a foto na tela Hoje */
-export const cartaoMais = () => `<button type="button" class="card pf-mais" data-ir="perfil">${avatar({ ...p(), moldura: molduraAberta(p().moldura, ofensiva(S.D, hojeISO()).recorde) ? p().moldura : 'nenhuma' }, 60)}<span><strong>${esc(p().nome || 'Meu perfil')}</strong><small>${p().arroba ? '@' + esc(p().arroba) : 'Foto, capa, selos e amigos'}</small></span>${EST.dados?.pedidos.length ? `<b class="pf-aviso">${plural(EST.dados.pedidos.length, 'pedido', 'pedidos')}</b>` : ''}${ic('seta', 18)}</button>`;
+/* a foto no menu */
+export const fotoMenu = () => avatar({ ...p(), moldura: molduraAberta(p().moldura, ofensiva(S.D, hojeISO()).recorde) ? p().moldura : 'nenhuma' }, 26);
 
 /* ---------- editar ---------- */
 const chave = (id, t, x) => `<label class="pf-chave"><input type="checkbox" id="pf-m-${id}" ${p().mostra[id] ? 'checked' : ''}><span><strong>${t}</strong><small>${x}</small></span></label>`;
@@ -133,7 +133,7 @@ export function abrirVisual() {
     ${g('Capa', 'capa', CAPAS.map(([v, n]) => op('capa', v, n, `<i class="pf-mcapa capa-${v}"></i>`)))}
     ${g('Foto', 'avatar', AVATARES.map(([v, n]) => op('avatar', v, n, avatar({ avatar: v }, 60))))}
     ${p().foto ? `<p class="muted pequeno">Você está usando uma foto. <button type="button" class="link" data-acao="pf-sem-foto">Tirar a foto e usar o Tino</button></p>` : ''}
-    ${g('Moldura', 'moldura', MOLDURAS.map(m => op('moldura', m.id, m.nome, avatar({ ...p(), moldura: m.id }, 56), m.de > r ? `com ${m.de} dias` : '', m.de > r)))}
+    ${g('Moldura', 'moldura', MOLDURAS.map(m => op('moldura', m.id, m.de > r ? 'Surpresa' : m.nome, avatar({ ...p(), moldura: m.de > r ? 'nenhuma' : m.id }, 56), m.de > r ? `com ${m.de} dias` : '', m.de > r)))}
     <p class="muted pequeno">As molduras abrem com a sua ofensiva. Seu recorde: ${plural(r, 'dia seguido', 'dias seguidos')}.</p></div>
     <div class="dlg-rodape"><button type="button" class="btn btn-primario" data-acao="fechar-dialogo">${ic('ok', 18)}Pronto</button></div>`);
 }

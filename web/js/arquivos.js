@@ -1,7 +1,7 @@
 /* Abre o arquivo do banco, seja qual for: OFX, CSV, PDF, Excel (novo e antigo) ou um zip com um deles dentro.
    Tudo acontece no aparelho: nada aqui faz pedido à internet, fora buscar o próprio leitor de PDF, que mora no site do Tino (vendor/, pdf.js da Mozilla, licença Apache 2.0).
    abrirArquivo devolve o que gastos.js sabe ler: um texto (OFX ou CSV), { R } (linhas de uma planilha) ou { L, cartao, pronto, total } (lançamentos de um PDF). */
-import { limpo, lerData, lerValor } from './gastos.js';
+import { limpo, lerData, lerValor, conferirSaldo } from './gastos.js';
 import { diasEntre } from './calculos.js';
 
 const erro = t => { throw new Error(t); };
@@ -169,7 +169,7 @@ export function lancamentosDoPdf(paginas, hoje) {
   const ref = inteiras(new RegExp(`(?:periodo|de|entre)[^\\n]{0,30}\\d{1,2} ?/ ?\\d{1,2} ?/ ?\\d{2,4} ?(?:a|ate|e|-) ?${D}`)) || (cartao && inteiras(new RegExp(`vencimento[^\\d]{0,60}${D}`))) || (cartao && inteiras(new RegExp(`vence[^\\d]{0,30}${D}`))) || hoje, limite = ref > hoje ? ref : ref;
   const data = m => { const d = +m[1], me = m[2] ? +m[2] : SIGLA.indexOf(m[4]) + 1, a = m[3] || m[5]; if (a) return lerData(`${d}/${me}/${a}`, hoje); for (let y = +limite.slice(0, 4); y > +limite.slice(0, 4) - 2; y--) { const x = lerData(`${d}/${me}/${y}`, hoje); if (x && x <= limite) return x; } return null; };
   const valores = s => [...s.replace(/(?:us\$|usd|eur|€) ?\d[\d.,]*|\d[\d.,]* ?(?:usd|eur)\b/g, x => ' '.repeat(x.length)).matchAll(RE_VALOR)].map(m => ({ v: lerValor(m[3]), sinal: /[-−–]/.test((m[1] || '') + (m[2] || '') + (m[4] || '')) || /^d/.test(m[5] || '') ? -1 : m[1] || m[2] || m[4] || /^c/.test(m[5] || '') ? 1 : 0, i: m.index, n: m[0].length, k: m.index + m[0].search(/\d/) }));
-  const L = []; let dia = null, secao = 0, parado = false, col = {}, total = null;
+  const L = [], naoLi = []; let dia = null, secao = 0, parado = false, col = {}, total = null;
   for (const pag of paginas) {
     col = {};
     pag.forEach((l, iL) => {
@@ -190,7 +190,7 @@ export function lancamentosDoPdf(paginas, hoje) {
       seg.forEach(sg => {
         const cru = sg.map(c => c.s).join(' '), t = limpo(cru), V = valores(t); if (!V.length) return;
         let dm = RE_DATA.exec(t), d = dm && data(dm), corpo = dm ? t.slice(dm[0].length) : t;
-        if (dm && !d) return; if (!d) { if (!dia) return; d = dia; } else if (!cartao) dia = d;
+        if (dm && !d) { naoLi.push(cru.slice(0, 160)); return; } if (!d) { if (!dia) return; d = dia; } else if (!cartao) dia = d;
         if (/saldo (anterior|inicial|final|do dia|em conta|total|disponivel|bloqueado|parcial)|^\W*s ?a ?l ?d ?o\b/.test(corpo) || RESUMO.test(corpo.trim())) return;
         /* qual número é o valor e qual é o saldo */
         const celula = v => { let p = 0; for (const c of sg) { if (v.k < p + c.s.length + 1) return dentro(c, Math.max(0, v.i - p), v.n); p += c.s.length + 1; } return sg.at(-1); }; let vs = V, saldo = null;
@@ -202,7 +202,7 @@ export function lancamentosDoPdf(paginas, hoje) {
         nome = nome.replace(/\s+(?:USD|US\$|EUR)\s.*$/i, '').trim();   // "Streaming USD 5.00 Conversão..."
         /* nome na linha de cima ou de baixo */
         if ((nome.match(/[a-zà-ú]/gi) || []).length < 3) nome = [iL - 1, iL + 1].map(k => pag[k]).filter(k => k && Math.abs(k.y - l.y) < l.h * 2.2).map(k => k.c.map(c => c.s).join(' ')).filter(s => { const n = limpo(s); return !valores(n).length && !RE_DATA.test(n) && /[a-z]{3}/.test(n) && !/^(data|descricao|historico)\b/.test(n); }).join(' ').slice(0, 90).trim();
-        if ((nome.match(/[a-zà-ú]/gi) || []).length < 2 || RESUMO.test(limpo(nome))) return;
+        if (RESUMO.test(limpo(nome))) return; if ((nome.match(/[a-zà-ú]/gi) || []).length < 2) { if (dm) naoLi.push(cru.slice(0, 160)); return; }
         const n = limpo(nome); let s = val.sinal, certo = !!s;
         if (cartao) s = s < 0 || (s > 0 && /(^|\s)(cr|c)$/.test(t.slice(val.i, val.i + val.n).trim())) || /^(pagamento (recebido|efetuado|em |de fatura|on ?line|debito)|pagto|estorno|credito (de|por))|desconto antecip/.test(n) ? 1 : -1;
         else if (!s) { const c = celula(val); if (col.deb && col.cred) { s = longe(c, col.deb) < longe(c, col.cred) ? -1 : 1; certo = true; } else if (secao) { s = secao; certo = true; } else s = /recebid|receb\b|deposito|salario|provento|rendiment|estorno|resgate|credito em conta|^credito\b|devoluc/.test(n) ? 1 : -1; }
@@ -212,6 +212,12 @@ export function lancamentosDoPdf(paginas, hoje) {
   }
   /* o saldo de cada linha prova se o dinheiro entrou ou saiu */
   if (!cartao) for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i]; if (a.saldo == null || b.saldo == null) continue; const x = Math.round((b.saldo - a.saldo) * 100) / 100, y = Math.round((a.saldo - b.saldo) * 100) / 100; if (!b.certo && Math.abs(Math.abs(x) - Math.abs(b.v)) < .006) b.v = x; else if (!a.certo && a.data >= b.data && Math.abs(Math.abs(y) - Math.abs(a.v)) < .006) a.v = y; }
-  if (!L.length) erro('Li esse PDF, mas não achei a lista de compras nele. Se puder, baixe o arquivo em OFX, CSV ou Excel.');
-  return { L: L.map(({ data, v, desc }) => ({ data, v, desc })), cartao, pronto: true, total: cartao ? total : null, vence: cartao && ref !== hoje && diasEntre(hoje, ref) < 60 ? ref : null, ...(cartao ? { doCartao: dadosDoCartao(tudo) } : {}) };
+  if (!L.length) { const e = new Error('Li esse PDF, mas não achei a lista de compras nele. Se puder, baixe o arquivo em OFX, CSV ou Excel.'); e.linhas = paginas.flat().map(l => l.c.map(c => c.s).join('   ')); throw e; }
+  return { L: L.map(({ data, v, desc }) => ({ data, v, desc })), cartao, pronto: true, naoLi, conf: cartao ? null : conferirSaldo(L), total: cartao ? total : null, vence: cartao && ref !== hoje && diasEntre(hoje, ref) < 60 ? ref : null, ...(cartao ? { doCartao: dadosDoCartao(tudo) } : {}) };
 }
+
+/* ---------- amostra sem os dados da pessoa ----------
+   Quando um arquivo não abre, dá para mostrar à equipe só o FORMATO dele: toda letra vira x e todo número vira 9, menos as palavras de cabeçalho dos bancos. */
+const PODE = new Set('data dia valor saldo descricao historico lancamento lancamentos debito debitos credito creditos saida saidas entrada entradas tipo documento docto agencia conta extrato fatura periodo vencimento total anterior final inicial pix enviado enviada recebido recebida compra transferencia pagamento tarifa estabelecimento categoria parcela identificador date amount title de da do em no a jan fev mar abr mai jun jul ago set out nov dez janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro seg ter qua qui sex sab dom'.split(' '));
+const TAGS = /^(OFX|STMTTRN|TRNTYPE|DTPOSTED|TRNAMT|FITID|CHECKNUM|NAME|MEMO|BANKTRANLIST|LEDGERBAL|BALAMT|DTASOF|CCSTMTRS|STMTRS|DEBIT|CREDIT|CURDEF)$/i;
+export const mascarar = linhas => linhas.map(l => String(l).replace(/[\p{L}\p{M}]+|\d/gu, p => /\d/.test(p) ? '9' : PODE.has(limpo(p)) || TAGS.test(p) ? p : 'x'.repeat([...p].length)).slice(0, 220)).filter(l => l.trim()).slice(0, 60).join('\n');

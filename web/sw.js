@@ -9,7 +9,7 @@ self.addEventListener('activate', ev => ev.waitUntil((async () => {
 self.addEventListener('fetch', ev => {
   const r = ev.request, u = new URL(r.url);
   if (r.method === 'POST' && u.origin === location.origin && u.pathname.endsWith('/compartilhar')) return ev.respondWith(receber(r));
-  if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/')) return;
+  if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/') || u.pathname.includes('/videos/')) return;   /* vídeo vem em pedaços: o navegador cuida */
   ev.respondWith((async () => {
     try {
       const resp = await fetch(r);

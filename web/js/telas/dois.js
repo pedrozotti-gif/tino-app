@@ -5,7 +5,9 @@ import { hojeISO, mesDe } from '../calculos.js';
 import { app, topo, abrirDialogo, fecharDialogo, mudou } from '../nucleo.js';
 import { temNuvem } from './backup.js';
 import * as K from '../dois.js';
-import { TIPOS, CORES, cena, chuva } from '../casinha.js';
+import { TIPOS, CORES, cena, chuva, tinoSozinho } from '../casinha.js';
+import { fundoCasa } from '../mundo.js';
+import { story } from '../story.js';
 
 const CONVITE = 'tino-app:dois-convite', dm = d => fmtData(d).slice(0, 5), M = v => `<span class="m">${fmt0(v)}</span>`;
 const pe = (t, antes = '') => `<div class="dlg-rodape">${antes}<button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
@@ -26,18 +28,19 @@ const lerCats = f => $$('[name=dois-cat]:checked', f).map(x => x.value);
 
 /* ---------- a tela ---------- */
 let VER = 'casal';   // o tipo que a pessoa está olhando antes de criar
+const rosto = i => `<span class="dz-rosto" style="${cor(i)}" aria-hidden="true">${tinoSozinho(i % 6)}</span>`;
 const cor = i => `--p1:${CORES[i % 6][0]};--p2:${CORES[i % 6][1]}`;
 const escolhaTipo = (atual, nome) => `<fieldset class="dz-tipos"><legend>Para quem é</legend><div>${Object.entries(TIPOS).map(([id, t]) => `<label><input type="radio" name="${nome}" value="${id}"${id === atual ? ' checked' : ''}><span>${ic(t.icone, 20)}${t.nome}</span></label>`).join('')}</div></fieldset>`;
 function inicio(cab) {
   const D = S.D, T = TIPOS[VER], n = VER === 'casal' ? 2 : 3;
-  return `${cab}<div class="tela-pilha entrar"><section class="card dz dz-${VER} dz-inicio dois-inicio" aria-labelledby="hDi"><div class="dz-palco">${cena(VER, n, .62, VER === 'casal' ? 'Dois Tinos de mãos dadas enchendo um coração' : 'Três Tinos enchendo a mesma casa')}</div>
-      <div class="dz-txt"><div class="dz-ver" role="group" aria-label="Para quem é">${Object.entries(TIPOS).map(([id, t]) => `<button type="button" data-acao="dois-ver" data-tipo="${id}" aria-pressed="${id === VER}">${ic(t.icone, 18)}${t.nome}</button>`).join('')}</div>
+  return `${cab}<div class="tela-pilha entrar dois-tela"><section class="card dz dz-${VER} dz-inicio dois-inicio" aria-labelledby="hDi">${fundoCasa(VER)}<div class="dz-palco">${cena(VER, n, .62, VER === 'casal' ? 'Dois Tinos de mãos dadas enchendo um coração' : 'Três Tinos enchendo a mesma casa')}</div>
+      <div class="dz-visor"><div class="dz-txt"><div class="dz-ver" role="group" aria-label="Para quem é">${Object.entries(TIPOS).map(([id, t]) => `<button type="button" data-acao="dois-ver" data-tipo="${id}" aria-pressed="${id === VER}">${ic(t.icone, 18)}${t.nome}</button>`).join('')}</div>
       <h2 id="hDi">${T.titulo}</h2><p>${T.texto}</p>
       ${D.exemplo ? '<p>No exemplo não dá para convidar alguém. Comece com os seus dados para usar.</p>'
-    : temNuvem() ? `<div class="dz-ac"><button type="button" class="btn dz-btn" data-acao="dois-criar">${ic(T.icone, 20)}Começar ${T.quem}</button><button type="button" class="btn dz-btn2" data-acao="dois-tenho">Recebi um convite</button></div>` : '<p>Precisa de internet para começar. Tente de novo em instantes.</p>'}</div></section>
-    <ul class="dz-pontos"><li class="card">${ic(T.icone, 22)}<strong>Sonhos juntos</strong><span>A viagem, a festa, o sofá. Cada um guarda um pouco e todo mundo vê encher.</span></li>
-      <li class="card">${ic('dividir', 22)}<strong>Contas sem briga</strong><span>O Tino soma o que é da casa e diz quem passa quanto para quem.</span></li>
-      <li class="card">${ic('cadeado', 22)}<strong>O resto é só seu</strong><span>Renda, saldo e os outros gastos não aparecem para ninguém.</span></li></ul>
+    : temNuvem() ? `<div class="dz-ac"><button type="button" class="btn dz-btn" data-acao="dois-criar">${ic(T.icone, 20)}Começar ${T.quem}</button><button type="button" class="btn dz-btn2" data-acao="dois-tenho">Recebi um convite</button></div>` : '<p>Precisa de internet para começar. Tente de novo em instantes.</p>'}</div></div></section>
+    <ul class="dz-pontos"><li class="card"><span class="dz-ic dz-ic1">${ic(T.icone, 26)}</span><strong>Sonhos juntos</strong><span>A viagem, a festa, o sofá. Cada um guarda um pouco e todo mundo vê encher.</span></li>
+      <li class="card"><span class="dz-ic dz-ic2">${ic('dividir', 26)}</span><strong>Contas sem briga</strong><span>O Tino soma o que é da casa e diz quem passa quanto para quem.</span></li>
+      <li class="card"><span class="dz-ic dz-ic3">${ic('cadeado', 26)}</span><strong>O resto é só seu</strong><span>Renda, saldo e os outros gastos não aparecem para ninguém.</span></li></ul>
     <p class="muted pequeno dz-nota">${ic('cadeado', 14)} O que é da casa vai trancado para a nuvem: só abre quem tem o convite. <a class="link" href="privacidade.html">Como funciona</a></p></div>`;
 }
 export function vDois() {
@@ -53,16 +56,18 @@ export function vDois() {
   const ideias = `<div class="dz-ideias">${T.ideias.map(([i, t]) => `<button type="button" data-acao="dois-ideia" data-nome="${t}">${ic(i, 18)}${t}</button>`).join('')}<button type="button" data-acao="dois-meta">${ic('mais', 18)}Outro</button></div>`;
   const bloco = sonho ? `<p class="dz-rot">${sonho.falta ? 'O sonho da vez' : 'Vocês conseguiram!'}</p><h3>${esc(sonho.nome)}</h3><p class="dz-v"><strong class="m">${fmt0(sonho.tem)}</strong><span class="m"> de ${fmt0(sonho.alvo)}</span></p>${barra(sonho)}${quemPos(sonho)}
       <p>${sonho.falta ? `Faltam <span class="m">${fmt0(sonho.falta)}</span>${sonho.tem ? '' : '. O primeiro real é o que começa tudo'}.` : 'Encheu até a boca. Bora escolher o próximo?'}</p>
-      <div class="dz-ac">${sonho.falta ? `<button type="button" class="btn dz-btn" data-acao="dois-guardei" data-id="${sonho.id}">${ic('coracao', 20)}Guardei um pouco</button>` : `<button type="button" class="btn dz-btn" data-acao="dois-meta">${ic('mais', 20)}Próximo sonho</button>`}<button type="button" class="btn dz-btn2" data-acao="dois-meta" data-id="${sonho.id}">Editar</button></div>`
+      <div class="dz-ac">${sonho.falta ? `<button type="button" class="btn dz-btn" data-acao="dois-guardei" data-id="${sonho.id}">${ic('coracao', 20)}Guardei um pouco</button>` : `<button type="button" class="btn dz-btn" data-acao="dois-meta">${ic('mais', 20)}Próximo sonho</button>`}<button type="button" class="btn dz-btn2" data-acao="dois-meta" data-id="${sonho.id}">Editar</button><button type="button" class="btn dz-btn2 dz-btn-ic" data-acao="dois-postar" data-id="${sonho.id}" aria-label="Postar este sonho" title="Postar">${ic('compartilhar', 20)}</button></div>`
     : `<p class="dz-rot">Para começar</p><h3>Qual é o próximo sonho de vocês?</h3><p>Escolham um. Cada um guarda o que puder e o ${tipo === 'casal' ? 'coração' : 'desenho da casa'} vai enchendo.</p>${ideias}`;
-  const heroi = `<section class="card dz dz-${tipo} dois-heroi" aria-labelledby="hDh"><div class="dz-cab"><h2 id="hDh">${nome}</h2><button type="button" class="dz-mudar" data-acao="dois-casa" aria-label="Mudar o nome ou o tipo">${ic(T.icone, 18)}${T.nome}</button></div>
+  const heroi = `<section class="card dz dz-${tipo} dois-heroi" aria-labelledby="hDh">${fundoCasa(tipo)}<div class="dz-cab"><h2 id="hDh">${nome}</h2><button type="button" class="dz-mudar" data-acao="dois-casa" aria-label="Mudar o nome ou o tipo">${ic(T.icone, 18)}${T.nome}</button></div>
     <div class="dz-palco">${cena(tipo, P.length, sonho ? sonho.f : null, sonho ? `${plural(P.length, 'Tino', 'Tinos')} juntos: ${Math.floor(sonho.f * 100)}% de ${esc(sonho.nome)}` : `${plural(P.length, 'Tino', 'Tinos')} juntos`)}<ul class="dz-nomes">${P.map((p, i) => `<li style="${cor(i)}">${esc(p.nome)}${p.id === eu() ? '<small>você</small>' : ''}</li>`).join('')}${so ? `<li class="dz-vaga"><button type="button" data-acao="dois-convidar">${ic('mais', 16)}Chamar</button></li>` : ''}</ul></div>
-    <div class="dz-txt">${bloco}</div></section>`;
+    <div class="dz-visor"><div class="dz-txt">${bloco}</div></div></section>`;
+  const juntos = metas.reduce((a, m) => a + m.tem, 0), meuAcerto = c.passa.find(q => q.de === eu() || q.para === eu());
+  const placas = so && !c.total && !juntos ? '' : `<ul class="dz-placas"><li class="card"><span class="dz-ic dz-ic1">${ic('coracao', 24)}</span><span><small>Guardado juntos</small><strong class="m">${fmt0(juntos)}</strong></span></li><li class="card"><span class="dz-ic dz-ic2">${ic('casa', 24)}</span><span><small>Gastos de ${nomeMes(mes)}</small><strong class="m">${fmt0(c.total)}</strong></span></li><li class="card"><span class="dz-ic dz-ic3">${ic('dividir', 24)}</span><span><small>${meuAcerto ? (meuAcerto.de === eu() ? 'Você passa' : 'Você recebe') : 'Acerto do mês'}</small><strong${meuAcerto ? ' class="m"' : ''}>${meuAcerto ? fmt0(meuAcerto.valor) : 'Tudo certo'}</strong></span></li></ul>`;
   const convite = so ? `<section class="card dois-falta" aria-labelledby="hDc"><h2 id="hDc">Falta chamar a outra pessoa</h2><p>Mande o convite. Quem abrir escolhe o que quer mostrar e entra.</p><button type="button" class="btn btn-primario" data-acao="dois-convidar">${ic('conversa', 18)}Mandar o convite</button></section>` : '';
   /* quem pagou o quê, na cor de cada um */
   const mesCasa = `<section class="card" aria-labelledby="hDa"><div class="card-cab"><h2 id="hDa">${cap(nomeMes(mes))} na casa</h2>${so ? '' : `<button type="button" class="link" data-acao="dois-divisao">${div.igual ? 'Dividido igual' : P.map(p => `${Math.round(div.de[p.id] * 100)}%`).join(' e ')}</button>`}</div>
     <p class="dois-total m">${fmt0(c.total)}</p>${c.total ? `<div class="dz-barra dz-barra-mes" aria-hidden="true">${P.map((p, i) => p.pagou ? `<i style="${cor(i)};width:${(p.pagou / c.total * 100).toFixed(2)}%"></i>` : '').join('')}</div>` : ''}
-    <ul class="dois-quem">${P.map((p, i) => `<li><span class="dz-ini" style="${cor(i)}" aria-hidden="true">${esc(String(p.nome).slice(0, 1).toUpperCase())}</span><span><strong>${esc(p.nome)}${p.id === eu() ? ' (você)' : ''}</strong><small>pagou <span class="m">${fmt0(p.pagou)}</span>${so ? '' : `, a parte é <span class="m">${fmt0(p.parte)}</span>`}</small></span></li>`).join('')}</ul>
+    <ul class="dois-quem">${P.map((p, i) => `<li>${rosto(i)}<span><strong>${esc(p.nome)}${p.id === eu() ? ' (você)' : ''}</strong><small>pagou <span class="m">${fmt0(p.pagou)}</span>${so ? '' : `, a parte é <span class="m">${fmt0(p.parte)}</span>`}</small></span></li>`).join('')}</ul>
     ${so ? '' : `${c.passa.length ? `<ul class="dois-passa">${c.passa.map(p => linhaPassa(p, mes)).join('')}</ul><p class="muted pequeno">Ainda dá para esperar: a conta muda a cada gasto até o mês acabar.</p>` : `<p class="dz-certo">${c.total ? `${ic('ok', 18)}Tudo certo entre vocês.` : 'Nada para acertar ainda.'}</p>`}
     ${c.acertos.length ? `<ul class="racha-pagos">${c.acertos.map(a => `<li><span>${cap(nomeDe(doc, a.de))} passou para ${nomeDe(doc, a.para)}</span><span class="m">${fmt(a.valor)}</span><button type="button" class="link" data-acao="dois-desacertar" data-id="${esc(a.id)}">Desmarcar</button></li>`).join('')}</ul>` : ''}
     ${abertos.length ? `<h3 class="dois-sub">De outros meses</h3>${abertos.slice(0, 6).map(x => `<p class="rotulo">${cap(nomeMes(x.mes))}</p><ul class="dois-passa">${x.passa.map(p => linhaPassa(p, x.mes)).join('')}</ul>`).join('')}` : ''}`}</section>`;
@@ -77,13 +82,13 @@ export function vDois() {
   const passos = metas.flatMap(m => m.deps.map(d => ({ ...d, meta: m.nome }))).sort((a, b) => b.data.localeCompare(a.data) || b.t - a.t).slice(0, 5);
   const objetivos = metas.length ? `<section class="card" aria-labelledby="hDm"><div class="card-cab"><h2 id="hDm">${outros.length ? 'Outros sonhos' : 'Cada passo conta'}</h2>${metas.length < 10 ? '<button type="button" class="link" data-acao="dois-meta">Novo sonho</button>' : ''}</div>
     ${outros.length ? `<ul class="dois-metas">${outros.map(cardMeta).join('')}</ul>` : ''}
-    ${passos.length ? `${outros.length ? '<h3 class="dois-sub">Últimos passos</h3>' : ''}<ul class="dz-passos">${passos.map(d => `<li><span class="dz-ini" style="${cor(iCor(d.p))}" aria-hidden="true">${esc(String(doc.pessoas[d.p]?.nome || '?').slice(0, 1).toUpperCase())}</span><span><strong>${cap(nomeDe(doc, d.p))} guardou <span class="m">${fmt0(d.valor)}</span></strong><small>${esc(d.meta)}, ${d.data === h ? 'hoje' : dm(d.data)}</small></span></li>`).join('')}</ul>` : '<p class="muted">Quando alguém guardar, aparece aqui para todo mundo.</p>'}</section>` : '';
+    ${passos.length ? `${outros.length ? '<h3 class="dois-sub">Últimos passos</h3>' : ''}<ul class="dz-passos">${passos.map(d => `<li>${rosto(iCor(d.p))}<span><strong>${cap(nomeDe(doc, d.p))} guardou <span class="m">${fmt0(d.valor)}</span></strong><small>${esc(d.meta)}, ${d.data === h ? 'hoje' : dm(d.data)}</small></span></li>`).join('')}</ul>` : '<p class="muted">Quando alguém guardar, aparece aqui para todo mundo.</p>'}</section>` : '';
   const cats = D.dois.cats.map(id => D.orcamento.find(x => x.id === id)?.nome).filter(Boolean);
-  const meu = `<section class="card" aria-labelledby="hDp"><h2 id="hDp">O que você mostra</h2><p>${cats.length ? `Vai sozinho: ${esc(cats.join(', '))}.` : 'Nenhuma categoria vai sozinha.'} Renda, saldo e o resto ficam só com você.</p><p class="muted pequeno">Para esconder um gasto, um presente por exemplo, abra ele em Meus gastos e desmarque "Gasto da casa".</p>
+  const meu = `<section class="card" aria-labelledby="hDp"><h2 id="hDp">O que você mostra</h2>${cats.length ? `<ul class="dz-chips">${cats.map(x => `<li>${ic('ok', 16)}${esc(x)}</li>`).join('')}</ul>` : '<p>Nenhuma categoria vai sozinha.</p>'}<p class="dz-seg">${ic('cadeado', 18)}<span>Renda, saldo e o resto ficam só com você.</span></p><p class="muted pequeno">Para esconder um gasto, um presente por exemplo, abra ele em Meus gastos e desmarque "Gasto da casa".</p>
     <div class="dados-acoes"><button type="button" class="btn" data-acao="dois-cats">Mudar</button>${so || P.length >= K.MAX_PESSOAS ? '' : `<button type="button" class="btn" data-acao="dois-convidar">${ic('pessoas', 18)}Convidar mais alguém</button>`}<button type="button" class="btn btn-ghost" data-acao="dois-sair">Sair</button></div></section>`;
   const st = e.erro ? `<p class="status-meta falta" role="status">${ic('aviso', 18)}<span>${esc(e.erro)} O que você mudou vai assim que der.</span></p>` : '';
   if (!e.em || Date.now() - e.em > 30e3) setTimeout(() => K.agendarDois(0), 0);
-  return `${cab}<div class="tela-pilha entrar dois-tela">${st}${heroi}${convite}<div class="bento">${[mesCasa, objetivos, gastos, meu].filter(Boolean).map((x, i, L) => x.replace('class="card"', `class="card ${L.length % 2 && i === L.length - 1 ? 's12' : 's6'}"`)).join('')}</div></div>`;
+  return `${cab}<div class="tela-pilha entrar dois-tela">${st}${heroi}${convite}${placas}<div class="dz-cols"><div>${mesCasa}${gastos}</div><div>${objetivos}${meu}</div></div></div>`;
 }
 /* o cartão em Dividir com amigos */
 export function cartaoDois() {
@@ -110,7 +115,7 @@ function abrirCasa() {
 }
 function abrirConvidar() {
   const link = K.linkDois(location.origin + location.pathname, S.D.dois.codigo), t = `${TIPOS[K.tipoDaCasa(K.estadoDois().doc)].convite} ${link}`;
-  abrirDialogo('Mandar o convite', 'Mande só para quem é da casa: quem tem o link entra e vê os gastos de vocês.', `<div class="dsf-convite"><p class="dsf-link m" id="dois-link">${esc(link)}</p><div class="dsf-conv-ac"><a class="btn btn-primario" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar no WhatsApp</a><button type="button" class="btn" data-acao="dois-copiar">${ic('copiar', 18)}Copiar link</button></div></div>`);
+  abrirDialogo('Mandar o convite', 'Mande só para quem é da casa: quem tem o link entra e vê os gastos de vocês.', `<div class="dz dz-${K.tipoDaCasa(K.estadoDois().doc)} dz-bilhete"><div>${cena(K.tipoDaCasa(K.estadoDois().doc), 2, null, 'Dois Tinos juntos')}</div><p><small>Convite para</small><strong>${esc(casaDe({}).nome)}</strong><span>de ${esc(K.estadoDois().doc.pessoas[eu()]?.nome || 'alguém especial')}</span></p></div><div class="dsf-convite"><p class="dsf-link m" id="dois-link">${esc(link)}</p><div class="dsf-conv-ac"><a class="btn btn-primario" href="https://wa.me/?text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar no WhatsApp</a><button type="button" class="btn" data-acao="dois-copiar">${ic('copiar', 18)}Copiar link</button></div></div>`);
 }
 /* trava o botão enquanto fala com a nuvem e mostra o erro no campo */
 async function comEspera(f, id, fn) { const b = f.querySelector('[type=submit]'); b.disabled = true; try { await fn(); } catch (e) { if (b.isConnected) { b.disabled = false; mostrarErros(f, { [id]: e.message }); } else toast(e.message, 'erro'); } }
@@ -163,6 +168,7 @@ export const ACOES = {
   'dois-tenho': () => abrirDialogo('Recebi um convite', 'Cole o link que te mandaram.', `<form data-form="dois-tenho" novalidate>${campo({ id: 'dois-cod', rotulo: 'Link do convite', attrs: 'maxlength="300" spellcheck="false"' })}${pe('Continuar')}`),
   'dois-copiar': () => { const l = K.linkDois(location.origin + location.pathname, S.D.dois.codigo); navigator.clipboard?.writeText(l).then(() => toast('Link copiado.', 'ok'), () => toast('Não consegui copiar. Segure o dedo no link para copiar.', 'erro')); },
   'dois-ver': b => { VER = b.dataset.tipo; app.redesenhar(); document.querySelector(`[data-acao=dois-ver][data-tipo=${VER}]`)?.focus({ preventScroll: true }); }, 'dois-casa': abrirCasa, 'dois-ideia': b => abrirMeta(null, b.dataset.nome),
+  'dois-postar': b => { const doc = K.estadoDois().doc, m = K.metasDaCasa(doc).find(q => q.id === b.dataset.id), t = K.tipoDaCasa(doc); if (m) return story({ arquivo: 'tino-nosso-sonho.png', mundo: t === 'casal' ? 'sol' : t === 'ape' ? 'mar' : 'ouro', cara: m.falta ? 'feliz' : 'uau', aderece: m.falta ? 'estrela' : 'coroa', fita: m.falta ? 'Juntando a gente chega' : 'A gente conseguiu!', titulo: m.nome, grande: `${Math.floor(m.f * 100)}%`, unidade: m.falta ? 'já está guardado' : 'Sonho completo', nivel: m.f, destaques: [['Quem está junto', plural(m.quem.length || 1, 'pessoa', 'pessoas')], ['Vezes que guardamos', String(m.deps.length)]] }); },
   'dois-meta': b => abrirMeta(b.dataset.id), 'dois-guardei': b => abrirGuardei(b.dataset.id),
   'dois-meta-apagar': b => casa('Sonho apagado.', [['metas', b.dataset.id, null]]),
   'dois-dep-apagar': b => casa('Anotação apagada.', [['dep', b.dataset.id, null]]),

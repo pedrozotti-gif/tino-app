@@ -168,7 +168,8 @@ async function atender(req, envBruto, ctx) {
       if (u.pathname.startsWith('/amigos/') && req.method === 'POST') {
         const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')); if (!id) return json({ erro: 'Chave inválida.' }, 401);
         if (passouLimite('amigos', id)) return json({ erro: 'Muitos pedidos seguidos. Espere um minutinho.' }, 429);
-        return await doAmigos(u.pathname.slice(8), id, (await req.json().catch(() => null)) || {}, env, json);
+        const corpo = (await req.json().catch(() => null)) || {}, idBot = corpo.bot === undefined ? null : await idDaChave(String(corpo.bot)) || '';
+        return await doAmigos(u.pathname.slice(8), id, corpo, env, json, { idBot, avisar: (b, t, q) => avisarAmigo(env, b, t, q) });
       }
     } catch (e) {
       return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
@@ -827,6 +828,14 @@ async function desfazer(env, chat, id, x, alvo, msg = null) {
   else return dizer(env, chat, L.length > 1 ? `Desfeito: apaguei os ${L.length} últimos que eu tinha anotado.` : 'Desfeito: ' + (/^ac/.test(alvo) ? 'voltou como estava.' : 'apaguei o último que eu tinha anotado.'));
 }
 
+/* alguém quer seguir a pessoa, ou aceitou o pedido dela: chega no chat na hora */
+async function avisarAmigo(env, idBot, tipo, quem) {
+  const c = await ler(env, 'c:' + idBot); if (!c?.chat || c.avisos === false || !await temPlano(env, idBot, hojeBR())) return;
+  if (tipo === 'aceitou') return dizer(env, c.chat, `Agora você e ${quem.nome} (@${quem.arroba}) se seguem no Tino.`, { gratis: true });
+  return dizer(env, c.chat, `${quem.nome} (@${quem.arroba}) quer te seguir no Tino.\n\nSe você aceitar, cada um vê os dias seguidos, os selos e as conquistas do outro. Dinheiro, nunca.`,
+    { gratis: true, reply_markup: { inline_keyboard: [[{ text: 'Aceitar', callback_data: `amigo:sim:${quem.cod}` }, { text: 'Recusar', callback_data: `amigo:nao:${quem.cod}` }]] } });
+}
+
 async function botao(env, q) {
   const chat = q.message?.chat?.id, id = chat && await env.KV.get('t:' + chat);
   await tg(env, 'answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
@@ -834,6 +843,12 @@ async function botao(env, q) {
   const [acao, alvo] = String(q.data || '').split(':');
   if (acao === 'nada') return ehZap(chat) ? null : tg(env, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text: 'Certo, nada para anotar.' }).catch(() => {});
   if (acao === 'desfazer') { const x = (await ler(env, 'x:' + id)) || { itens: [] }; return desfazer(env, chat, id, x, alvo, q.message); }
+  if (acao === 'amigo') {
+    const perfil = await env.KV.get('bp:' + id), cod = String(q.data).split(':')[2], sim = alvo === 'sim';
+    const r = perfil ? await (await doAmigos(sim ? 'aceitar' : 'recusar', perfil, { cod }, env, json, { avisar: (b, t, w) => avisarAmigo(env, b, t, w) })).json() : { erro: 'Não achei o seu perfil. Abra o Tino em Mais › Meu perfil.' };
+    const fim = r.erro || (sim ? `Aceito. Vocês se seguem no Tino.` : 'Recusado. A pessoa não é avisada.');
+    return tg(env, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text: `${String(q.message.text || '').split('\n')[0]}\n\n${fim}` }).catch(() => {});
+  }
   if (acao === 'plano') {
     const pl = await ler(env, 'pl:' + id), o = pl?.opcoes?.[+alvo], hoje = hojeBR();
     if (!o) return dizer(env, chat, 'Esse plano já venceu. Me peça de novo, por exemplo: quero ir para a Itália em julho', COM_BOTOES);

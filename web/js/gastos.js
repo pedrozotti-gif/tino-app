@@ -32,16 +32,16 @@ export function itensDe({ renda, gastos, falta, novos }, cats) {
 const REGRAS_TEXTO = [
   /* tarifa, IOF e juros do banco: antes de tudo, porque vêm com o nome da compra junto ("IOF de 'Steam'") */
   ['contas', /^iof\b|\biof (de|sobre|compra)|^tarifa|\btarifa (bancaria|de|do|pacote|mensal)|anuidade|\bencargos?\b|juros (de |do |por )?(atraso|rotativo|cheque|mora|limite)|cesta de servicos|pacote de servicos/],
-  ['assinaturas', /spotify|netflix|prime video|amazon prime|youtube|google (one|play|storage)|apple\.?com|icloud|disney|\bhbo\b|globoplay|deezer|crunchyroll|paramount|chatgpt|openai|canva|assinatura|streaming|academia|smart ?fit|bluefit|selfit|gympass|wellhub|total ?pass/],
-  ['delivery', /ifood|rappi|ze delivery|aiqfome|uber ?eats|delivery|\bifd\b|restaur|lanch|pizz|burg|hambur|cachorr(ito|ao|o ?quente)|hot ?dog|\bgrill\b|bistro|cantina|gourmet|\bfoods?\b|temaker|esfih|crepe|tapioc|choperia|mc ?donald|\bbk\b|subway|habib|sushi|churrasc|espet|padaria|panific|cafeteria|\bcafe\b|sorvet|\bacai\b|doceria|confeit|pastel|almoco|jantar|marmit|salgad|cacau show|kopenhagen|brasil cacau|chocolat|lanchonete|\blanches\b|\brest\b|padoca|pao de queijo|coffee|starbucks|outback|coco bambu|madero|giraffas|\bbobs\b|spoleto|china in box|\bkfc\b|popeyes|domino|jeronimo|ragazzo|\bpoke\b|yakisoba|temaker|oriental|japones|\bbuff?et\b|\bbufe\b|self ?service|\bprato\b|cozinha|\bsabor(es)?\b|tempero|gelat|brigadeir|\bdoces?\b|\bbolos?\b|cookies|churros|pamonha|\bsucos?\b|sucaria|acaiteria|petiscaria|boteco do|kebab|\btacos?\b|mexican|\bdog\b|dogao|\bxis\b|\bpaes\b/],
-  ['transporte', /\buber|\b99( ?app| ?pop| ?tec\w*)?\b|\btaxis?\b|onibus|\bmetro\b|\btrem\b|passagem|\bposto\b|combust|gasolin|etanol|\balcool\b|diesel|ipiranga|shell|petrobras|estaciona|pedagio|sem parar|veloe|conectcar|bilhete|blablacar|buser|oficina|mecanic|\bpneu|\bipva\b|detran|seguro auto|moto ?taxi|indrive|cabify|zona azul|area azul|\bzul\b|lava ?(car|jato|rapido)/],
-  ['compras', /mercado ?livre|mercadolivre|\bmeli\b|amazon|shopee|shein|aliexpress|temu|magalu|magazine|americanas|casas bahia|renner|riachuelo|\bcea\b|\bc&a\b|zara|marisa|centauro|netshoes|kabum|roupa|calcad|sapat|\btenis\b|presente|perfum|boticario|natura|cosmet|salao|cabel|barbear|barbearia|eletro|havan|pernambucanas|hering|decathlon|leroy|tok ?stok|camicado|miniso|daiso|fast ?shop|ponto ?frio|nike|adidas|\bvans\b|papelaria|acessorios|celulares|informatica|games? store|loja de/],
-  ['comida', /mercad(?!o ?pago)|super ?center|supermerc|hipermerc|atacad|assai|carrefour|hortifru|sacolao|\bfeira\b|acougue|\bcomida\b|mercearia|quitanda|\bgas de cozinha\b|pao de acucar|\bextra (super|hiper)|angeloni|zaffari|bistek|giassi|condor|muffato|savegnago|\bsonda\b|hirota|\boba\b|st ?marche|\bmakro\b|sams club|\btenda\b|guanabara|prezunic|gbarbosa|bretas|\bcomper\b|\bkoch\b|\bcarnes?\b|frigori|casa de carne|peixaria|pescados?|emporio|armazem|frutaria|fruteira|verdura|laticin|queijaria|distribuidora de alimentos|\bminimerc|\bmini ?box\b|\bmercadinho\b/],
-  ['saude', /farmac|droga|raia|pague menos|clinic|medic|hospital|odonto|dentist|laborat|\botica\b|psicolog|terapia|plano de saude|unimed|hapvida|consulta|exame|escola|colegio|faculdade|universidad|\bcurso|udemy|hotmart|livraria|\blivro|material escolar|mensalidade|panvel|nissei|ultrafarma|onofre|drogasil|\bfarma\b/],
+  ['assinaturas', /spotify|netflix|prime video|amazon prime|youtube|google (one|play|storage)|apple\.?com|icloud|disney|\bhbo\b|globoplay|deezer|crunchyroll|paramount|chatgpt|openai|canva|microsoft|\badobe\b|dropbox|assinatura|streaming|academia|smart ?fit|bluefit|selfit|gympass|wellhub|total ?pass/],
+  ['delivery', /ifood|rappi|ze delivery|aiqfome|uber ?eats|delivery|\bifd\b|restaur|lanch|pizz|burg|hambur|cachorr(ito|ao|o ?quente)|hot ?dog|\bgrill\b|bistro|cantina|gourmet|\bfoods?\b|temaker|esfih|crepe|tapioc|choperia|mc ?donald|\bbk\b|subway|habib|sushi|churrasc|espet|padaria|panific|cafeteria|\bcafe\b|sorvet|\bacai\b|doceria|confeit|pastel|almoco|jantar|marmit|salgad|cacau show|kopenhagen|brasil cacau|chocolat|lanchonete|\blanches\b|\brest\b|padoca|pao de queijo|coffee|starbucks|outback|coco bambu|madero|giraffas|\bbobs\b|spoleto|china in box|\bkfc\b|popeyes|domino|jeronimo|ragazzo|\bpoke\b|yakisoba|temaker|oriental|japones|\bbuff?et\b|\bbufe\b|self ?service|\bprato\b|cozinha|\bsabor(es)?\b|tempero|gelat|brigadeir|\bdoces?\b|\bbolos?\b|cookies|churros|pamonha|\bsucos?\b|sucaria|acaiteria|petiscaria|boteco do|kebab|\btacos?\b|mexican|\bdog\b|dogao|arcos dourados|\bxis\b|\bpaes\b/],
+  ['transporte', /\buber|\b99( ?app| ?pop| ?tec\w*)?\b|\btaxis?\b|onibus|\bmetro\b|\btrem\b|passagem|\bposto\b|combust|gasolin|etanol|\balcool\b|diesel|ipiranga|shell|petrobras|estaciona|pedagio|sem parar|veloe|conectcar|bilhete|blablacar|buser|oficina|mecanic|\bpneu|\bipva\b|detran|seguro auto|moto ?taxi|indrive|cabify|zona azul|area azul|estapar|clickbus|\bzul\b|lava ?(car|jato|rapido)/],
+  ['compras', /mercado ?livre|mercadolivre|\bmeli\b|amazon|shopee|shein|aliexpress|temu|magalu|magazine|americanas|casas bahia|renner|riachuelo|\bcea\b|\bc&a\b|zara|marisa|centauro|netshoes|kabum|roupa|calcad|sapat|\btenis\b|presente|perfum|boticario|natura|cosmet|salao|cabel|barbear|barbearia|eletro|havan|pernambucanas|hering|decathlon|leroy|tok ?stok|camicado|miniso|daiso|fast ?shop|ponto ?frio|nike|adidas|\bvans\b|papelaria|acessorios|celulares|informatica|games? store|loja de|kalunga|sephora|lavanderia|\b5 ?a ?sec\b|floricultura/],
+  ['comida', /mercad(?!o ?pago)|super ?center|supermerc|hipermerc|atacad|assai|carrefour|hortifru|sacolao|\bfeira\b|acougue|\bcomida\b|mercearia|quitanda|\bgas de cozinha\b|pao de acucar|\bextra (super|hiper)|angeloni|zaffari|bistek|giassi|condor|muffato|savegnago|\bsonda\b|hirota|\boba\b|st ?marche|\bmakro\b|sams club|\btenda\b|guanabara|prezunic|gbarbosa|bretas|\bcomper\b|\bkoch\b|\bcarnes?\b|frigori|casa de carne|peixaria|pescados?|emporio|armazem|frutaria|fruteira|verdura|laticin|queijaria|distribuidora de alimentos|\bminimerc|\bmini ?box\b|\bmercadinho\b|\boxxo\b|\bam ?pm\b|br mania|\bkomprao\b|\bepa\b/],
+  ['saude', /farmac|droga|raia|pague menos|clinic|medic|hospital|odonto|dentist|laborat|\botica\b|psicolog|terapia|plano de saude|unimed|hapvida|consulta|exame|escola|colegio|faculdade|universidad|\bcurso|udemy|\balura\b|hotmart|livraria|\blivro|material escolar|mensalidade|panvel|nissei|ultrafarma|onofre|drogasil|\bfarma\b/],
   ['moradia', /alugue|condomin|imobiliar|quinto ?andar|\biptu\b|financiamento (imob|habit|da casa)|prestacao da casa|\bdiarista|faxin/],
-  ['contas', /\bluz\b|energia|\benel\b|cemig|copel|\bcpfl\b|equatorial|neoenergia|celesc|energisa|sabesp|sanepar|copasa|saneamento|\bagua\b|\bgas\b|comgas|internet|\bfibra\b|\bclaro\b|\bvivo\b|\btim\b|telefon|celular|recarga/],
-  ['familia', /pensao|mesada|creche|\bbaba\b|fralda|brinquedo|\bpet\b|petz|cobasi|petshop|veterin|\bfilh[oa]s?\b|\bmae\b|\bpai\b/],
-  ['lazer', /cinema|ingresso|sympla|eventim|\bshow\b|\bbar\b|boteco|balada|\bfesta|cervej|chopp|bebida|\bjogo|steam|playstation|xbox|nintendo|viagem|hotel|pousada|airbnb|booking|decolar|latam|\bgol\b|\bazul\b|parque|teatro|passeio|futebol|loteria|\bclube\b|\bpesca\b|\bpub\b|tabacaria|conveniencia|distribuidora de beb|cinemark|kinoplex|\buci\b|ingresso|roblox|\briot\b|garena|epic games|\bpsn\b|nuuvem|adega|\bboliche|karaoke|paintball|\bkart\b|trampolim/],
+  ['contas', /\bluz\b|energia|\benel\b|cemig|copel|\bcpfl\b|equatorial|neoenergia|celesc|energisa|sabesp|sanepar|copasa|saneamento|\bagua\b|\bgas\b|comgas|internet|\bfibra\b|\bclaro\b|\bvivo\b|\btim\b|telefon|celular|recarga|^light\b|\bcasan\b|ultragaz|liquigas|supergasbras|prefeitura|\bseguros?\b/],
+  ['familia', /pensao|mesada|creche|\bbaba\b|fralda|brinquedo|\bpet\b|petz|cobasi|petshop|petlove|veterin|\bfilh[oa]s?\b|\bmae\b|\bpai\b/],
+  ['lazer', /cinema|ingresso|sympla|eventim|\bshow\b|\bbar\b|boteco|balada|\bfesta|cervej|chopp|bebida|\bjogo|steam|playstation|xbox|nintendo|viagem|hotel|pousada|airbnb|booking|decolar|latam|\bgol\b|\bazul\b|parque|teatro|passeio|futebol|loteria|\bclube\b|\bpesca\b|\bpub\b|tabacaria|conveniencia|distribuidora de beb|cinemark|cinepolis|loteric|kinoplex|\buci\b|ingresso|roblox|\briot\b|garena|epic games|\bpsn\b|nuuvem|adega|\bboliche|karaoke|paintball|\bkart\b|trampolim/],
   ['parcelas', /\bparcela|\bparc\b|emprestimo|financiamento|consorcio|crediario|credito pessoal|consignado/],
 ];
 const PRONTAS = new Set([...REGRAS_TEXTO.map(x => x[0]), 'outros', 'pessoas']);
@@ -131,11 +131,12 @@ const p2 = n => String(n).padStart(2, '0');
 const dataReal = (a, m, d) => { const x = new Date(a, m - 1, d); return x.getFullYear() === a && x.getMonth() === m - 1 && x.getDate() === d ? `${a}-${p2(m)}-${p2(d)}` : null; };
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export function lerData(s, hoje) {
-  const t = String(s ?? '').trim(); let m;
+  const t = String(s ?? '').trim().replace(/^(seg|ter|qua|qui|sex|s[aá]b|dom)[a-zç-]*\.?,?\s+(?=\d)/i, ''); let m;
   if ((m = t.match(/^(\d{4})-?(\d{2})-?(\d{2})/))) return dataReal(+m[1], +m[2], +m[3]);
   if ((m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/))) return dataReal(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
   if ((m = limpo(t).match(/^(\d{1,2})(?: de | ?[\/ -] ?)(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?: de | ?[\/ -] ?)(\d{4}|\d{2})(?!\d)/))) return dataReal(+m[3] < 100 ? 2000 + +m[3] : +m[3], MESES.indexOf(m[2]) + 1, +m[1]);
   if ((m = t.match(/^(\d{1,2})\/(\d{1,2})$/))) { const a = +hoje.slice(0, 4), d = dataReal(a, +m[2], +m[1]); return d && d > hoje ? dataReal(a - 1, +m[2], +m[1]) : d; }
+  if ((m = limpo(t).match(/^(\d{1,2})(?: de | ?[\/ -] ?)(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?$/))) return lerData(`${m[1]}/${MESES.indexOf(m[2]) + 1}`, hoje);   // "5 dez", sem ano
   return null;
 }
 const antes = (iso, n) => { const [a, m, d] = iso.split('-').map(Number), x = new Date(a, m - 1, d - n); return `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())}`; };
@@ -171,10 +172,13 @@ const desEsc = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot
 function lerOfx(texto, hoje) {
   const campo = (b, n) => desEsc((b.match(new RegExp(`<${n}>([^<\\r\\n]*)`, 'i')) || [])[1] || '').trim();
   const L = texto.split(/<STMTTRN>/i).slice(1).map(b => b.split(/<\/STMTTRN>|<\/BANKTRANLIST>/i)[0]).map(b => ({ data: lerData(campo(b, 'DTPOSTED'), hoje), v: lerValor(campo(b, 'TRNAMT')), desc: [...new Set([campo(b, 'NAME'), campo(b, 'MEMO')].filter(Boolean))].join(' ') }));
-  return { L, cartao: /<CCSTMTRS>|<CREDITCARDMSGSRSV1>/i.test(texto) };
+  return { L, naoLi: L.filter(x => !x.data || isNaN(x.v)).map(x => x.desc || 'Lançamento sem nome'), cartao: /<CCSTMTRS>|<CREDITCARDMSGSRSV1>/i.test(texto) };
 }
 function linhasCsv(texto) {
-  const l1 = texto.split(/\r?\n/).filter(l => l.trim()).slice(0, 12), sep = [';', '\t', ','].map(s => [s, Math.max(0, ...l1.map(l => l.split(s).length))]).sort((a, b) => b[1] - a[1] || (a[0] === ',') - (b[0] === ','))[0][0];
+  const l1 = texto.split(/\r?\n/).filter(l => l.trim()).slice(0, 12);
+  /* sem separador: colunas alinhadas com espaços. A vírgula só aparece nos centavos */
+  if (l1.length > 1 && !l1.some(l => /[;\t|"]/.test(l) || /,(?!\d{2}(?!\d))/.test(l)) && l1.filter(l => /\S\s{2,}\S.*\s{2,}\S/.test(l)).length > l1.length * .6) return texto.split(/\r?\n/).filter(l => l.trim()).map(l => l.trim().split(/\s{2,}/));
+  const sep = [';', '\t', ',', '|'].map(s => [s, Math.max(0, ...l1.map(l => l.split(s).length))]).sort((a, b) => b[1] - a[1] || (a[0] === ',') - (b[0] === ','))[0][0];
   const R = []; let c = '', l = [], asp = false;
   for (let i = 0; i < texto.length; i++) {
     const x = texto[i];
@@ -184,32 +188,62 @@ function linhasCsv(texto) {
   if (c || l.length) { l.push(c.trim()); R.push(l); }
   return R.filter(x => x.some(Boolean));
 }
+/* a coluna que diz se saiu ou entrou: "D", "Débito", "Saída", "Pix enviado", "-"... */
+const sinalDe = s => { const t = limpo(s); return /^(-|d|db|deb\w*|said\w*|saiu|saque|pag\w*|compra\w*|tarifa\w*)(?=\W|$)|\b(enviad[oa]|efetuad[oa]|realizad[oa])\b/.test(t) ? -1 : /^(\+|c|cr|cred\w*|entrad\w*|entrou|deposito|salario|rendiment\w*|estorno|reembolso)(?=\W|$)|\brecebid[oa]\b/.test(t) ? 1 : 0; };
+/* o saldo que o banco escreve em cada linha é a prova: a diferença entre dois saldos tem que ser o que o Tino leu entre eles.
+   Devolve null quando o arquivo não dá para provar. buracos = onde a conta não fecha */
+export function conferirSaldo(L) {
+  const P = L.map((x, i) => i).filter(i => L[i].saldo != null && !isNaN(L[i].saldo)); if (P.length < 4) return null;
+  const conta = dir => P.slice(1).map((j, k) => { const i = P[k], m = dir > 0 ? L.slice(i + 1, j + 1) : L.slice(i, j); return { i, j, falta: cent((L[j].saldo - L[i].saldo) * dir - soma(m.map(x => x.v || 0))) }; });
+  const [a, b] = [conta(1), conta(-1)], ok = R => R.filter(x => Math.abs(x.falta) < .01).length, R = ok(b) > ok(a) ? b : a, certos = ok(R);
+  if (certos < R.length * .7) return null;
+  return { certos, total: R.length, buracos: R.filter(x => Math.abs(x.falta) >= .01).map(x => { const ds = [L[x.i].data, L[x.j].data].sort(); return { de: ds[0], ate: ds[1], falta: x.falta }; }) };
+}
+/* nenhum valor tem sinal: a subida ou descida do saldo diz se entrou ou saiu */
+function sinalPeloSaldo(L) {
+  const T = [1, -1].map(dir => { const S = L.map((x, i) => { const y = L[i - dir]; if (!y || x.saldo == null || y.saldo == null) return 0; const d = cent(x.saldo - y.saldo); return Math.abs(Math.abs(d) - x.v) < .01 ? Math.sign(d) : 0; }); return { S, n: S.filter(Boolean).length }; }), t = T[1].n > T[0].n ? T[1] : T[0];
+  if (t.n < Math.max(2, (L.length - 1) * .7)) return;
+  L.forEach((x, i) => { if (t.S[i] < 0 || (!t.S[i] && !/receb|salario|deposito|credito|rendiment|estorno/.test(limpo(x.desc)))) x.v = -x.v; });
+}
 const lerCsv = (texto, hoje) => lerTabela(linhasCsv(texto.replace(/^﻿/, '')), hoje);
 function lerTabela(R, hoje) {
   const acha = (h, re) => h.findIndex(x => re.test(x)); let col = null, ini = 0;
   for (let i = 0; i < Math.min(40, R.length) && !col; i++) {
-    const h = R[i].map(x => limpo(x).replace(/_/g, ' ')), data = acha(h, /^(data|date|dt|release date)\b/), tipo = acha(h, /^(tipo|d ?\/ ?c\b|natureza|deb\w* ?[\/ ] ?cred)/), vs = h.map((x, k) => /^(valor|amount|quantia|value)\b| amount$/.test(x) && !/us\$|dolar/.test(x) ? k : -1).filter(k => k >= 0), valor = vs.find(k => /r\$/.test(h[k])) ?? vs[0] ?? -1, deb = h.findIndex((x, k) => k !== tipo && /debito|saida/.test(x)), cred = h.findIndex((x, k) => k !== tipo && /credito \(|^credito|entrada/.test(x));
+    const h = R[i].map(x => limpo(x).replace(/_/g, ' ')), data = acha(h, /^(data|date|dt|release date|dia|quando|movimentacao em)\b/), tipo = acha(h, /^(tipo|d ?\/ ?c\b|natureza|sinal|operacao|deb\w* ?[\/ ] ?cred)/), vs = h.map((x, k) => /^(valor|amount|quantia|value|montante|total)\b| amount$/.test(x) && !/us\$|dolar/.test(x) ? k : -1).filter(k => k >= 0), valor = vs.find(k => /r\$/.test(h[k])) ?? vs[0] ?? -1, deb = h.findIndex((x, k) => k !== tipo && /debito|saida|^saiu/.test(x)), cred = h.findIndex((x, k) => k !== tipo && /credito \(|^credito|entrada|^entrou/.test(x));
     if (data >= 0 && (valor >= 0 || deb >= 0 || cred >= 0)) {
       let desc = h.map((x, k) => /descri|historico|title|titulo|estabelecimento|lancamento|memo|detalhe|favorecido|^transaction type$/.test(x) && k !== data && k !== tipo ? k : -1).filter(k => k >= 0);
       if (!desc.length) desc = h.map((x, k) => k).filter(k => ![data, valor, deb, cred, tipo].includes(k) && !/saldo|identificador|categor|\bid\b/.test(h[k])).slice(0, 1);
-      col = { data, valor: deb >= 0 && deb !== valor && valor < 0 ? -1 : valor, deb: valor >= 0 ? -1 : deb, cred: valor >= 0 ? -1 : cred, desc, tipo, parc: acha(h, /^parcela/), cartao: (h.includes('title') && h.includes('amount')) || h.some(x => /estabelecimento|portador|final do cartao/.test(x)) }; ini = i + 1;
+      col = { data, valor: deb >= 0 && deb !== valor && valor < 0 ? -1 : valor, deb: valor >= 0 ? -1 : deb, cred: valor >= 0 ? -1 : cred, desc, tipo, saldo: acha(h, /^saldo\b/), ingles: /^(date|release date)\b/.test(h[data]), parc: acha(h, /^parcela/), cartao: (h.includes('title') && h.includes('amount')) || h.some(x => /estabelecimento|portador|final do cartao/.test(x)) }; ini = i + 1;
     }
   }
   if (!col) {   // sem cabeçalho: descobre pela cara de cada coluna
     const am = R.filter(l => l.length >= 3).slice(0, 30), n = Math.max(0, ...am.map(l => l.length)), conta = (k, f) => am.filter(l => f(l[k] || '')).length, ks = [...Array(n).keys()];
     const data = ks.find(k => conta(k, x => lerData(x, hoje)) > am.length * .7), valor = ks.find(k => k !== data && conta(k, x => !isNaN(lerValor(x)) && /[.,]\d{2}\D*$/.test(x)) > am.length * .7), desc = ks.filter(k => k !== data && k !== valor).sort((a, b) => conta(b, x => /[a-z]{3}/i.test(x)) - conta(a, x => /[a-z]{3}/i.test(x)))[0];
     if (data == null || valor == null || desc == null) return { L: [], cartao: false };
-    col = { data, valor, deb: -1, cred: -1, desc: [desc], tipo: -1, parc: -1, cartao: false };
+    col = { data, valor, deb: -1, cred: -1, desc: [desc], tipo: -1, saldo: -1, parc: -1, cartao: false };
   }
-  const L = R.slice(ini).map(l => {
+  /* arquivo em inglês com o mês na frente (12/25/2026) */
+  const linhas = R.slice(ini), dm = linhas.map(l => /^(\d{1,2})\/(\d{1,2})\/\d{2,4}/.exec(l[col.data] || '')).filter(Boolean), mesAntes = dm.some(m => +m[2] > 12) && !dm.some(m => +m[1] > 12);
+  /* a coluna de sinal pode ter qualquer nome: é a que tem saída e entrada escritas em quase toda linha */
+  const cheias = linhas.filter(l => col.valor >= 0 && lerValor(l[col.valor])); let kSinal = -1;
+  if (cheias.length > 1 && !col.cartao && cheias.every(l => lerValor(l[col.valor]) > 0)) { const larg = Math.max(...cheias.map(l => l.length)); kSinal = [...Array(larg).keys()].filter(k => k !== col.data && k !== col.valor && k !== col.saldo).sort((a, b) => col.desc.includes(a) - col.desc.includes(b)).find(k => { const s = cheias.map(l => sinalDe(l[k])); return s.filter(Boolean).length === s.length && s.includes(1) && s.includes(-1); }) ?? -1; }
+  const naoLi = []; let dia = null;
+  const L = linhas.map(l => {
     let v; const num = k => k >= 0 ? Math.abs(lerValor(l[k])) || 0 : 0;
     /* débito e crédito em colunas separadas (Bradesco, Santander, C6): vale a que tem número */
     if (col.valor >= 0) v = lerValor(l[col.valor]); else v = num(col.cred) - num(col.deb);
-    if (col.tipo >= 0 && v > 0 && /^(d|deb|debito|saida)\b/.test(limpo(l[col.tipo]))) v = -v;
+    if (col.tipo >= 0 && v > 0 && /^(d|deb|debito|saida)\b/.test(limpo(l[col.tipo]))) v = -v; else if (kSinal >= 0 && v > 0) v *= sinalDe(l[kSinal]);
     const p = col.parc >= 0 && /(\d{1,2}) ?(?:de|\/) ?(\d{1,2})/.exec(limpo(l[col.parc]));
-    return { data: lerData(l[col.data], hoje), v, desc: [...new Set(col.desc.map(k => l[k]).filter(Boolean))].join(' ') + (p && +p[2] > 1 ? ` ${p[1]}/${p[2]}` : '') };
+    const cd = String(l[col.data] || '').trim(), desc = [...new Set(col.desc.map(k => l[k]).filter(Boolean))].join(' ') + (p && +p[2] > 1 ? ` ${p[1]}/${p[2]}` : ''), soma0 = l.some(x => /^\W*(sub ?total|total|saldo|sdo|s a l d o)(?=\W|$)/.test(limpo(x)));
+    let data = lerData(mesAntes ? cd.replace(/^(\d{1,2})\/(\d{1,2})/, '$2/$1') : cd, hoje);
+    if (data) dia = data; else if (!cd && dia && v && desc && !soma0) data = dia;   // o banco só escreve o dia na primeira compra dele
+    /* tem cara de lançamento e não deu para ler: a pessoa fica sabendo */
+    if ((!data || isNaN(v)) && !soma0 && l.some(x => /[a-zà-ú]{3}/i.test(x)) && l.some(x => /\d[.,]\d{2}(?!\d)/.test(x)) && (cd || v)) naoLi.push(l.filter(Boolean).join(' · ').slice(0, 160));
+    return { data, v, desc, saldo: col.saldo >= 0 && /\d/.test(l[col.saldo] || '') && !soma0 ? lerValor(l[col.saldo]) : null };
   });
-  return { L, cartao: col.cartao };
+  const M = L.filter(x => x.data && x.v);
+  if (M.length > 2 && kSinal < 0 && !col.cartao && col.valor >= 0 && M.every(x => x.v > 0 && x.saldo != null)) sinalPeloSaldo(M);
+  return { L, naoLi, conf: col.cartao ? null : conferirSaldo(M), cartao: col.cartao };
 }
 /* tira os pares que se anulam: estorno de uma compra e Pix que entrou e voltou para a mesma pessoa */
 function anular(gastos, voltas, dias) {
@@ -223,7 +257,7 @@ function anular(gastos, voltas, dias) {
 /* texto do arquivo -> { gastos: [{ data, valor, desc, pessoa?, corretora? }], recebidos: [igual], guardado: [{ data, valor, desc }] (aplicou +, resgatou −), entradas, fora: { motivo: n }, cartao, de, ate } */
 /* texto: OFX ou CSV. Também aceita { R } (linhas de uma planilha) e { L, pronto } (PDF, já com o sinal certo), de arquivos.js */
 export function lerExtrato(texto, hoje) {
-  const ofx = typeof texto === 'string' && /<OFX>|<STMTTRN>/i.test(texto), { L: bruto, cartao: c, pronto, total } = texto.L ? texto : texto.R ? lerTabela(texto.R.filter(l => l.some(Boolean)), hoje) : ofx ? lerOfx(texto, hoje) : lerCsv(texto, hoje);
+  const ofx = typeof texto === 'string' && /<OFX>|<STMTTRN>/i.test(texto), { L: bruto, cartao: c, pronto, total, naoLi = [], conf = null } = texto.L ? texto : texto.R ? lerTabela(texto.R.filter(l => l.some(Boolean)), hoje) : ofx ? lerOfx(texto, hoje) : lerCsv(texto, hoje);
   const L = bruto.filter(x => x.data && x.v && !isNaN(x.v) && Math.abs(x.v) < 1e8 && !/^\W*(saldo|sdo|s a l d o)(?=\W|$)/.test(limpo(x.desc)));
   if (!L.length) throw new Error('Não achei gastos nesse arquivo. No app do banco, exporte o extrato em OFX, CSV, Excel ou PDF.');
   const pos = L.filter(x => x.v > 0), neg = L.filter(x => x.v < 0);
@@ -248,7 +282,7 @@ export function lerExtrato(texto, hoje) {
   const ds = L.map(x => x.data).filter(d => d <= hoje).sort(), R = recebidos.filter(r => !r.anulado);
   /* a fatura em PDF diz o total: se a soma não bate, a pessoa precisa saber */
   const lido = cent(-soma(L.filter(x => !(x.v > 0 && naoGasto(x.desc) === 'fatura')).map(x => x.v))), diz = cartao && total > 0 && Math.abs(lido - total) > 1 ? { lido, total } : null;
-  return { ...(pagos.length ? { pagos } : {}), ...(cartao && texto.doCartao ? { doCartao: texto.doCartao } : {}), ...(diz ? { diz } : {}), ...(pronto ? { pronto } : {}), gastos, recebidos: R, guardado, caixinha, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
+  return { ...(pagos.length ? { pagos } : {}), ...(cartao && texto.doCartao ? { doCartao: texto.doCartao } : {}), ...(diz ? { diz } : {}), ...(pronto ? { pronto } : {}), gastos, naoLi, conf, lidos: L.length, recebidos: R, guardado, caixinha, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
 }
 /* quanto cai por mês de empresa, salário ou benefício (Pix de pessoas não conta). null = não dá para saber */
 export function rendaDoExtrato(recebidos) {
@@ -274,11 +308,14 @@ export const soNovos = (itens, guardados) => tirarRepetidos(itens, guardados).re
 /* o mesmo lançamento pode vir escrito de outro jeito (OFX hoje, PDF amanhã) ou ter tido o nome trocado pela pessoa: mesmo dia, mesmo valor e um nome em comum.
    Primeiro os iguais, um por um; só o que sobrou é comparado pelo nome. Dois cafés iguais no mesmo dia continuam dois */
 const palavras = x => new Set(limpo(x).replace(/[^a-z&]+/g, ' ').split(' ').filter(p => p.length > 2 && !RUIDO.has(p)));
+/* "Padaria Sol" e "Padaria Lua" no mesmo dia e com o mesmo valor são dois gastos: só o tipo da loja em comum não basta */
+const TIPO_LOJA = new Set('padaria panificadora mercado supermercado minimercado mercearia posto auto restaurante lanchonete lanches farmacia drogaria loja lojas bar cafe casa clinica pizzaria sorveteria comercio comercial comerc servicos estacionamento salao barbearia hotel acougue distribuidora centro alimentos'.split(' '));
+const mesmoLugar = (a, b) => { const j = [...a].filter(p => b.has(p)); return j.some(p => !TIPO_LOJA.has(p)) || (j.length > 0 && (j.length === a.size || j.length === b.size)); };
 function tirarRepetidos(itens, guardados) {
   const V = x => `${x.data}|${pagouCheio(x)}`, tem = new Map(); guardados.forEach(g => { const k = V(g); tem.has(k) ? tem.get(k).push(g) : tem.set(k, [g]); });
   const tira = (x, f) => { const L = tem.get(V(x)), i = L ? L.findIndex(f) : -1; if (i < 0) return false; L.splice(i, 1); return true; }, nomes = g => [g.doBanco, g.desc].filter(Boolean);
   const r1 = itens.filter(x => !tira(x, g => nomes(g).some(n => limpo(n) === limpo(x.desc))));
-  const resto = r1.filter(x => { const a = palavras(x.desc); return !tira(x, g => nomes(g).some(n => { const b = palavras(n); return a.size && b.size ? [...a].some(p => b.has(p)) : limpo(n) === limpo(x.desc) || (!a.size && !b.size); })); });
+  const resto = r1.filter(x => { const a = palavras(x.desc); return !tira(x, g => nomes(g).some(n => { const b = palavras(n); return a.size && b.size ? mesmoLugar(a, b) : limpo(n) === limpo(x.desc) || (!a.size && !b.size); })); });
   return { resto, repetidos: itens.length - resto.length };
 }
 /* tira o que já está no Tino e dá uma categoria para cada gasto. Importar o mesmo arquivo duas vezes não repete nada */
