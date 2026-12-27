@@ -12,11 +12,15 @@ import { salvar } from '../estado.js';
 import { cartaoDesafio } from './desafio.js';
 import { oQueAcerta, baixar, mesQueVem } from '../acoes.js';
 import { cartaoDois } from './dois.js';
+import { lerChave, copiaECola, qrSvg } from '../qrpix.js';
 
 const M = v => `<span class="m">${fmt0(v)}</span>`;
 const pe = (t, antes = '') => `<div class="dlg-rodape">${antes}<button type="submit" class="btn btn-primario">${ic('ok', 18)}${t}</button></div></form>`;
 const wa = t => `https://wa.me/?text=${encodeURIComponent(t)}`;
-const pix = () => S.D.perfil.pix ? ` Meu Pix: ${S.D.perfil.pix}` : '';
+/* o fim da cobrança: com chave certa, vai o copia e cola já com o valor. Chave que o Tino não reconhece vai só como texto */
+const codigoPix = v => { const c = lerChave(S.D.perfil.pix); return c.chave ? copiaECola(c.chave, v, S.D.perfil.nome) : null; };
+export const pix = v => { const c = codigoPix(v); return c ? ` Valeu!\n\nPix copia e cola, já com o valor:\n${c}` : `${S.D.perfil.pix ? ` Meu Pix: ${S.D.perfil.pix}` : ''} Valeu!`; };
+const botaoQr = (v, de, t = 'QR do Pix') => `<button type="button" class="btn" data-acao="pix-qr" data-valor="${v}" data-de="${esc(de)}">${ic('celular', 18)}${t}</button>`;
 const ini = n => `<span class="rc-ini" aria-hidden="true">${esc(String(n).slice(0, 1).toUpperCase())}</span>`;
 const dm = d => fmtData(d).slice(0, 5);
 const nomeDe = p => p === 'eu' ? 'Você' : p;
@@ -36,11 +40,13 @@ const anotarGasto = (D, valor, cat, desc) => { D.lancamentos = [...D.lancamentos
 const campoCat = (id, rot, padrao = 'lazer') => { const cats = S.D.orcamento; return seletor({ id, rotulo: rot, opcoes: cats.map(x => [x.id, x.nome]), valor: cats.some(c => c.id === padrao) ? padrao : cats[0]?.id }); };
 
 /* ---------- textos da cobrança ---------- */
+/* com parcelas, a cobrança é só a da vez */
+const daVez = L => Math.round(L.reduce((t, r) => t + (r.parcela ? Math.min(r.valor, r.parcela) : r.valor), 0) * 100) / 100;
 function textoCobranca(pessoa, L) {
-  const daVez = r => r.parcela ? Math.min(r.valor, r.parcela) : r.valor, total = L.reduce((t, r) => t + daVez(r), 0), um = L.length === 1, r0 = L[0];
+  const total = daVez(L), um = L.length === 1, r0 = L[0];
   const de = um ? (r0.tipo === 'emprestei' ? ` do que te emprestei em ${dm(r0.data)}${r0.prazo ? ` (combinamos até ${dm(r0.prazo)})` : ''}` : ` do racha de ${r0.motivo || 'outro dia'} (${dm(r0.data)})`)
     : ` de ${L.map(r => r.tipo === 'emprestei' ? 'o empréstimo' : r.motivo || dm(r.data)).join(', ')}`;
-  return `Oi, ${pessoa}! Passando para lembrar${de}: ${um && r0.tipo !== 'emprestei' ? 'sua parte ficou' : 'ficou'} ${fmt(total)}.${pix()} Valeu!`;
+  return `Oi, ${pessoa}! Passando para lembrar${de}: ${um && r0.tipo !== 'emprestei' ? 'sua parte ficou' : 'ficou'} ${fmt(total)}.${pix(total)}`;
 }
 
 /* ---------- a aba ---------- */
@@ -66,7 +72,7 @@ export function vAmigos() {
     return prazo ? (prazo < h ? `<span class="tag t-coral">venceu em ${dm(prazo)}</span>` : `${L.some(r => r.n) ? 'próxima em' : 'combinado até'} ${dm(prazo)}`) : velho === 0 ? 'hoje' : `há ${plural(velho, 'dia', 'dias')}`; };
   const parcelas = L => { const p = L.find(r => r.parcela); return p ? ` · ${plural(p.n - (p.feitas || 0), 'parcela', 'parcelas')} de ${fmt(p.parcela)}` : ''; };
   const meDeve = ({ pessoa: n, itens: L, total }) => `<li><div class="rc-cab">${ini(n)}<div><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].tipo === 'emprestei' ? 'empréstimo' : L[0].motivo || 'racha') : plural(L.length, 'item', 'itens')} · ${quando(L)}${parcelas(L)}</small></div><strong class="m rc-v">${fmt(total)}</strong></div>
-      ${itens(n, L)}<div class="rc-ac"><a class="btn btn-primario" href="${wa(textoCobranca(n, L))}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar no WhatsApp</a><button type="button" class="btn" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="me">${ic('ok', 18)}${L.some(r => r.parcela) ? 'Pagou uma parcela' : 'Pagou'}</button></div></li>`;
+      ${itens(n, L)}<div class="rc-ac"><a class="btn btn-primario" href="${wa(textoCobranca(n, L))}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar no WhatsApp</a>${botaoQr(daVez(L), n)}<button type="button" class="btn" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="me">${ic('ok', 18)}${L.some(r => r.parcela) ? 'Pagou uma parcela' : 'Pagou'}</button></div></li>`;
   const devo = ({ pessoa: n, itens: L, total }) => `<li><div class="rc-cab">${ini(n)}<div><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].motivo || 'conta') : plural(L.length, 'item', 'itens')} · ${quando(L)}${parcelas(L)}</small></div><strong class="m rc-v">${fmt(total)}</strong></div>
       ${itens(n, L)}<div class="rc-ac"><button type="button" class="btn btn-primario" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="devo">${ic('ok', 18)}${L.some(r => r.parcela) ? 'Paguei uma parcela' : 'Já paguei'}</button></div></li>`;
   const cardRole = r => { const v = r.tipo === 'vaquinha' ? vaquinha(r) : null, t = v ? `${fmt0(v.juntou)} de ${fmt0(v.alvo)}` : `${fmt0(acertoRole(r).total)} em ${plural(r.contas.length, 'conta', 'contas')}`;
@@ -75,7 +81,7 @@ export function vAmigos() {
     return `<li class="pt"><div class="rc-cab"><span class="acao-ic">${ic('calendario', 20)}</span><div><strong>${esc(p.nome)}</strong><small>${fmt(p.valor)} por mês, dia ${p.dia} · ${fmt(m.parte)} de cada</small></div><button type="button" class="btn btn-icone" data-acao="partilha-editar" data-id="${p.id}" aria-label="Editar ${esc(p.nome)}">${ic('editar', 18)}</button></div>
       <p class="pt-rot">Em ${nomeMes(mes)}${cedo ? ` (cobra a partir do dia ${diaDaPartilha(p, mes)})` : ''}:</p>
       <ul class="chips">${p.pessoas.map(n => { const ok = m.pagos.includes(n); return `<li><button type="button" class="chip${ok ? ' on' : ''}" aria-pressed="${ok}" data-acao="partilha-pagou" data-id="${p.id}" data-pessoa="${esc(n)}">${ic(ok ? 'ok' : 'relogio', 16)}${esc(n)}<span class="sr-only">${ok ? ': já pagou' : ': ainda não pagou'}</span></button></li>`; }).join('')}</ul>
-      ${m.faltam.length ? `<a class="btn" href="${wa(`Oi! Já caiu ${esc(p.nome)} de ${nomeMes(mes)}: ${fmt(m.parte)} a sua parte.${pix()} Valeu!`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar ${m.faltam.length === 1 ? esc(m.faltam[0]) : plural(m.faltam.length, 'pessoa', 'pessoas')}</a>` : `<p class="pt-ok">${ic('ok', 16)}Todo mundo pagou este mês.</p>`}</li>`; };
+      ${m.faltam.length ? `<a class="btn" href="${wa(`Oi! Já caiu ${esc(p.nome)} de ${nomeMes(mes)}: ${fmt(m.parte)} a sua parte.${pix(m.parte)}`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar ${m.faltam.length === 1 ? esc(m.faltam[0]) : plural(m.faltam.length, 'pessoa', 'pessoas')}</a>${botaoQr(m.parte, p.nome)}` : `<p class="pt-ok">${ic('ok', 16)}Todo mundo pagou este mês.</p>`}</li>`; };
 
   return `${topo('Dividir com amigos', 'Racha, empréstimos, rolê e assinaturas divididas')}<div class="tela-pilha entrar">${heroi}${cartaoDois()}${cartaoDesafio()}${acoes}
     ${A.meDevem.length ? `<section class="card" aria-labelledby="hRcL"><h2 id="hRcL">Te devem</h2><ul class="racha">${A.meDevem.map(meDeve).join('')}</ul></section>` : ''}
@@ -83,7 +89,7 @@ export function vAmigos() {
     ${roles.length ? `<section class="card" aria-labelledby="hRoles"><h2 id="hRoles">Rolês e vaquinhas</h2><ul class="atalhos">${roles.map(cardRole).join('')}</ul></section>` : ''}
     ${D.partilhas.length ? `<section class="card" aria-labelledby="hPt"><h2 id="hPt">Assinaturas divididas</h2><ul class="partilhas">${D.partilhas.map(cardPartilha).join('')}</ul></section>` : ''}
     ${pagos.length || fechados.length ? `<details class="mais card"><summary>Já acertados (${pagos.length + fechados.length})</summary><ul class="racha-pagos">${pagos.map(r => `<li><span>${esc(r.pessoa)}${r.tipo === 'devo' ? ' (você pagou)' : ''}${r.motivo ? ` · ${esc(r.motivo)}` : ''}</span><span class="m">${fmt(r.valor)}</span><button type="button" class="link" data-acao="racha-desfaz" data-id="${r.id}" aria-label="Desfazer: ${esc(r.pessoa)}">Desfazer</button></li>`).join('')}${fechados.map(r => `<li><span>${esc(r.nome)} · ${r.tipo === 'vaquinha' ? 'vaquinha' : 'rolê'}</span><span>${dm(r.fechado)}</span><button type="button" class="link" data-ir="role" data-arg="${r.id}">Ver</button></li>`).join('')}</ul></details>` : ''}
-    <p class="muted pix-nota">${ic('cadeado', 14)}${D.perfil.pix ? `Chave Pix na cobrança: ${esc(D.perfil.pix)} · <button type="button" class="link" data-acao="racha-pix">Mudar</button>` : `<button type="button" class="link" data-acao="racha-pix">Colocar sua chave Pix no texto da cobrança</button>`}</p></div>`;
+    <p class="muted pix-nota">${ic('cadeado', 14)}${D.perfil.pix ? `Chave Pix na cobrança: ${esc(D.perfil.pix)} · <button type="button" class="link" data-acao="racha-pix">Mudar</button>` : `<button type="button" class="link" data-acao="racha-pix">Colocar sua chave Pix e receber por QR</button>`}</p></div>`;
 }
 
 /* ---------- racha ---------- */
@@ -109,7 +115,8 @@ function salvarRacha(f) {
   mudou(`${P.length === 1 ? P[0] : plural(P.length, 'pessoa', 'pessoas')} ${P.length === 1 ? 'deve' : 'devem'} ${fmt(parte)}${P.length > 1 ? ' cada' : ''}.`, () => {
     guardarRacha(D, P.map(p => ({ id: novoId(), pessoa: p, valor: parte, motivo, data: h, pago: null, tipo: 'racha', prazo: null })));
     if (anotar) anotarGasto(D, minha, cat, motivo ? `Racha: ${motivo}` : 'Racha');
-  });
+  }, { fechar: false });
+  abrirQr(parte, motivo || 'a conta', P.length);   // a mesa ainda está junta: já mostra o QR
 }
 export const pagou = (pessoa, lado = 'me') => mudou((oQueAcerta(S.D.racha, pessoa, lado) || []).some(([r, q]) => r.valor - q > .005) ? (lado === 'devo' ? `Parcela paga para ${pessoa}.` : `${pessoa} pagou uma parcela.`) : lado === 'devo' ? `Pago para ${pessoa}. Uma conta a menos!` : `${pessoa} pagou. Menos uma cobrança!`, () => {
   /* com parcelas, um toque paga uma; sem, paga tudo. O que veio do bot e ainda não era gasto vira gasto agora */
@@ -118,9 +125,23 @@ export const pagou = (pessoa, lado = 'me') => mudou((oQueAcerta(S.D.racha, pesso
 export const apagarRacha = id => mudou('Apagado.', () => { S.D.racha = S.D.racha.filter(r => r.id !== id); });
 export const desfazerPago = id => mudou('Voltou para a lista.', () => { const r = S.D.racha.find(x => x.id === id); if (r) { r.pago = null; if (r.n) r.feitas = r.n - 1; } });
 export function abrirPix() {
-  abrirDialogo('Sua chave Pix', 'Ela vai no texto da cobrança, para a pessoa já pagar. Fica só neste aparelho.', `<form data-form="pix" novalidate>${campo({ id: 'px-chave', rotulo: 'Chave Pix', valor: S.D.perfil.pix, ph: 'celular, e-mail ou chave aleatória', attrs: 'maxlength="80"' })}${pe('Salvar')}`);
+  ESPERA = null; formPix('Sua chave Pix', 'O Tino monta o QR e o copia e cola com o valor certo.');
 }
-function salvarPix() { const v = $('#px-chave').value.trim(); mudou(v ? 'A chave vai nas próximas cobranças.' : 'Chave tirada da cobrança.', () => { S.D.perfil.pix = v; }); }
+let ESPERA = null;   // o QR que a pessoa queria ver quando faltou a chave
+const formPix = (t, s) => abrirDialogo(t, s, `<form data-form="pix" novalidate>${campo({ id: 'px-chave', rotulo: 'Chave Pix', valor: S.D.perfil.pix, ph: 'celular, CPF, e-mail ou aleatória', dica: 'Quem for pagar vê essa chave. Ela não passa por nenhuma empresa.', attrs: 'maxlength="80"' })}${pe('Salvar', ESPERA ? '<button type="button" class="btn" data-acao="fechar-dialogo">Agora não</button>' : '')}`);
+function salvarPix(f) {
+  const v = $('#px-chave').value.trim(), c = lerChave(v), q = ESPERA; if (mostrarErros(f, { 'px-chave': v || q ? c.erro : '' })) return;
+  ESPERA = null; mudou(v ? 'Chave salva.' : 'Chave tirada da cobrança.', () => { S.D.perfil.pix = v ? c.mostra : ''; }, { fechar: !q }); if (q) abrirQr(...q);
+}
+/* o QR com o valor: quem lê no app do banco só confere e confirma. n > 1: o mesmo QR serve para todos */
+export function abrirQr(valor, de, n = 1) {
+  const cod = codigoPix(valor); if (!cod) { ESPERA = [valor, de, n]; return formPix('Receba na hora por Pix', S.D.perfil.pix ? 'O Tino não reconheceu a chave que está salva. Confira para montar o QR.' : `Coloque a sua chave uma vez e o Tino mostra o QR de ${fmt(valor)}.`); }
+  abrirDialogo(`Pix de ${fmt(valor)}`, n > 1 ? `De ${esc(de)}. O mesmo QR serve para as ${n} pessoas.` : `De ${esc(de)}.`, `<div class="qrp"><div class="qrp-q">${qrSvg(cod, `QR Code do Pix de ${fmt(valor)}`)}</div>
+    <p><strong>Aponte a câmera pelo app do banco</strong><span class="muted">Pix, depois Ler QR Code. O valor já vem pronto: é só conferir o nome e confirmar.</span></p>
+    <div class="qrp-ac"><a class="btn btn-primario" href="${wa(`Oi! ${n > 1 ? 'A parte de cada um' : 'Ficou'} de ${de}: ${fmt(valor)}.${pix(valor)}`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar no WhatsApp</a><button type="button" class="btn" data-acao="pix-copiar" data-codigo="${esc(cod)}">${ic('copiar', 18)}Copia e cola</button></div>
+    <p class="muted pequeno">Vai para ${esc(lerChave(S.D.perfil.pix).mostra)}. <button type="button" class="link" data-acao="racha-pix">Mudar</button> Quando o Pix cair no seu banco, marque "Pagou" aqui.</p></div>`);
+}
+export const copiarPix = b => navigator.clipboard?.writeText(b.dataset.codigo).then(() => toast('Código copiado. É só colar no app do banco.', 'ok'), () => toast('Não consegui copiar. Mande pelo WhatsApp.', 'erro'));
 
 /* ---------- emprestei e fiquei devendo ---------- */
 const vezes = id => Math.floor(parseValor($(id)?.value || '') || 1);
@@ -195,11 +216,11 @@ export function vRole(id) {
       <section class="card heroi-area amigos-heroi" aria-labelledby="hVq"><h2 class="rotulo" id="hVq">Juntou até agora</h2><p class="valor-heroi"><span class="m">${fmt0(v.juntou)}</span> <small>de ${fmt0(v.alvo)}</small></p>
         <div class="barra barra-clara" role="img" aria-label="${Math.round(f * 100)}% juntado"><i style="width:${Math.round(f * 100)}%"></i></div><p>${v.completa ? 'Todo mundo mandou. É só comprar!' : `Faltam ${plural(v.faltam.length, 'pessoa', 'pessoas')}.`}</p></section>
       <section class="card" aria-labelledby="hVqP"><h2 id="hVqP">Quem já mandou</h2><ul class="chips chips-grandes"><li><span class="chip on">${ic('ok', 16)}Você</span></li>${r.pessoas.map(n => { const ok = r.pagos.includes(n); return `<li><button type="button" class="chip${ok ? ' on' : ''}" aria-pressed="${ok}" data-acao="vaquinha-pagou" data-id="${r.id}" data-pessoa="${esc(n)}" ${aberto ? '' : 'disabled'}>${ic(ok ? 'ok' : 'relogio', 16)}${esc(n)}<span class="sr-only">${ok ? ': já mandou' : ': ainda não mandou'}</span></button></li>`; }).join('')}</ul>
-        ${aberto && v.faltam.length ? `<a class="btn btn-primario btn-largo" href="${wa(`Oi! Vaquinha de ${r.nome}: ${fmt(v.cota)} de cada.${pix()} Valeu!`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar a cobrança no WhatsApp</a>` : ''}</section>
+        ${aberto && v.faltam.length ? `<a class="btn btn-primario btn-largo" href="${wa(`Oi! Vaquinha de ${r.nome}: ${fmt(v.cota)} de cada.${pix(v.cota)}`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar a cobrança no WhatsApp</a><button type="button" class="btn btn-largo" data-acao="pix-qr" data-valor="${v.cota}" data-de="${esc(r.nome)}">${ic('celular', 18)}Mostrar o QR do Pix</button>` : ''}</section>
       ${aberto ? `<div class="linha-acoes"><button type="button" class="btn" data-acao="role-concluir" data-id="${r.id}">${ic('ok', 18)}Concluir a vaquinha</button><button type="button" class="btn btn-perigo" data-acao="role-apagar" data-id="${r.id}">${ic('lixo', 18)}Apagar</button></div>` : `<p class="muted">Concluída em ${fmtData(r.fechado)}.</p>`}</div>`;
   }
   const A = acertoRole(r), comigo = A.pix.filter(p => p.de === 'eu' || p.para === 'eu');
-  const linhaPix = p => `<li class="${p.de === 'eu' || p.para === 'eu' ? 'pix-eu' : ''}"><span>${esc(nomeDe(p.de))} passa Pix para ${p.para === 'eu' ? 'você' : esc(p.para)}</span><strong class="m">${fmt(p.valor)}</strong>${aberto && p.para === 'eu' ? `<a class="btn btn-p" href="${wa(`Oi, ${p.de}! Acerto do rolê ${r.nome}: ficou ${fmt(p.valor)} para você me passar.${pix()} Valeu!`)}" target="_blank" rel="noopener" aria-label="Cobrar ${esc(p.de)} no WhatsApp">${ic('conversa', 16)}Cobrar</a>` : ''}</li>`;
+  const linhaPix = p => `<li class="${p.de === 'eu' || p.para === 'eu' ? 'pix-eu' : ''}"><span>${esc(nomeDe(p.de))} passa Pix para ${p.para === 'eu' ? 'você' : esc(p.para)}</span><strong class="m">${fmt(p.valor)}</strong>${aberto && p.para === 'eu' ? `<a class="btn btn-p" href="${wa(`Oi, ${p.de}! Acerto do rolê ${r.nome}: ficou ${fmt(p.valor)} para você me passar.${pix(p.valor)}`)}" target="_blank" rel="noopener" aria-label="Cobrar ${esc(p.de)} no WhatsApp">${ic('conversa', 16)}Cobrar</a><button type="button" class="btn btn-p" data-acao="pix-qr" data-valor="${p.valor}" data-de="${esc(p.de)}" aria-label="QR do Pix para ${esc(p.de)}">QR do Pix</button>` : ''}</li>`;
   return `${topo(esc(r.nome), `Rolê · ${plural(r.pessoas.length + 1, 'pessoa', 'pessoas')}: você, ${esc(r.pessoas.join(', '))}`, volta)}<div class="tela-pilha entrar">
     <section class="card heroi-area amigos-heroi" aria-labelledby="hRo"><div class="am-stats"><div><span class="rotulo" id="hRo">Total do rolê</span><strong class="m am-v">${fmt0(A.total)}</strong><small>${plural(r.contas.length, 'conta', 'contas')}</small></div><div><span class="rotulo">Sua parte</span><strong class="m am-v">${fmt0(A.minhaParte)}</strong><small>você pagou ${fmt0(A.pagou.eu)}</small></div></div></section>
     <section class="card" aria-labelledby="hRoC"><div class="card-cab"><h2 id="hRoC">Contas</h2>${aberto ? `<button type="button" class="btn btn-primario" data-acao="role-conta" data-id="${r.id}">${ic('mais', 18)}Conta</button>` : ''}</div>

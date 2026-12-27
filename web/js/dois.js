@@ -20,7 +20,7 @@ export const docVazio = () => ({ v: 1, ...Object.fromEntries(COL.map(c => [c, no
 /* o que vem da nuvem foi escrito por outro aparelho: só entra o que tem o formato certo */
 const FORMA = {
   pessoas: r => txt(r.nome, 20) ? { nome: txt(r.nome, 20) } : null,
-  casa: r => { const o = { nome: txt(r.nome, 30) || 'Nossa casa' }; if (r.pct && typeof r.pct === 'object') { o.pct = {}; for (const [k, v] of Object.entries(r.pct).slice(0, MAX_PESSOAS)) if (ID.test(k) && +v >= 0 && +v <= 100) o.pct[k] = Math.round(+v); } return o; },
+  casa: r => { const o = { nome: txt(r.nome, 30) || 'Nossa casa' }; if (['casal', 'familia', 'ape'].includes(r.tipo)) o.tipo = r.tipo; if (r.pct && typeof r.pct === 'object') { o.pct = {}; for (const [k, v] of Object.entries(r.pct).slice(0, MAX_PESSOAS)) if (ID.test(k) && +v >= 0 && +v <= 100) o.pct[k] = Math.round(+v); } return o; },
   metas: r => txt(r.nome, 40) && val(r.alvo) ? { nome: txt(r.nome, 40), alvo: val(r.alvo) } : null,
   dep: r => ID.test(r.meta) && ID.test(r.p) && val(r.valor) && DIA.test(r.data) ? { meta: r.meta, p: r.p, valor: val(r.valor), data: r.data } : null,
   gastos: r => ID.test(r.p) && val(r.valor) && DIA.test(r.data) ? { p: r.p, data: r.data, valor: val(r.valor), desc: txt(r.desc, 80), cat: txt(r.cat, 40) } : null,
@@ -107,6 +107,9 @@ export function metasDaCasa(doc) {
     .sort((a, b) => a.t - b.t);
 }
 
+/* que casa é essa: o que escolheram ou, nas casas de antes da escolha, pelo tamanho */
+export const tipoDaCasa = doc => doc.casa.casa?.tipo || (vivos(doc, 'pessoas').length > 2 ? 'familia' : 'casal');
+
 /* ---------- o convite ---------- */
 /* o código vai depois do #: o navegador nunca manda essa parte do endereço para o servidor */
 export const linkDois = (base, codigo) => `${base.replace(/[?#].*$/, '').replace(/index\.html$/, '')}#dois/${codigo}`;
@@ -174,10 +177,10 @@ export function mexer(L) {
 }
 
 const novoEu = () => 'p' + [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
-export async function criarCasa(nome, casa, cats) {
+export async function criarCasa(nome, casa, cats, tipo) {
   const codigo = gerarCodigo(), eu = novoEu(), antes = S.D.dois;
   S.D.dois = { codigo, eu, nome, desde: hojeISO(), cats }; MEM = null; const e = estadoDois();
-  por(e.doc, 'pessoas', eu, { nome }); por(e.doc, 'casa', 'casa', { nome: casa }); salvar();
+  por(e.doc, 'pessoas', eu, { nome }); por(e.doc, 'casa', 'casa', { nome: casa, ...(tipo ? { tipo } : {}) }); salvar();
   const r = await sincronizarDois(); if (!r.ok) { S.D.dois = antes; esquecer(); salvar(); throw new Error(r.erro); }
   return codigo;
 }

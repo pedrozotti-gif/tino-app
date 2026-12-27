@@ -504,7 +504,7 @@ body.no-comeco { background: radial-gradient(900px 620px at 8% -8%, rgba(139, 92
 .rc-cab small { color: var(--text-muted); font-size: 13.5px; }
 .rc-ini { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; flex: none; }
 .rc-v { font-size: 17px; }
-.rc-ac { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); }
+.rc-ac { display: grid; grid-template-columns: 1fr auto auto; gap: var(--space-2); }
 .rc-ac .btn { justify-content: center; min-height: 44px; }
 .racha-pagos { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: 8px; }
 .racha-pagos li { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; font-size: 14px; }
@@ -558,7 +558,7 @@ body.no-comeco { background: radial-gradient(900px 620px at 8% -8%, rgba(139, 92
 
 @media (max-width: 560px) {
   .ma-lista li { grid-template-columns: 1fr; }
-  .rc-ac { grid-template-columns: 1fr; }
+  .rc-ac { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .rc-ac .btn { white-space: normal; min-width: 0; padding-inline: 12px; } .rc-ac > :first-child { grid-column: 1 / -1; }
   .heroi-linha strong { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1591,8 +1591,7 @@ body:has(.pg-tela) .fab { display: none; } body:has(.pg-pe) > .toast { bottom: 1
 @media (max-width: 480px) { .pm summary { grid-template-columns: 6.6em minmax(0, 1fr) auto; gap: 10px; } }
 
 /* ---------- Tino a dois (telas/dois.js) ---------- */
-.dois-inicio { display: grid; gap: var(--space-4); justify-items: start; } .dois-inicio > * { margin: 0; } .dois-pontos { list-style: none; padding: 0; display: grid; gap: 14px; max-width: 62ch; } .dois-pontos li { display: flex; gap: 12px; } .dois-pontos svg { flex: none; margin-top: 3px; color: var(--accent); }
-.dois-heroi h2 { margin: 0; font-size: 17px; } .dois-total { margin: 4px 0 var(--space-4); font: 600 clamp(38px, 6vw, 54px)/1.05 var(--font-display); letter-spacing: -.02em; }
+.dois-total { margin: 4px 0 var(--space-4); font: 600 clamp(38px, 6vw, 54px)/1.05 var(--font-display); letter-spacing: -.02em; }
 .dois-quem { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; } .dois-quem li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 18px; background: rgba(0, 0, 0, .16); } .dois-quem li > span:last-child { min-width: 0; overflow-wrap: anywhere; } .dois-quem small { display: block; font-size: 14px; }
 .dois-falta { display: grid; gap: var(--space-3); justify-items: start; } .dois-falta > * { margin: 0; }
 .dois-passa { list-style: none; margin: 0; padding: 0; } .dois-passa li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; } .dois-passa li + li { border-top: 1px solid var(--line); } .dois-passa li > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-size: 16px; }
@@ -1622,3 +1621,48 @@ body:has(.pg-tela) .fab { display: none; } body:has(.pg-pe) > .toast { bottom: 1
 .mp-como ul { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; } .mp-como li { display: flex; justify-content: space-between; gap: 12px; } .mp-como li small { color: var(--text-2); }
 .mp-vazio { padding: 16px 0; margin: 0; }
 @media (max-width: 560px) { .mp-prazos > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Tino a dois: o quadro do casal, da família e do apê (casinha.js) ---------- */
+.dz { position: relative; overflow: hidden; isolation: isolate; border: 0; border-radius: 28px; color: #fff; background: var(--dz-g); box-shadow: 0 24px 48px -28px rgba(46, 16, 101, .6), inset 0 1px 0 rgba(255, 255, 255, .18); }
+.dz-casal { --dz-g: radial-gradient(120% 90% at 85% 0%, rgba(255, 111, 169, .5), transparent 60%), linear-gradient(145deg, #3B0F73 0%, #7A1766 55%, #A81C5C 100%); }
+.dz-familia { --dz-g: radial-gradient(120% 90% at 85% 0%, rgba(255, 184, 77, .3), transparent 60%), linear-gradient(145deg, #3B0F73 0%, #6E1F5C 50%, #94400F 100%); }
+.dz-ape { --dz-g: radial-gradient(120% 90% at 85% 0%, rgba(94, 242, 194, .22), transparent 60%), linear-gradient(145deg, #3B0F73 0%, #34308A 50%, #0B6B5F 100%); }
+section.dz { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--space-4) var(--space-6); align-items: center; padding: var(--space-5) var(--space-6); }
+.dz h2, .dz h3, .dz p { margin: 0; color: #fff; } .dz p { color: rgba(255, 255, 255, .92); }
+.dz-cab { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; } .dz-cab h2 { font: 600 clamp(24px, 3.4vw, 34px)/1.15 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere; min-width: 0; }
+.dz-mudar, .dz-ver button, .dz-ideias button, .dz-vaga button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1.5px solid rgba(255, 255, 255, .38); border-radius: 999px; background: rgba(20, 5, 40, .28); color: #fff; font: 600 15px/1.2 var(--font-sans); cursor: pointer; transition: background .2s, transform .2s; }
+.dz-mudar:hover, .dz-ideias button:hover, .dz-ver button:hover, .dz-vaga button:hover { background: rgba(255, 255, 255, .2); } .dz-ideias button:active { transform: scale(.97); }
+.dz :focus-visible, .dz-cartao:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.dz-ver, .dz-ideias, .dz-ac { display: flex; flex-wrap: wrap; gap: 10px; } .dz-ver button[aria-pressed=true] { background: #fff; border-color: #fff; color: #3B0F73; }
+.dz-palco { position: relative; min-width: 0; } .cs-cena { display: block; width: 100%; max-width: 480px; height: auto; margin: 0 auto; overflow: visible; }
+.cs-num { font-family: var(--font-display); font-weight: 700; fill: #fff; paint-order: stroke; stroke: rgba(40, 6, 40, .55); stroke-width: 5px; stroke-linejoin: round; }
+.dz-nomes { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .dz-nomes li { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 14px; border-radius: 999px; background: var(--p1, transparent); color: #25103F; font-weight: 700; overflow-wrap: anywhere; } .dz-nomes small { font-size: 13px; font-weight: 500; color: #25103F; } .dz-nomes .dz-vaga { padding: 0; background: none; }
+.dz-txt { display: grid; gap: 12px; align-content: center; min-width: 0; } .dz-txt h3, .dz-inicio h2 { font: 600 clamp(26px, 3.2vw, 38px)/1.12 var(--font-display); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; } .dz-inicio .dz-txt { gap: 16px; } .dz-inicio .dz-txt > p { font-size: 17px; }
+.dz .dz-rot { font-weight: 600; font-size: 15px; } .dz-v strong { font: 700 clamp(34px, 4.6vw, 50px)/1 var(--font-display); letter-spacing: -.02em; color: #fff; } .dz-v > span { font-size: 17px; }
+.dz-barra { display: flex; gap: 2px; height: 16px; border-radius: 999px; overflow: hidden; background: rgba(0, 0, 0, .32); } .dz-barra i { flex: none; background: linear-gradient(90deg, var(--p1), var(--p2)); min-width: 4px; } .dz .dz-barra i { background: var(--p1); }
+.card:not(.dz) .dz-barra { background: var(--bolso); } .dz-barra-mes { margin-bottom: var(--space-4); }
+.dz-quem { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; } .dz-quem li { display: flex; align-items: center; gap: 8px; } .dz-quem i { width: 12px; height: 12px; border-radius: 50%; background: var(--p1); } .card:not(.dz) .dz-quem { margin: 10px 0 4px; font-size: 14.5px; } .card:not(.dz) .dz-quem i { background: var(--p2); }
+.btn.dz-btn { min-height: 52px; padding: 0 24px; background: #fff; color: #7A1450; font-size: 16.5px; border: 0; box-shadow: 0 12px 26px -12px rgba(0, 0, 0, .6); } .dz-btn svg { color: #D6246E; } .btn.dz-btn:hover { background: #FFE9F2; } .dz-familia .btn.dz-btn { color: #6B2A08; } .dz-familia .dz-btn svg { color: #B4530A; } .dz-ape .btn.dz-btn { color: #0B4A43; } .dz-ape .dz-btn svg { color: #0B7A69; }
+.btn.dz-btn2 { min-height: 52px; background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .45); box-shadow: none; } .btn.dz-btn2:hover { background: rgba(255, 255, 255, .16); }
+.dz-pontos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); } .dz-pontos li { display: grid; gap: 6px; align-content: start; margin: 0; } .dz-pontos svg { color: var(--accent-text); } .dz-pontos strong { font: 600 18px/1.3 var(--font-display); } .dz-pontos span { color: var(--text-2); }
+.dz-ini { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--p1); color: #25103F; font-weight: 700; }
+.dois-tela .card:not(.dz) .dois-quem li { background: var(--bolso); } .dois-tela .card:not(.dz) .dois-quem { margin-bottom: 6px; } .dois-tela .dois-total { font-size: clamp(32px, 4vw, 42px); } .dz-certo { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; } .dz-certo svg { color: var(--positive); }
+.dois-passa li .btn { flex: 0 1 auto; }
+.dz-passos { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; } .dz-passos li { display: flex; align-items: center; gap: 12px; } .dz-passos li > span:last-child { min-width: 0; overflow-wrap: anywhere; } .dz-passos small { display: block; color: var(--text-muted); font-size: 14px; }
+.dz-cartao { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 108px; padding: 10px 22px 10px 14px; text-align: left; cursor: pointer; font: inherit; transition: transform .25s var(--ease, ease); } .dz-cartao:hover { transform: translateY(-2px); } .dz-mini { flex: none; width: 138px; } .dz-cartao-t { flex: 1; min-width: 0; } .dz-cartao strong { display: block; font: 600 20px/1.25 var(--font-display); overflow-wrap: anywhere; } .dz-cartao small { display: block; margin-top: 3px; font-size: 15px; color: rgba(255, 255, 255, .92); } .dz-cartao > svg { flex: none; }
+.dz-tipos { border: 0; margin: 0 0 var(--space-4); padding: 0; min-width: 0; } .dz-tipos legend { padding: 0; margin-bottom: 8px; font-weight: 600; } .dz-tipos > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .dz-tipos label { position: relative; cursor: pointer; } .dz-tipos input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.dz-tipos span { display: grid; justify-items: center; align-content: center; gap: 6px; height: 100%; min-height: 76px; padding: 10px 6px; border: 2px solid var(--line-strong); border-radius: 18px; text-align: center; font-weight: 600; font-size: 14.5px; line-height: 1.2; } .dz-tipos input:checked + span { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); } .dz-tipos input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dz-chuva { position: absolute; inset: 0; pointer-events: none; z-index: 2; } .dz-chuva svg { position: absolute; bottom: 0; opacity: 0; animation: dzSobe 1.9s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes dzSobe { 0% { opacity: 0; transform: translateY(20px) scale(.4); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-300px) scale(1.1) rotate(18deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .cs-bate { transform-box: fill-box; transform-origin: center; animation: csBate 2.4s ease-in-out infinite; } .cs-tino { transform-box: fill-box; transform-origin: 50% 100%; animation: csResp 3.2s ease-in-out infinite; } .cs-olhos { transform-box: fill-box; transform-origin: center; animation: csPisca 5.2s infinite; } .cs-sobe { transform-box: fill-box; transform-origin: center; animation: csFlutua 4s ease-in-out infinite alternate; }
+}
+@keyframes csBate { 0%, 28%, 100% { transform: scale(1); } 10% { transform: scale(1.07); } 20% { transform: scale(1.02); } } @keyframes csResp { 50% { transform: scale(1.02, .975); } } @keyframes csPisca { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } } @keyframes csFlutua { from { transform: translateY(6px) rotate(-8deg); } to { transform: translateY(-10px) rotate(8deg); } }
+@media (max-width: 860px) { section.dz { grid-template-columns: minmax(0, 1fr); padding: var(--space-5) 20px; } .dz-pontos { grid-template-columns: minmax(0, 1fr); } .cs-cena { max-width: 380px; } }
+@media (max-width: 480px) { .dz-ac .btn { flex: 1 1 100%; justify-content: center; } .dz-mini { width: 108px; } .dz-cartao { gap: 12px; padding-right: 16px; } }
+
+/* ---------- o QR do Pix (qrpix.js) ---------- */
+.qrp { display: grid; gap: var(--space-4); justify-items: center; text-align: center; } .qrp p { margin: 0; } .qrp p > strong, .qrp p > span { display: block; } .qrp-q { width: min(100%, 290px); padding: 6px; border-radius: 22px; background: #fff; box-shadow: 0 0 0 1px var(--line); } .qr { display: block; width: 100%; height: auto; }
+.qrp-ac { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; } .qrp-ac .btn { flex: 1 1 180px; justify-content: center; min-height: 48px; }
+.dz .btn { white-space: normal; } .dz-txt { grid-template-columns: minmax(0, 1fr); }
+.au-det > .rotulo { margin: 18px 0 8px; font-weight: 600; } .au-det > .au-obs, .au-det > .au-botoes { margin-top: 12px; }

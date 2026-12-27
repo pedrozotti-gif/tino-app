@@ -161,7 +161,8 @@ async function atender(req, envBruto, ctx) {
       }
       if (u.pathname.startsWith('/app/') && req.method === 'POST') return await doApp(req, env, u.pathname.slice(5));
       if (u.pathname.startsWith('/cofre/') && req.method === 'POST') return await doCofre(req, env, u.pathname.slice(7));
-      if (u.pathname.startsWith('/atalho/') && req.method === 'POST') return await doAtalho(req, env, u.pathname.slice(8));
+      /* fechou o app do banco: no iPhone a ação mais simples só abre o link, por isso vale GET */
+      if (u.pathname.startsWith('/atalho/') && (req.method === 'POST' || (req.method === 'GET' && /^\/atalho\/fechou\/?$/.test(u.pathname)))) return await doAtalho(req, env, u.pathname.slice(8));
       if (u.pathname.startsWith('/desafio/') && req.method === 'POST') return await doDesafio(req, env, u.pathname.slice(9));
     } catch (e) {
       return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
@@ -191,7 +192,7 @@ const ler = async (env, k) => { const v = await env.KV.get(k); return v ? JSON.p
 const gravar = (env, k, v, opt) => env.KV.put(k, JSON.stringify(v), opt);
 async function tg(env, metodo, p) {
   if (ehZap(p.chat_id) || p.callback_query_id === 'w') return zap(env, metodo, p);
-  const { menu, nome, ...resto } = p; p = resto;   /* só o WhatsApp usa */
+  const { menu, nome, gratis, ...resto } = p; p = resto;   /* só o WhatsApp usa */
   const r = await fetch(`https://api.telegram.org/bot${env.TG}/${metodo}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
   const j = await r.json().catch(() => ({}));
   if (!j.ok) throw new Error(j.description || `Telegram ${r.status}`);
@@ -285,7 +286,7 @@ const TRINTA_DIAS = 30 * 864e5;
 async function doAtalho(req, env, rota) {
   rota = decodeURIComponent(rota).replace(/[^a-z]/gi, '').toLowerCase();   /* endereço colado com crase ou espaço no fim ainda vale */
   /* anotar responde só a frase, em texto puro (até nos erros): o atalho mostra a resposta direto na notificação */
-  const json = rota === 'anotar' || rota === 'aviso' ? (o, s) => textoPuro(o.texto || o.erro, s) : (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
+  const json = rota === 'anotar' || rota === 'aviso' || rota === 'fechou' ? (o, s) => textoPuro(o.texto || o.erro, s) : (o, s) => jsonPadrao(o.erro && !o.texto ? { ...o, texto: o.erro } : o, s);
   /* colar no iPhone às vezes traz espaço, quebra de linha ou letra maiúscula: vale a chave de 64 letras que estiver no meio */
   /* a chave vem no cabeçalho Authorization ou, mais fácil de montar no iPhone, no campo "chave" do JSON */
   /* o app que manda o aviso do banco (MacroDroid, Atalhos) às vezes manda texto puro ou formulário em vez de JSON */
@@ -293,7 +294,7 @@ async function doAtalho(req, env, rota) {
   try { corpo = JSON.parse(cru) || {}; } catch { corpo = /x-www-form-urlencoded/i.test(req.headers.get('Content-Type') || '') && /(^|&)(texto|valor)=/.test(cru) ? Object.fromEntries(new URLSearchParams(cru)) : { texto: cru }; }
   if (typeof corpo !== 'object') corpo = { texto: String(corpo) };
   const achar = t => (String(t || '').toLowerCase().match(/[a-f0-9]{64}/) || [''])[0];
-  const id = await idDaChave(achar(req.headers.get('Authorization')) || achar(corpo.chave) || (rota === 'aviso' ? achar(new URL(req.url).searchParams.get('c')) : ''));
+  const id = await idDaChave(achar(req.headers.get('Authorization')) || achar(corpo.chave) || (rota === 'aviso' || rota === 'fechou' ? achar(new URL(req.url).searchParams.get('c')) : ''));
   if (!id) {
     /* diz o que chegou (nunca a chave): ajuda quem monta o atalho a achar o erro */
     const cab = req.headers.get('Authorization') || (corpo.chave ? String(corpo.chave) : '');
@@ -304,6 +305,7 @@ async function doAtalho(req, env, rota) {
   const a = await ler(env, 'a:' + id);
   if (!a?.dono) return json({ erro: ATALHO_SEM_CHAVE + ' (a chave chegou inteira, mas não está ligada: copie de novo no Tino)' }, 401);
   if (rota === 'aviso') return json({ ok: true, texto: await receberAviso(env, a, corpo) });
+  if (rota === 'fechou') return json({ ok: true, texto: await perguntar(env, a) });
   if (rota === 'categorias') return json({ cats: (a.cats || []).map(c => c.nome) });
   if (rota === 'anotar') {
     const valor = lerValor(corpo.valor);
@@ -824,6 +826,7 @@ async function botao(env, q) {
   await tg(env, 'answerCallbackQuery', { callback_query_id: q.id }).catch(() => {});
   if (!id) return;
   const [acao, alvo] = String(q.data || '').split(':');
+  if (acao === 'nada') return ehZap(chat) ? null : tg(env, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text: 'Certo, nada para anotar.' }).catch(() => {});
   if (acao === 'desfazer') { const x = (await ler(env, 'x:' + id)) || { itens: [] }; return desfazer(env, chat, id, x, alvo, q.message); }
   if (acao === 'plano') {
     const pl = await ler(env, 'pl:' + id), o = pl?.opcoes?.[+alvo], hoje = hojeBR();
@@ -961,8 +964,23 @@ async function receberAviso(env, a, corpo) {
   x.ultimo = novos.at(-1).id; await gravar(env, 'x:' + a.dono, x);
   const linha = i => i.entrada ? `Entrou ${reais(i.valor)}${i.pessoa ? ` de ${i.pessoa}` : ''}` : `${reais(i.valor)} em ${i.desc} (${cats.find(k => k.id === i.cat)?.nome || 'Outros'})`;
   /* com o Telegram ligado, a pessoa vê o que entrou e desfaz com um toque */
-  if (c?.chat && c.avisos !== false) for (const i of novos) await dizer(env, c.chat, `Anotei sozinho: ${linha(i)}.`, { disable_notification: true, reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + i.id }]] } }).catch(() => {});
+  if (c?.chat && c.avisos !== false) for (const i of novos) await dizer(env, c.chat, `Anotei sozinho: ${linha(i)}.`, { gratis: true, reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + i.id }]] } }).catch(() => {});
   return `Anotado: ${novos.map(linha).join('; ')}`;
+}
+
+/* ---------- fechou o app do banco: o bot pergunta na hora, e a pessoa responde pela própria notificação ----------
+   Abrir e fechar o banco várias vezes seguidas vale uma pergunta só. No WhatsApp cada mensagem é cobrada: menos perguntas por dia
+   e nunca pelo recado pago (gratis). */
+export const PERGUNTAS = { telegram: { espera: 2 * 60e3, dia: 40 }, zap: { espera: 20 * 60e3, dia: 4 } };
+async function perguntar(env, a, agora = Date.now()) {
+  const c = await ler(env, 'c:' + a.dono), hoje = hojeBR(agora); if (!c?.chat) return 'Falta ligar o bot: no Tino, abra Mais > Atalho e mensagens.';
+  if (!await temPlano(env, a.dono, hoje)) return SEM_PLANO;
+  const z = ehZap(c.chat), L = PERGUNTAS[z ? 'zap' : 'telegram'], u = (await ler(env, 'fe:' + a.dono)) || {}, n = u.dia === hoje ? u.n : 0;
+  if (agora - (u.em || 0) < L.espera || n >= L.dia) return 'Já perguntei agora há pouco.';
+  if (z && !await env.KV.get('zw:' + c.chat)) return 'Mande um oi para o Tino no WhatsApp: ele só pode puxar assunto até 24 horas depois da sua última mensagem.';
+  await gravar(env, 'fe:' + a.dono, { dia: hoje, n: n + 1, em: agora }, { expirationTtl: 2 * 86400 });
+  await dizer(env, c.chat, 'Fez algum Pix ou compra agora?\nMe diga quanto e no quê, por exemplo: 50 barbeiro', { gratis: true, reply_markup: { inline_keyboard: [[{ text: 'Não foi nada', callback_data: 'nada' }]] } });
+  return 'Perguntei no chat.';
 }
 
 /* ---------- de olho no euro e no dólar, para quem está juntando para uma viagem ----------

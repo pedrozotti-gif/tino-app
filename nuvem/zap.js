@@ -87,7 +87,7 @@ export async function zap(env, metodo, p) {
   if (p.reply_parameters && env.zapMsg) await env.KV.put('zp:' + p.chat_id, JSON.stringify(env.zapMsg), { expirationTtl: 3600 });
   if (await env.KV.get('zw:' + p.chat_id)) return graph(env, `${env.ZAP_ID}/messages`, montar(p));
   /* fora das 24 horas: só o modelo aprovado, e só o que vale a pena (avisinho silencioso fica para o app) */
-  if (p.disable_notification || !env.ZAP_MODELO) return null;
+  if (p.disable_notification || p.gratis || !env.ZAP_MODELO) return null;
   return graph(env, `${env.ZAP_ID}/messages`, { messaging_product: 'whatsapp', recipient_type: 'individual', to: p.chat_id.slice(1), type: 'template', template: { name: env.ZAP_MODELO, language: { code: 'pt_BR' }, components: [{ type: 'body', parameters: [{ type: 'text', text: cabe(p.nome || 'tudo bem', 40) }, { type: 'text', text: cabe(numaLinha(p.text), 800) }] }] } });
 }
 /* o áudio ou a foto que a pessoa mandou: o link dura 5 minutos e só abre com a chave */

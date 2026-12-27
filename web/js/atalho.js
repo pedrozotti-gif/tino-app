@@ -29,6 +29,8 @@ const gravarAtalho = a => localStorage.setItem(CHAVE_ATALHO, JSON.stringify(a));
 const aleatorio = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 /* o endereço que o celular chama quando chega um aviso do banco. Leva a chave que só anota */
 export const linkAviso = n => { const at = estadoAtalho(); return n?.url && at.chave ? `${n.url}/atalho/aviso?c=${at.chave}` : ''; };
+/* o que o celular chama quando a pessoa fecha o app do banco: o bot pergunta se teve gasto */
+export const linkFechou = n => linkAviso(n).replace('/atalho/aviso?', '/atalho/fechou?');
 export const atalhoLigado = () => !!estadoAtalho().chave;
 
 async function pedir(rota, corpo, chaveApp) {
@@ -66,8 +68,13 @@ export async function atualizarCats(D) {
 export async function puxarAtalho(D) {
   const at = estadoAtalho();
   if (!precisaPuxar(at, estadoBot())) return null;
+  /* o bot foi ligado depois do atalho: o atalho passa para a conta do bot, senão as perguntas e os avisos não acham o chat.
+     Primeiro muda o dono da chave, depois busca pela última vez o que ficou na caixa antiga */
+  const b = estadoBot(), mudar = !!(b.ligado && b.chave && b.chave !== at.chaveApp);
+  if (mudar) { await pedir('atalho', { apagar: at.chaveId }, at.chaveApp); await pedir('atalho', { chaveId: at.chaveId, cats: catsParaAtalho(D) }, b.chave); }
   const r = await pedir('caixa', {}, at.chaveApp);
   const m = mesclarCaixa(D, r.caixa);
   if (m.vistos.length) await pedir('caixa', { vistos: m.vistos }, at.chaveApp);
+  if (mudar) gravarAtalho({ ...estadoAtalho(), chaveApp: b.chave });
   return { novos: m.novos, avisos: m.avisos };
 }

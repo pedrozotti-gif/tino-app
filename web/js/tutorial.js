@@ -27,7 +27,7 @@ const PASSOS = {
     { s: '.rc-ac a', t: 'Cobrar sem climão', x: 'Uma mensagem de cobrança já escrita.', f: 'Toque em "Cobrar no WhatsApp", escolha a pessoa e envie. O Tino não manda nada sozinho.' },
   ],
   dois: [
-    { s: '.dois-inicio, .dois-heroi', t: 'A casa de vocês', x: 'Casal ou família vê junto só o que é da casa. Renda, saldo e os outros gastos continuam só seus.', f: 'Toque em "Criar e convidar" e mande o link para a outra pessoa.' },
+    { s: '.dois-inicio, .dois-heroi', t: 'A casa de vocês', x: 'Casal ou família vê junto só o que é da casa. Renda, saldo e os outros gastos continuam só seus.', f: 'Escolha casal, família ou apê, toque em "Começar" e mande o link para a outra pessoa.' },
     { s: '.dois-passa', t: 'Quem passa para quem', x: 'O Tino soma o que cada um pagou e faz o acerto.', f: 'Quando passarem o dinheiro, toque em "Acertado".' },
   ],
   mais: [

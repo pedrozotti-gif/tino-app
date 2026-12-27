@@ -232,20 +232,29 @@ function secaoAtalho(ios) {
 /* o aviso do banco entra sozinho: um link com a chave que só anota, chamado pelo próprio celular */
 function avisoSozinho() {
   if (!NUVEM) return ''; const at = AT.estadoAtalho(), ios = /iphone|ipad|ipod/i.test(navigator.userAgent), and = /android/i.test(navigator.userAgent), passo = (n, t) => `<li><b>${n}</b><span>${t}</span></li>`;
-  if (!at.chave && !ios && !and) return `<p class="muted au-obs">${ic('info', 16)}Para deixar no automático, abra o Tino no celular em que chegam os avisos.</p>`;
+  const bot = BOT.estadoBot().ligado;
+  if (!at.chave && !ios && !and && !bot) return `<p class="muted au-obs">${ic('info', 16)}Para deixar no automático, abra o Tino no celular em que chegam os avisos.</p>`;
   if (!at.chave) return `<div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="av-ligar" ${AT_OCUPADO ? 'disabled aria-busy="true"' : ''}>${ic('raio', 18)}${AT_OCUPADO ? 'Ligando…' : 'Deixar no automático'}</button></div><p class="muted au-obs">${ic('cadeado', 16)}O aviso é lido e descartado na hora. Ficam só o valor, o lugar e o dia, até o Tino buscar. Mensagem com código ou senha é descartada.</p>`;
   const deu = S.D.lancamentos.some(l => l.origem === 'aviso' && /^av/.test(l.id));
   const gi = `<ol class="au-passos">${passo(1, 'No app <b>Atalhos</b>, abra <b>Automação</b>, toque em <b>+</b> e escolha <b>Transação</b>. Marque os seus cartões e <b>Executar Imediatamente</b>.')}${passo(2, 'Crie um atalho em branco, procure a ação <b>Obter Conteúdo de URL</b> e cole o link no campo da URL.')}${passo(3, 'Abra as opções da ação. Em <b>Método</b>, escolha <b>POST</b>. Em <b>Corpo</b>, <b>JSON</b>.')}${passo(4, 'Adicione três campos de texto: <b>valor</b>, <b>lugar</b> e <b>cartao</b>. Em cada um, escolha <b>Entrada do Atalho</b> e depois <b>Valor</b>, <b>Comerciante</b> e <b>Cartão ou Passe</b>.')}</ol>
     <p class="muted">O banco manda SMS? Crie outra automação, de <b>Mensagem</b>, que contenha <b>R$</b>. Use a mesma ação e o mesmo link, com um campo só: <b>texto</b>, com a <b>Mensagem</b>.</p><p class="muted au-obs">${ic('info', 16)}O iPhone não deixa ler a notificação de outros apps. Por isso, compra pela internet só entra por SMS, foto ou extrato.</p>`;
   const ga = `<ol class="au-passos">${passo(1, 'Instale o <b>MacroDroid</b> na Play Store e crie uma macro.')}${passo(2, 'No gatilho, escolha <b>Notificação recebida</b> e marque <b>só os apps dos seus bancos</b>.')}${passo(3, 'Na ação, escolha <b>Requisição HTTP</b>, método <b>POST</b>, e cole o link.')}${passo(4, 'No corpo da requisição, use o botão de variáveis para pôr o <b>título</b> e o <b>texto da notificação</b>. Salve e ligue a macro.')}</ol>`;
+  /* fechou o banco: vale para qualquer banco, uma automação só */
+  const fechou = `<details class="au-det"><summary>${ic('sino', 16)}Me perguntar quando eu fechar o banco</summary>
+      <p class="muted">Você faz um Pix, fecha o app do banco e o Tino pergunta na hora o que foi. É só responder pela notificação.</p>
+      ${bot ? '' : `<p class="muted au-obs">${ic('info', 16)}Precisa do bot ligado neste aparelho, na parte de cima desta tela.</p>`}
+      <div class="au-botoes"><button type="button" class="btn" data-acao="av-fechou">${ic('copiar', 18)}Copiar o link da pergunta</button></div>
+      ${and ? '' : `<p class="rotulo">No iPhone</p><ol class="au-passos">${passo(1, 'No app <b>Atalhos</b>, abra <b>Automação</b>, toque em <b>+</b> e escolha <b>App</b>.')}${passo(2, 'Marque os seus bancos, por exemplo o <b>Nubank</b>. Deixe só <b>É Fechado</b> e escolha <b>Executar Imediatamente</b>.')}${passo(3, 'Crie um atalho em branco, procure <b>Obter Conteúdo de URL</b> e cole o link no campo da URL. Mais nada.')}</ol>`}
+      ${ios ? '' : `<p class="rotulo">No Android</p><ol class="au-passos">${passo(1, 'No <b>MacroDroid</b>, crie uma macro com o gatilho <b>Aplicativo aberto/fechado</b>, opção <b>fechado</b>, e marque os seus bancos.')}${passo(2, 'Na ação, escolha <b>Requisição HTTP</b>, método <b>GET</b>, e cole o link.')}</ol>`}</details>`;
   return `<p>${deu ? `<span class="au-tag on">${ic('ok', 14)}Funcionando</span>` : `<span class="au-tag">Falta configurar o celular</span>`}</p>
       <div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="av-link">${ic('copiar', 18)}Copiar o meu link</button></div>
       ${and ? '' : `<details class="au-det" ${ios && !deu ? 'open' : ''}><summary>${ic('celular', 16)}Configurar no iPhone</summary>${gi}</details>`}
       ${ios ? '' : `<details class="au-det" ${and && !deu ? 'open' : ''}><summary>${ic('celular', 16)}Configurar no Android</summary>${ga}</details>`}
+      ${fechou}
       <p class="muted au-obs">${ic('cadeado', 16)}<span>O link é só seu e só consegue anotar. ${and ? 'Alguém viu? <button type="button" class="link" data-acao="at-trocar">Troque a chave</button> ou <button type="button" class="link" data-acao="at-desligar">desligue</button>.' : 'Alguém viu? Troque a chave na parte do atalho.'}</span></p>`;
 }
-export function avLink() {
-  const t = AT.linkAviso(NUVEM); if (!t) return;
+export function avLink(fechou = false) {
+  const t = fechou ? AT.linkFechou(NUVEM) : AT.linkAviso(NUVEM); if (!t) return;
   navigator.clipboard?.writeText(t).then(() => toast('Link copiado. Cole na automação do celular.', 'ok'), () => toast('O navegador não deixou copiar. Toque de novo.', 'erro'));
 }
 const naTelaAtalho = () => !!document.getElementById('hAuAt');
