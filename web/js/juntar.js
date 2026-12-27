@@ -1,13 +1,31 @@
 /* As contas da tela Hoje sobre guardar: a meta de agora, a semana e em quanto tempo chega. Só contas, sem tela (testes/juntar.test.mjs). */
 import { diaMais } from './dia.js';
+import { aporteDoMes, mesDe } from './calculos.js';
+import { guardadoNoMes } from './gastos.js';
 
 const cent = v => Math.round(v * 100) / 100;
 const LETRAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
+/* o extrato mostrou dinheiro guardado neste mês que não está no total da Carteira. O Tino pergunta de quem é, em vez de mostrar
+   um mês maior que o total. null = nada a perguntar, ou a pessoa já respondeu sobre este valor */
+export const doExtrato = m => String(m.id).startsWith('ext-');
+export const marcaExtrato = (mes, valor) => `${mes}:${valor.toFixed(2)}`;
+export function foraDoTotal(D, hoje) {
+  const mes = mesDe(hoje), { L, total } = guardadoNoMes(D, mes), valor = cent(total - Math.max(0, aporteDoMes(D, mes)));
+  if (valor < 1 || D.vistos?.extrato === marcaExtrato(mes, valor)) return null;
+  const G = new Map(); L.forEach(g => { const k = g.caixinha ? 'Caixinha do banco' : g.desc; G.set(k, cent((G.get(k) || 0) + g.valor - (g.fora || 0))); });
+  return { mes, valor, total, onde: [...G].filter(([, v]) => v > .5).sort((a, b) => b[1] - a[1]).map(([nome, v]) => ({ nome, v })) };
+}
+/* essa parte é de outra pessoa ou já foi gasta: sai do guardado do mês, começando pelos maiores depósitos */
+export function tirarDoGuardado(D, mes, v) {
+  let r = cent(v); const livre = g => cent(g.valor - (g.fora || 0));
+  for (const g of guardadoNoMes(D, mes).L.filter(g => livre(g) > 0).sort((a, b) => livre(b) - livre(a))) { if (r < .005) break; const q = Math.min(r, livre(g)); g.fora = cent((g.fora || 0) + q); r = cent(r - q); }
+}
+
 /* quanto foi guardado num dia: o que a pessoa registrou ou o que o extrato mostrou, o maior, para não contar duas vezes */
 export function guardadoNoDia(D, dia) {
-  const mao = (D.movimentos || []).filter(m => m.data === dia && !m.inicial).reduce((t, m) => t + (m.tipo === 'compra' ? m.valor : m.tipo === 'venda' ? -m.valor : 0), 0);
-  const ext = (D.guardados || []).filter(g => g.data === dia && !g.nada).reduce((t, g) => t + g.valor, 0);
+  const mao = (D.movimentos || []).filter(m => m.data === dia && !m.inicial && !doExtrato(m)).reduce((t, m) => t + (m.tipo === 'compra' ? m.valor : m.tipo === 'venda' ? -m.valor : 0), 0);
+  const ext = (D.guardados || []).filter(g => g.data === dia && !g.nada && !(g.caixinha && D.caixinha === 'dia')).reduce((t, g) => t + g.valor - (g.fora || 0), 0);
   return cent(Math.max(0, mao, ext));
 }
 /* os últimos 7 dias, de hoje para trás */

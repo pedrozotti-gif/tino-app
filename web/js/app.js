@@ -202,6 +202,7 @@ const ACOES = {
   'abrir-mes': b => { M.largarFechar(); app.irPara('fechar', b.dataset.mes); },
   'abrir-orcamento': () => F.abrirOrcamento(), 'orc-novo': () => F.mexerOrcamento('novo'), 'orc-tira': b => F.mexerOrcamento('tira', +b.dataset.i),
   'guardei': b => guardei(b.dataset.para, +b.dataset.valor) || toast('Não achei onde registrar. Abra Meu plano e salve de novo.', 'erro'),
+  'ext-somar': () => H.extSomar(), 'ext-parte': () => H.extParte(), 'ext-nao': () => H.extNao(), 'ext-tem': () => H.extTem(),
   'guardar-tino': () => H.guardarTino(), 'tino-toque': () => H.guardarTino(), 'guardar-mudar': b => H.guardarMudar(b), 'guardar-valor': b => H.guardarValor(b), 'guardar-passei': () => H.guardarPassei(), 'guardar-desfazer': () => H.guardarDesfazer(),
   'quitei': b => pedirDeNovo(b, 'quitei', 'Quitou mesmo?') && mudou('Parabéns! Agora o plano segue para a reserva.', () => { S.D.guia.divida = 'nao'; S.D.guia.ritmo ||= 'forte'; S.D.dividas.forEach(d => { d.quitada ||= hojeISO(); }); }),
   'boleto-novo': () => Q.abrirBoleto(), 'boleto-copiar': b => Q.copiarCodigo(b.dataset.id), 'conta-nova': () => Q.abrirConta(), 'conta-editar': b => Q.abrirConta(b.dataset.id), 'conta-apagar': b => Q.apagarConta(b.dataset.id), 'contas-achadas': () => Q.abrirAchadas(), 'saldo-conta': () => Q.abrirSaldo(),
@@ -250,7 +251,7 @@ document.addEventListener('submit', ev => {
     if (S.D.acompanhar.length >= 30) return toast('O limite é de 30 códigos.', 'erro');
     mudou(`Acompanhando ${c}.`, () => S.D.acompanhar.push(c)); app.atualizarMercado(); return;
   }
-  (MP.ENVIOS[f.dataset.form] || CC.ENVIOS[f.dataset.form] || DO.ENVIOS[f.dataset.form] || DS.ENVIOS[f.dataset.form] || BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
+  (H.ENVIOS[f.dataset.form] || MP.ENVIOS[f.dataset.form] || CC.ENVIOS[f.dataset.form] || DO.ENVIOS[f.dataset.form] || DS.ENVIOS[f.dataset.form] || BK.ENVIOS[f.dataset.form] || VI.ENVIOS[f.dataset.form] || E.ENVIOS[f.dataset.form] || Q.ENVIOS[f.dataset.form] || V.ENVIOS[f.dataset.form] || B.ENVIOS[f.dataset.form] || A.ENVIOS[f.dataset.form] || AU.ENVIOS[f.dataset.form] || R.ENVIOS[f.dataset.form] || F.ENVIOS[f.dataset.form])?.(f);
 });
 document.addEventListener('input', ev => {
   const t = ev.target;

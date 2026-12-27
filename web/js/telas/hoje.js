@@ -2,14 +2,14 @@
    a conta inteira abre ao tocar nele. Depois vêm o próximo passo e os lembretes. As contas ficam em dia.js e juntar.js; o desenho, em tino.js. */
 import { temNuvem } from './backup.js';
 import { cofreLigado } from '../cofre.js';
-import { ic, esc, fmt0, nomeMes, cap, saudacao, plural, MESES, novoId } from '../util.js';
+import { ic, esc, fmt, fmt0, nomeMes, cap, saudacao, plural, MESES, novoId, campo, valorInput, parseValor, toast } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO, mesDe, addMes, diasEntre, mesParaFechar, registroDe } from '../calculos.js';
 import { topo, minhaCarteira, abrirDialogo, mudou, app } from '../nucleo.js';
 import { palcoTino, montarTino, soltarMoeda, maisUm, tiraMoeda, festa, diz } from '../tino.js';
-import { semanaGuardando, metaDeAgora, chegaEm, proximaConta } from '../juntar.js';
+import { semanaGuardando, metaDeAgora, chegaEm, proximaConta, foraDoTotal, marcaExtrato } from '../juntar.js';
 import { lacuna, previsao, vazamentos } from '../dores.js';
-import { planoVivo, metaDoGuia, guardarNoTino, tirarDoTino } from '../guia.js';
+import { planoVivo, metaDoGuia, guardarNoTino, tirarDoTino, acertarExtrato } from '../guia.js';
 import { mesNoVermelho } from './plano.js';
 import { rotuloFechar } from './fechar.js';
 import { avisos } from './painel.js';
@@ -48,7 +48,7 @@ function palco(cab, M) {
   const ritmo = meta ? `<b>${fmt0(valor)} por dia</b> e você chega em <b>${chega}</b>` : p ? 'Bora escolher a próxima? <button type="button" class="hj-lk" data-acao="nova-meta">Criar meta</button>' : 'Quer saber em quanto tempo chega? <button type="button" class="hj-lk" data-ir="plano">Montar meu plano</button>';
   const passar = +S.D.vistos.passar || 0, podeDesfazer = ultimos.length && S.D.movimentos.some(m => m.id === ultimos[ultimos.length - 1].id);
   return `<section class="hj-cena${vazio ? ' hj-vazio' : ''}" aria-label="Guardar no Tino" style="--n:${meta ? meta.f : p ? 1 : 0}">${cab}
-    <div class="hj-val"><p>${vazio ? 'Seu cofre tá pronto' : 'Você já guardou'}</p><strong>${vazio ? `Bora guardar os primeiros ${fmt0(valor)}?` : `<span class="m" id="hjTotal">${fmt0(total)}</span>`}</strong>${vazio ? '' : `<em>${M.guardou > .5 ? `<span class="m">+ ${fmt0(M.guardou)}</span> em ${nomeMes(M.mes)}` : `${cap(nomeMes(M.mes))} começa agora`}</em>`}</div>
+    <div class="hj-val"><p>${vazio ? 'Seu cofre tá pronto' : 'Você já guardou'}</p><strong>${vazio ? `Bora guardar os primeiros ${fmt0(valor)}?` : `<span class="m" id="hjTotal">${fmt0(total)}</span>`}</strong>${vazio ? '' : `<em>${M.noTotal > .5 ? `<span class="m">+ ${fmt0(M.noTotal)}</span> em ${nomeMes(M.mes)}` : `${cap(nomeMes(M.mes))} começa agora`}</em>`}</div>
     ${palcoTino(fala || (vazio ? 'Tô com fome' : 'Bora mais uma?'), `Guardar ${fmt0(valor)} no Tino`)}
     <p class="hj-meta"><span>${nome}</span><b>${lado}</b></p><div class="hj-barra" ${meta ? `role="img" aria-label="${Math.floor(meta.f * 100)}% de ${nome}"` : 'aria-hidden="true"'}><i></i></div><p class="hj-ritmo">${ritmo}</p>
     <div class="hj-acao"><button type="button" class="hj-guardar" data-acao="guardar-tino">Guardar ${fmt0(valor)}</button><button type="button" class="hj-mudar" data-acao="guardar-mudar" aria-expanded="${abertoV}" aria-controls="hjVals">Mudar</button></div>
@@ -78,6 +78,26 @@ export function guardarMudar(b) { abertoV = !abertoV; document.querySelector('#h
 export function guardarValor(b) { valor = +b.dataset.id; abertoV = false; try { localStorage.setItem(CHAVE_V, String(valor)); } catch (e) { /* vale só agora */ } app.redesenhar(); document.querySelector('.hj-guardar')?.focus({ preventScroll: true }); }
 /* chamado depois de desenhar: liga o Tino. animar = acabou de chegar na tela */
 export function depoisHoje(animar) { if (animar) fala = ''; const { total, p, meta } = dadosPalco(); montarTino(meta ? meta.f : p ? 1 : .15, total < .005); }
+
+/* ---------- o extrato mostrou dinheiro guardado que não está no total: um toque resolve ---------- */
+function cartaoExtrato(X) {
+  if (!X) return '';
+  const jaTem = (minhaCarteira().total || 0) >= X.valor - .005;
+  return `<section class="card conferir" aria-labelledby="hExt"><div class="conf-cab"><div><h2 id="hExt">Esse dinheiro guardado é seu?</h2><p class="muted">O extrato mostra ${M0(X.total)} guardados em ${nomeMes(X.mes)}${X.total - X.valor > .5 ? `. Desses, ${M0(X.valor)} ainda não estão no seu total.` : ', que ainda não estão no seu total.'}</p></div></div>
+    ${X.onde.length ? `<ul class="conf-lista">${X.onde.slice(0, 3).map(o => `<li><div class="conf-txt"><strong>${esc(o.nome)}</strong></div><span class="m conf-v">${fmt0(o.v)}</span></li>`).join('')}</ul>` : ''}
+    <div class="conf-ac ext-ac"><button type="button" class="btn btn-primario" data-acao="ext-somar">${ic('ok', 18)}É meu, pode somar</button><button type="button" class="btn" data-acao="ext-parte">Só uma parte</button>${jaTem ? '<button type="button" class="btn btn-fantasma" data-acao="ext-tem">Já está no total</button>' : '<button type="button" class="btn btn-fantasma" data-acao="ext-nao">Não é meu</button>'}</div></section>`;
+}
+const doExt = f => { const X = foraDoTotal(S.D, hojeISO()); if (X) f(X); };
+export const extSomar = () => doExt(X => acertarExtrato(X, X.valor));
+export const extNao = () => doExt(X => acertarExtrato(X, 0));
+export const extTem = () => doExt(X => mudou('Combinado: o total fica como está.', () => { S.D.vistos.extrato = marcaExtrato(X.mes, X.valor); }));
+export const extParte = () => doExt(X => abrirDialogo('Quanto disso é seu?', `${fmt(X.valor)} do extrato ainda não estão no seu total.`, `<form data-form="ext-parte" novalidate>${campo({ id: 'ext-valor', rotulo: 'É meu e está guardado', tipo: 'dinheiro', valor: valorInput(X.valor), dica: 'Deixe de fora o que é de outra pessoa e o que você já gastou. Se nada for seu, digite 0.' })}
+    <div class="dlg-rodape"><button type="submit" class="btn btn-primario">Salvar</button></div></form>`));
+export const ENVIOS = { 'ext-parte': f => doExt(X => {
+  const t = f.querySelector('#ext-valor').value.trim(), v = parseValor(t);
+  if (!t || !(v >= 0)) return toast('Digite um valor, como 150 ou 150,50.', 'erro'); if (v > X.valor + .005) return toast(`O máximo aqui é ${fmt(X.valor)}, o que falta no total.`, 'erro');
+  acertarExtrato(X, Math.round(v * 100) / 100);
+}) };
 
 /* ---------- o dia e a próxima conta, lado a lado ---------- */
 const traco = (f, cls = '') => `<span class="hj-tk ${cls}"><i style="width:${Math.round(Math.max(0, Math.min(1, f)) * 100)}%"></i></span>`;
@@ -183,11 +203,12 @@ export function vHoje() {
   const aviso = cartaoLacuna(h) || cartaoConferir() || cartaoPrevisao(h, true) || cartaoVazou(h) || cartaoSalario(h);
   /* o cabeçalho entra no palco; o aviso do exemplo fica logo abaixo dele */
   const cab = topo(saudacao() + (n ? `, ${esc(n)}` : ''), quando, seloOfensiva(O)), corte = cab.indexOf('<div class="aviso-topo'), [alto, ex] = corte < 0 ? [cab, ''] : [cab.slice(0, corte), cab.slice(corte)];
-  const M = mesEmNumeros(D, h);
+  const M = mesEmNumeros(D, h), X = foraDoTotal(D, h); M.noTotal = X ? Math.max(0, M.guardou - X.valor) : M.guardou;
   /* esquerda: guardar, o dia e o que fazer agora. Direita: a semana, o mês, a nota e os lembretes */
   return `<div class="hoje hoje-2col entrar"><div class="hoje-col">
     ${palco(alto, M)}
     ${ex}
+    ${cartaoExtrato(X)}
     ${blocoDia(P, h)}
     ${cartaoConectar(h)}
     ${aviso}

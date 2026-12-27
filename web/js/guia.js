@@ -6,6 +6,7 @@ import { situacaoDividas, abertas } from './dividas.js';
 import { distribuir, divisaoValida, hojeISO, mesDe, diasEntre, emOrdem, sequencia, valorDaMeta } from './calculos.js';
 import { minhaCarteira, mudou } from './nucleo.js';
 import { novoId, semAcento, fmt, fmt0, mesLabel, plural } from './util.js';
+import { tirarDoGuardado } from './juntar.js';
 
 const mesAtual = () => mesDe(hojeISO());
 export const metaDoGuia = () => S.D.metas.find(m => m.id === S.D.guia?.meta) || null;
@@ -99,11 +100,22 @@ export function guardei(destino, valor) {
 /* a tela Hoje: guarda um valor rápido na meta de agora. Sem plano ainda, vai para a Reserva (criada na hora).
    Vários toques no mesmo dia viram um registro só, para a Carteira não encher de linhas. aoGravar recebe o id do registro, antes de redesenhar */
 const NOTA_TINO = 'Guardado na tela Hoje';
+function ondeGuardar(destino) {
+  const D = S.D, classe = D.guia?.[destino] || D.guia?.reserva || classeReserva()?.id || lugar('Reserva', null, {});
+  let a = ondeRegistrar(classe); if (!a) D.ativos.push(a = { id: novoId(), nome: 'Minha reserva', classe, instituicao: '', modo: 'valor' });
+  return a;
+}
+/* o extrato mostrou x.valor guardado fora do total: 'meu' entra na Carteira, o resto deixa de contar no mês */
+export function acertarExtrato(x, meu) {
+  mudou(meu > 0 ? `${fmt(meu)} no seu total.` : 'Combinado: não conta como guardado.', () => {
+    const D = S.D; if (x.valor - meu > .005) tirarDoGuardado(D, x.mes, x.valor - meu);
+    if (meu > 0) D.movimentos.push({ id: 'ext-' + novoId(), ativo: ondeGuardar('reserva').id, data: hojeISO(), tipo: 'compra', valor: meu, nota: 'Veio do extrato' });
+  }, { desdeMes: x.mes });
+}
 export function guardarNoTino(v, destino = 'reserva', aoGravar = () => {}) {
   if (!(v > 0)) return;
   mudou('', () => {
-    const D = S.D, classe = D.guia?.[destino] || D.guia?.reserva || classeReserva()?.id || lugar('Reserva', null, {});
-    let a = ondeRegistrar(classe); if (!a) D.ativos.push(a = { id: novoId(), nome: 'Minha reserva', classe, instituicao: '', modo: 'valor' });
+    const D = S.D, a = ondeGuardar(destino);
     let m = D.movimentos.find(x => x.ativo === a.id && x.data === hojeISO() && x.tipo === 'compra' && x.nota === NOTA_TINO);
     if (m) m.valor = Math.round((m.valor + v) * 100) / 100; else D.movimentos.push(m = { id: novoId(), ativo: a.id, data: hojeISO(), tipo: 'compra', valor: v, nota: NOTA_TINO });
     D.vistos.passar = String(Math.round(((+D.vistos.passar || 0) + v) * 100) / 100); aoGravar(m.id);

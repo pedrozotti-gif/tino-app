@@ -349,7 +349,7 @@ export function separarPix(D, idPix) {
 
 /* o que foi para investimento ou outra conta da pessoa no mês, já descontado o que voltou */
 /* a caixinha conta como guardado, a não ser que a pessoa tenha dito que é dinheiro do dia a dia */
-export const guardadoNoMes = (D, mes) => { const L = D.guardados.filter(g => !g.nada && !(g.caixinha && D.caixinha === 'dia') && mesDe(g.data) === mes); return { L, total: cent(soma(L.map(g => g.valor))) }; };
+export const guardadoNoMes = (D, mes) => { const L = D.guardados.filter(g => !g.nada && !(g.caixinha && D.caixinha === 'dia') && mesDe(g.data) === mes); return { L, total: cent(soma(L.map(g => g.valor - (g.fora || 0)))) }; };   // fora = a parte que a pessoa disse que não é dela
 /* quanto dá por mês, em cada categoria, para preencher as respostas com o extrato */
 export function mediaMensal(lanc, entradas = []) {
   if (!lanc.length) return {};

@@ -24,8 +24,8 @@ const temCat = (D, d, cat) => (D.lancamentos || []).some(l => l.data === d && l.
 const limiteEm = (D, dia) => poteDoDia(D, dia).limDia;
 function maiorSeguida(dias, ok) { let m = 0, a = 0; for (const d of dias) { a = ok(d) ? a + 1 : 0; m = Math.max(m, a); } return m; }
 function guardouEm(D, d) {
-  return (D.movimentos || []).some(m => m.data === d && m.tipo === 'compra' && !m.inicial)
-    || (D.guardados || []).some(g => g.data === d && g.valor > 0 && !g.nada)
+  return (D.movimentos || []).some(m => m.data === d && m.tipo === 'compra' && !m.inicial && !String(m.id).startsWith('ext-'))
+    || (D.guardados || []).some(g => g.data === d && g.valor - (g.fora || 0) > 0 && !g.nada)
     || (D.desejos || []).some(w => w.ult === d);
 }
 
