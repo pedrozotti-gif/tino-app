@@ -22,19 +22,25 @@ function novo(mes) {
   const D = S.D, r = registroDe(D, mes), ant = D.meses.filter(m => m.mes < mes).at(-1);
   return { mes, editando: !!r, pendente: !!r?.pendente, renda: r ? r.renda : D.guia?.renda ?? ant?.renda ?? null, extra: r?.extra || Math.round(100 * soma((D.entradas || []).filter(e => e.tipo && e.tipo !== 'pessoa' && mesDe(e.data) === mes).map(e => e.valor)) + 100 * pixPessoas(D, mes).sobra) / 100 || null, divida: r?.divida || null, gastos: r && Object.keys(r.gastos).length ? { ...r.gastos } : somaPorCategoria(D, mes), nota: r?.nota || '', novos: {}, qtds: {}, saldos: {} };
 }
+/* Mês que já acabou e já tem o que mostrar: abre direto no resumo pronto, e a pessoa só confirma ou muda uma parte */
+function comecar(mes) {
+  R = novo(mes);
+  R.rapido = mes < atual() && (!R.editando || R.pendente) && R.renda != null && (Object.keys(R.gastos).length > 0 || aporteDoMes(S.D, mes) > 0);
+  passo = R.rapido ? 4 : R.pendente ? 3 : 1;
+}
 export const largarFechar = () => { R = null; passo = 1; };
 export function vFechar(arg) {
-  if (!R || (mesOk(arg) && R.mes !== arg)) { R = novo(mesOk(arg) && arg <= atual() ? arg : mesParaFechar(S.D, hojeISO())); passo = R.pendente ? 3 : 1; }
+  if (!R || (mesOk(arg) && R.mes !== arg)) comecar(mesOk(arg) && arg <= atual() ? arg : mesParaFechar(S.D, hojeISO()));
   const n = nomeMes(R.mes);
-  return `${topo(`Fechar <em>${n}</em>`, R.pendente ? `O que você guardou em ${n} já está salvo. Falta só lançar os gastos.` : R.editando ? `${mesLabel(R.mes)} já foi fechado. Mude o que precisar.` : 'Quatro passos curtos: o que entrou, o que guardou e o que gastou.')}
-  <div class="grid fechar"><section class="card s8" aria-label="Passo ${passo} de 4: ${PASSOS[passo - 1]}">
-    <ol class="passos">${PASSOS.map((p, i) => `<li class="${i + 1 < passo ? 'feito' : i + 1 === passo ? 'atual' : ''}"><div class="tr"><span></span></div><button type="button" data-acao="f-passo" data-i="${i + 1}" ${i + 1 > passo ? 'disabled' : ''} ${i + 1 === passo ? 'aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="rot-passo">${p}</span></button></li>`).join('')}</ol>
-    <p class="passo-movel" aria-hidden="true">Passo ${passo} de 4: ${PASSOS[passo - 1]}</p>
+  return `${topo(`Fechar <em>${n}</em>`, R.rapido ? 'O resumo já está pronto. Confira e salve.' : R.pendente ? `O que você guardou em ${n} já está salvo. Falta só lançar os gastos.` : R.editando ? `${mesLabel(R.mes)} já foi fechado. Mude o que precisar.` : 'Quatro passos curtos: o que entrou, o que guardou e o que gastou.')}
+  <div class="grid fechar"><section class="card s8" aria-label="${R.rapido ? PASSOS[passo - 1] : `Passo ${passo} de 4: ${PASSOS[passo - 1]}`}">
+    ${R.rapido ? '' : `<ol class="passos">${PASSOS.map((p, i) => `<li class="${i + 1 < passo ? 'feito' : i + 1 === passo ? 'atual' : ''}"><div class="tr"><span></span></div><button type="button" data-acao="f-passo" data-i="${i + 1}" ${i + 1 > passo ? 'disabled' : ''} ${i + 1 === passo ? 'aria-current="step"' : ''}><span class="n">${i + 1}</span><span class="rot-passo">${p}</span></button></li>`).join('')}</ol>
+    <p class="passo-movel" aria-hidden="true">Passo ${passo} de 4: ${PASSOS[passo - 1]}</p>`}
     <form class="etapa" id="formFechar" data-form="fechar" novalidate>${[ganhos, guardado, gastos, revisao][passo - 1]()}${rodape()}</form></section>
     <aside class="card s4 lateral cartao-roxo lado-meta" id="ladoFechar" aria-label="Resumo do mês">${lado()}</aside></div>`;
 }
-const rodape = () => `<div class="etapa-rodape"><div>${passo > 1 ? `<button type="button" class="btn btn-ghost" data-acao="f-passo" data-i="${passo - 1}">${ic('voltar', 18)}Voltar</button>` : '<button type="button" class="btn btn-ghost" data-ir="painel">Cancelar</button>'}</div>
-  <div class="rod-dir">${passo === 4 && R.editando ? `<button type="button" class="btn btn-perigo" data-acao="f-apagar">${ic('lixo', 18)}Apagar este fechamento</button>` : ''}${passo === 3 && R.mes === atual() ? `<button type="button" class="btn" data-acao="f-depois">Lançar no fim do mês</button>` : ''}<button type="submit" class="btn btn-primario">${passo === 4 ? `${ic('ok', 18)}Salvar o mês` : `Continuar ${ic('seta', 18)}`}</button></div></div>`;
+const rodape = () => `<div class="etapa-rodape"><div>${R.rapido && passo < 4 ? '' : passo > 1 && !R.rapido ? `<button type="button" class="btn btn-ghost" data-acao="f-passo" data-i="${passo - 1}">${ic('voltar', 18)}Voltar</button>` : '<button type="button" class="btn btn-ghost" data-ir="painel">Cancelar</button>'}</div>
+  <div class="rod-dir">${passo === 4 && R.editando ? `<button type="button" class="btn btn-perigo" data-acao="f-apagar">${ic('lixo', 18)}Apagar este fechamento</button>` : ''}${passo === 3 && R.mes === atual() ? `<button type="button" class="btn" data-acao="f-depois">Lançar no fim do mês</button>` : ''}<button type="submit" class="btn btn-primario">${passo === 4 ? `${ic('ok', 18)}Salvar o mês` : R.rapido ? 'Voltar ao resumo' : `Continuar ${ic('seta', 18)}`}</button></div></div>`;
 
 /* ---------- os quatro passos ---------- */
 function ganhos() {
@@ -73,8 +79,9 @@ function gastos() {
 }
 function revisao() {
   const r = resumo(), n = nomeMes(R.mes), L = S.D.ativos.filter(a => R.novos[a.id] > 0);
-  return `<h2>Tudo certo?</h2><p class="muted">Confira ${mesLabel(R.mes).toLowerCase()} antes de salvar.</p>
-    <div class="resumo-final">${[['Ganhou', r.renda, ''], ['Gastou', r.gastos, ''], [r.divida ? 'Guardou e quitou' : 'Guardou', r.guardado, 'ac'], ['Ficou na conta', r.sobra, r.sobra < -.5 ? 'neg' : '']].map(([t, v, c]) => `<div class="card"><span class="rotulo">${t}</span><div class="v m ${c}">${v == null ? '—' : fmt0(v)}</div></div>`).join('')}</div>
+  const muda = [1, 3, 2], bt = i => R.rapido && muda[i] ? `<button type="button" class="link" data-acao="f-passo" data-i="${muda[i]}" aria-label="Mudar: ${PASSOS[muda[i] - 1].toLowerCase()}">Mudar</button>` : '';
+  return `<h2>${R.rapido ? 'É isso mesmo?' : 'Tudo certo?'}</h2><p class="muted">${R.rapido ? `A gente juntou o que você já registrou em ${n}. Faltou alguma coisa? Toque em "Mudar".` : `Confira ${mesLabel(R.mes).toLowerCase()} antes de salvar.`}</p>
+    <div class="resumo-final">${[['Ganhou', r.renda, ''], ['Gastou', r.gastos, ''], [r.divida ? 'Guardou e quitou' : 'Guardou', r.guardado, 'ac'], ['Ficou na conta', r.sobra, r.sobra < -.5 ? 'neg' : '']].map(([t, v, c], i) => `<div class="card"><span class="rotulo">${t}</span><div class="v m ${c}">${v == null ? '—' : fmt0(v)}</div>${bt(i)}</div>`).join('')}</div>
     ${r.meta > 0 ? `<div class="status-meta ${r.ok ? 'ok' : 'falta'}">${ic(r.ok ? 'ok' : 'aviso', 20)}<span>${r.ok ? `Meta batida!${r.taxa ? ` Você guardou ${fmtPp(r.taxa * 100)} do que ganhou.` : ''}` : `Faltaram ${fmt(r.meta - r.guardado)} para a meta de ${fmt(r.meta)}. Acontece: o mês que vem é outro.`}</span></div>` : ''}
     ${r.sobra < -.5 ? `<div class="status-meta falta">${ic('alerta', 20)}<span>Gastos e guardado passam o que entrou em ${fmt(-r.sobra)}. Vale voltar e conferir.</span></div>` : ''}
     ${r.gastos == null ? `<p class="muted pequeno">Sem os gastos, o Tino não calcula quanto ficou na conta. Dá para lançar depois.</p>` : ''}
@@ -116,10 +123,11 @@ function conferir() {
 export function seguirFechar() {
   if (!conferir()) return false;
   if (passo === 4) { salvarMes(false); return false; }
+  if (R.rapido) { passo = 4; return true; }
   passo++; return true;
 }
 export function irPasso(i) { if (i < passo) passo = i; return true; }
-export function trocarMes(m) { R = novo(m); passo = R.pendente ? 3 : 1; }
+export function trocarMes(m) { comecar(m); }
 export function usarSugestao() {
   const r = resumo(), s = dividirEntreAtivos(Math.max(0, r.meta - r.guardado), minhaCarteira()).ativos;
   Object.entries(s).forEach(([id, v]) => { R.novos[id] = Math.round(((R.novos[id] || 0) + v) * 100) / 100; });

@@ -70,6 +70,7 @@ const PASSOS = {
   fechar: [
     { s: '.passos', t: 'Fechar o mês', x: 'Uma revisão rápida: o que entrou, o que você guardou e o que gastou. É feita uma vez por mês.', f: 'Responda os quatro passos, um por vez. Leva poucos minutos.' },
     { s: '.campo:has(#f-renda)', t: 'Quanto você ganhou', x: 'Tudo que entrou no mês: salário, bico, mesada.', f: 'Confira o valor que já vem preenchido e corrija se foi diferente. Aproximado já serve.' },
+    { s: '.resumo-final', t: 'O mês já vem somado', x: 'A gente juntou o que você registrou: o que entrou, o que gastou e o que guardou.', f: 'Confira os valores. Se algum estiver diferente, toque em "Mudar" embaixo dele.' },
     { s: '#ladoFechar', t: 'Sua meta ao vivo', x: 'Mostra como o mês está ficando enquanto você preenche.' },
     { t: 'Errou? Sem problema', x: 'Nada é salvo até você tocar em "Salvar o mês".', f: 'Se perceber um erro depois, abra o "Histórico" e toque em "Editar" no mês.' },
   ],
