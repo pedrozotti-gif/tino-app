@@ -17,6 +17,8 @@ function tino(i, x, y, e, gira = 0, olha = 0) {
     <path d="M25 40V36Q25 27 34 27" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/><g class="cs-olhos"><ellipse cx="38" cy="47" rx="7" ry="8.5" fill="#fff"/><ellipse cx="62" cy="47" rx="7" ry="8.5" fill="#fff"/><circle cx="${38 + olha}" cy="48" r="4" fill="#160A28"/><circle cx="${62 + olha}" cy="48" r="4" fill="#160A28"/></g>
     <ellipse cx="29" cy="61" rx="5" ry="3.2" fill="${a}" opacity=".85"/><ellipse cx="71" cy="61" rx="5" ry="3.2" fill="${a}" opacity=".85"/><path d="M40 61Q50 71 60 61" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></g></g>`;
 }
+/* um Tino só, para o perfil */
+export const tinoSozinho = i => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -4 112 112" aria-hidden="true">${tino(i, 0, 0, 1)}</svg>`;
 /* f: de 0 a 1, quanto do sonho já está guardado. null = ainda sem sonho */
 export function cena(tipo, n, f, rotulo) {
   const id = `ce${++N}`, pct = f == null ? null : Math.floor(f * 100 + 1e-6), nivel = f == null ? .45 : f <= 0 ? 0 : Math.max(.06, f), q = Math.max(1, Math.min(6, n));

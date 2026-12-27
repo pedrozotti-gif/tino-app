@@ -21,7 +21,7 @@ NOME = "tino-app-bot"   # o Worker; "tino-bot" é do Tino pessoal, na mesma cont
 BANCO = "tino-bot"      # o banco D1 (o Tino pessoal não usa D1)
 API_CF = "https://api.cloudflare.com/client/v4"
 TABELA = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)"   # igual a TABELA em bot.js
-MODULOS = ["nuvem/bot.js", "nuvem/ia.js", "nuvem/conversa.js", "nuvem/zap.js", "nuvem/acoes.js", "nuvem/acertos.js", "nuvem/papo.js", "web/js/acoes.js", "web/js/boleto.js", "web/js/config.js", "web/js/planejar.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js", "web/js/cartoes.js", "web/js/automatico.js", "web/js/amigos.js", "web/js/dividas.js", "web/js/bandeiras.js"]
+MODULOS = ["nuvem/bot.js", "nuvem/amigos.js", "nuvem/ia.js", "nuvem/conversa.js", "nuvem/zap.js", "nuvem/acoes.js", "nuvem/acertos.js", "nuvem/papo.js", "web/js/acoes.js", "web/js/boleto.js", "web/js/config.js", "web/js/planejar.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js", "web/js/cartoes.js", "web/js/automatico.js", "web/js/amigos.js", "web/js/dividas.js", "web/js/bandeiras.js"]
 COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("saldo", "Quanto tenho na conta"), ("gastei", "Quanto gastei hoje e no mês"),
             ("posso", "Posso comprar? Ex.: /posso 120"),
             ("contas", "As próximas contas a vencer"), ("desfazer", "Apaga o último gasto anotado"),
@@ -154,7 +154,7 @@ def main():
         if z: passo = "ligar o WhatsApp"; zap = ligar_zap(z, url, confere)
     except RuntimeError as e:
         sys.exit(f"Não consegui {passo}: {e}")
-    (RAIZ / "web" / "nuvem.json").write_text(json.dumps({"url": url, "bot": bot, **({"zap": zap} if zap else {}), "desafio": 1}, indent=1) + "\n", encoding="utf-8")
+    (RAIZ / "web" / "nuvem.json").write_text(json.dumps({"url": url, "bot": bot, **({"zap": zap} if zap else {}), "desafio": 1, "amigos": 1}, indent=1) + "\n", encoding="utf-8")
     print(f"Pronto. O bot está em {url}\nO app já sabe onde ele está (web/nuvem.json). Abra o Tino, Mais > Atalho e mensagens > Ligar no Telegram.")
 
 

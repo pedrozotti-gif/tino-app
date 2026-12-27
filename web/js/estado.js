@@ -1,5 +1,6 @@
 /* Dados do usuário. No protótipo eles ficam só neste navegador (localStorage).
    Na etapa 2 (login + banco de dados) troca-se o objeto Armazem: o resto do app não sabe onde os dados moram. */
+import { PADRAO, lerPerfil } from './perfil.js';
 import { lancarParcelas } from './cartoes.js';
 import { CONFIG } from './config.js';
 import { hojeISO, addMes, mesDe, diasEntre } from './calculos.js';
@@ -33,7 +34,7 @@ export const modelo = () => ({
   versao: 1, pronto: false, exemplo: false,
   guia: null,       // plano a partir da renda: { renda, tipo, sobra, divida, meses, ritmo, valor, reserva: id do tipo, objetivo: id do tipo, meta: id da meta,
                     //   gastos: { categoria: R$ } ou null (não respondeu), falta: 'sobra' | 'sumiu' | null, novos: { categoria: R$ que a pessoa combinou } }
-  perfil: { nome: '', pix: '', horas: null },   // pix: a chave que vai no texto da cobrança do racha (opcional); horas: de trabalho por semana ("quanto custa em horas")
+  perfil: { nome: '', pix: '', horas: null, ...structuredClone(PADRAO) },   // pix: a chave que vai no texto da cobrança do racha (opcional); horas: de trabalho por semana ("quanto custa em horas")
   plano: { aporteMensal: null, diaAporte: null, rendimento: 4, tolerancia: 5, rendaDesejada: null },
   classes: [],      // { id, nome, cor, alvo (%) ou null, primeiroAte (R$) ou null }
   ativos: [],       // { id, nome, classe, instituicao, modo, codigo?, tesouro? }
@@ -97,7 +98,7 @@ export function normalizar(x) {
   movidas = 0;
   if (!x || typeof x !== 'object' || Array.isArray(x) || x.versao !== 1) throw new Error('Este arquivo não é uma cópia do Tino.');
   const D = modelo(), p = x.plano || {};
-  D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil.nome = txt(x.perfil?.nome, 40); D.perfil.pix = txt(x.perfil?.pix, 80); D.perfil.horas = faixa(num(x.perfil?.horas), 1, 100);
+  D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil = { ...D.perfil, ...lerPerfil(x.perfil) }; D.perfil.nome = txt(x.perfil?.nome, 40); D.perfil.pix = txt(x.perfil?.pix, 80); D.perfil.horas = faixa(num(x.perfil?.horas), 1, 100);
   D.plano = {
     aporteMensal: faixa(num(p.aporteMensal), 0, 1e9), diaAporte: faixa(num(p.diaAporte), 1, 31),
     rendimento: faixa(num(p.rendimento), -20, 50) ?? 4, tolerancia: faixa(num(p.tolerancia), 1, 50) ?? 5,

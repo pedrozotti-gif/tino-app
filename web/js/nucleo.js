@@ -43,6 +43,7 @@ export const VIEWS = [
   { id: 'comparar', nome: 'Comparador', dentro: 'mais' },
   { id: 'aprenda', nome: 'Aprenda', dentro: 'mais' },
   { id: 'ajustes', nome: 'Ajustes', dentro: 'mais' },
+  { id: 'perfil', nome: 'Meu perfil', dentro: 'mais' },
 ];
 export const MENU = VIEWS.filter(v => !v.dentro);
 /* no computador, o menu do lado também leva direto às telas mais usadas, com o nome do que fazem */

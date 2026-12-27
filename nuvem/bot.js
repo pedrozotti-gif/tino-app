@@ -28,6 +28,7 @@
      gm:<grupo>:<membro> { apelido, entrou, em, mes, nota, faixa, fogo, nivel, missao, fechadas }   só apelido e pontos, nunca reais
    Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot), CONTATO (e-mail da ajuda humana, opcional), SO_PRO (1 = só quem paga), ZAP_* (WhatsApp, ver zap.js), AI (Workers AI, opcional: áudio e frases soltas, ver ia.js).
    ===================================================================== */
+import { doAmigos } from './amigos.js';
 import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA, reconhecer, limpo } from '../web/js/gastos.js';
 import { lerAvisos } from '../web/js/automatico.js';
 import { poteDoDia, possoComprar, mesEmNumeros } from '../web/js/dia.js';
@@ -47,7 +48,7 @@ import { ouvir, separar, qualPergunta, verFoto, fraseSolta, numerosPorExtenso, n
 
 const P = globalThis.Planejar, MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
-const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3], desafio: [30, 60e3] }, BALDES = new Map();
+const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3], desafio: [30, 60e3], amigos: [40, 60e3] }, BALDES = new Map();
 export function passouLimite(tipo, quem, agora = Date.now()) {
   const [max, janela] = LIMITES[tipo], k = tipo + ':' + quem, l = (BALDES.get(k) || []).filter(t => agora - t < janela);
   l.push(agora); BALDES.set(k, l);
@@ -164,6 +165,11 @@ async function atender(req, envBruto, ctx) {
       /* fechou o app do banco: no iPhone a ação mais simples só abre o link, por isso vale GET */
       if (u.pathname.startsWith('/atalho/') && (req.method === 'POST' || (req.method === 'GET' && /^\/atalho\/fechou\/?$/.test(u.pathname)))) return await doAtalho(req, env, u.pathname.slice(8));
       if (u.pathname.startsWith('/desafio/') && req.method === 'POST') return await doDesafio(req, env, u.pathname.slice(9));
+      if (u.pathname.startsWith('/amigos/') && req.method === 'POST') {
+        const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')); if (!id) return json({ erro: 'Chave inválida.' }, 401);
+        if (passouLimite('amigos', id)) return json({ erro: 'Muitos pedidos seguidos. Espere um minutinho.' }, 429);
+        return await doAmigos(u.pathname.slice(8), id, (await req.json().catch(() => null)) || {}, env, json);
+      }
     } catch (e) {
       return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
     }
