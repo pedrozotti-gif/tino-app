@@ -169,6 +169,12 @@ export async function sincronizar(D, hoje, guardado = null, salvar = () => {}) {
   const n = estadoBot(); n.ligado = !!r.ligado; n.avisos = r.avisos !== false; n.em = Date.now(); if (r.ligado) { delete n.codigo; delete n.pedido; } gravarBot(n);
   return { ligado: n.ligado, novos: m.novos, apagados: m.apagados, mudancas: m.mudancas, dividas: (r0 || []).some(i => /ivida$/.test(i?.acao?.t || '')) };
 }
-export async function desligar() {
-  try { await pedir('desligar'); } finally { localStorage.removeItem(CHAVE_BOT); }
+/* antes de desligar, busca o que o bot anotou e o app ainda não tinha. Sem internet não desliga: senão esses gastos se perdiam.
+   Se chegar algo bem no meio, a nuvem responde que ainda está ligado e busca de novo */
+export async function desligar(D, hoje, guardado = null, salvar = () => {}) {
+  for (let i = 0; i < 4; i++) {
+    const s = await sincronizar(D, hoje, guardado, salvar), r = await pedir('desligar', { vazio: true });
+    if (!r.ligado) { localStorage.removeItem(CHAVE_BOT); return { novos: s?.novos || 0 }; }
+  }
+  throw new Error('O bot ainda está recebendo gastos. Tente de novo em instantes.');
 }

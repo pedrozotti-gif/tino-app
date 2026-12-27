@@ -1,9 +1,10 @@
 /* Ajustes: tudo que o usuário controla, inclusive os próprios dados */
 import { ic, esc, campo, valorInput, plural, fmtPp, fmt0, baixarArquivo, toast } from '../util.js';
-import { S, corDe, ativoDe, classeDe } from '../estado.js';
+import { S, normalizar, corDe, ativoDe, classeDe } from '../estado.js';
 import { divisaoValida, hojeISO, emOrdem } from '../calculos.js';
 import { CONFIG } from '../config.js';
-import { topo } from '../nucleo.js';
+import { topo, abrirDialogo, fecharDialogo } from '../nucleo.js';
+import { listarCopias, guardarCopia } from '../copias.js';
 import { cartaoBackup } from './backup.js';
 import { sugestaoGuardar } from '../plano.js';
 
@@ -40,8 +41,18 @@ export function vAjustes() {
     </div>
     <section class="card s12 ajuste-linha" aria-labelledby="hAj"><div><h2 id="hAj" class="h2">Tutorial e aparência</h2><p class="muted">Veja de novo a explicação de cada tela ou troque entre o tema claro e o escuro.</p></div><div class="dados-acoes"><button type="button" class="btn" data-acao="tutorial-de-novo">${ic('ajuda', 18)}Ver os tutoriais de novo</button><button type="button" class="btn" data-acao="tema">${ic('lua', 18)}Trocar o tema</button></div></section>
     <section class="card s12" aria-labelledby="hDa"><div class="card-cab"><h2 id="hDa">Cópia em arquivo</h2></div><p class="muted">Um arquivo com tudo o que você registrou, para guardar onde quiser ou abrir em outro navegador. <a class="link" href="privacidade.html">Como o Tino cuida dos seus dados</a></p>
-      <div class="dados-acoes"><button type="button" class="btn" data-acao="exportar">${ic('baixar', 18)}Baixar cópia</button><label class="btn arq">${ic('subir', 18)}Abrir uma cópia<input type="file" id="arquivo" accept="application/json,.json"></label><button type="button" class="btn btn-ghost" data-acao="exportar-csv">${ic('lista', 18)}Movimentações em planilha</button><button type="button" class="btn btn-perigo" data-acao="apagar-tudo">${ic('lixo', 18)}Apagar tudo</button></div></section>
+      <div class="dados-acoes"><button type="button" class="btn" data-acao="exportar">${ic('baixar', 18)}Baixar cópia</button><button type="button" class="btn" data-acao="copias">${ic('relogio', 18)}Voltar para outro dia</button><label class="btn arq">${ic('subir', 18)}Abrir uma cópia<input type="file" id="arquivo" accept="application/json,.json"></label><button type="button" class="btn btn-ghost" data-acao="exportar-csv">${ic('lista', 18)}Movimentações em planilha</button><button type="button" class="btn btn-perigo" data-acao="apagar-tudo">${ic('lixo', 18)}Apagar tudo</button></div></section>
     <p class="aviso-legal s12">${CONFIG.avisoLegal}<br>${CONFIG.nome} ${CONFIG.versao}</p></div>`;
+}
+/* as cópias que o Tino guarda sozinho neste aparelho */
+export async function abrirCopias(aviso = '') {
+  const L = (await listarCopias()).filter(c => c.motivo !== 'erro'), quando = c => new Date(c.em).toLocaleString('pt-BR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  abrirDialogo('Voltar para outro dia', aviso || 'O Tino guarda uma cópia por dia de uso, só neste aparelho. O que está aqui agora também vira cópia antes da troca.', `${L.length ? `<ul class="copias">${L.map(c => `<li><span><strong>${quando(c)}</strong><small>${plural(c.n ?? 0, 'gasto anotado', 'gastos anotados')}</small></span><button type="button" class="btn btn-p" data-acao="copia-voltar" data-id="${esc(c.id)}" aria-label="Voltar para ${quando(c)}">Voltar</button></li>`).join('')}</ul>` : '<p class="muted">Ainda não há cópias. A primeira aparece na próxima vez que você abrir o Tino.</p>'}
+    <p class="muted pequeno">Se o celular sumir ou os dados do navegador forem apagados, estas cópias vão junto. O que protege nesses casos é o backup.</p><div class="dlg-rodape"><button type="button" class="btn btn-ghost" data-acao="fechar-dialogo">Fechar</button></div>`);
+}
+export async function voltarCopia(id, trocar) {
+  const c = (await listarCopias()).find(x => x.id === id); if (!c) return toast('Não achei essa cópia.', 'erro');
+  try { const D = normalizar(JSON.parse(c.txt)); await guardarCopia(JSON.stringify(S.D), 'troca'); fecharDialogo(); trocar(D, 'Pronto, você voltou para essa cópia.'); } catch (e) { toast(e.message, 'erro'); }
 }
 export function exportar() { baixarArquivo(`tino-copia-${hojeISO()}.json`, JSON.stringify(S.D, null, 2), 'application/json'); toast('Cópia baixada. Guarde num lugar seguro: ela mostra seus valores.'); }
 export function exportarCsv() {

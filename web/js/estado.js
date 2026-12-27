@@ -17,7 +17,12 @@ export const Armazem = {
   gravar(D) { localStorage.setItem(CONFIG.chaveDados, JSON.stringify(D)); },
 };
 
-export const S = { D: null, MERC: null, carregandoMercado: false, erroDados: null };
+/* O número do formato dos dados. SOME 1 SEMPRE que um campo novo entrar no modelo ou mudar de jeito.
+   Uma aba ou um aparelho com o Tino antigo não conhece o campo novo e apagaria ele ao salvar: vendo um número maior que o seu, ele não grava e pede para atualizar. */
+export const FORMATO = 2;
+const CH_FORMATO = CONFIG.chaveDados + ':formato';
+const VELHO = 'Este Tino está numa versão antiga. Feche e abra de novo para atualizar. Seus dados estão guardados.';
+export const S = { travado: false, faltou: [], cru: null, D: null, MERC: null, carregandoMercado: false, erroDados: null };
 
 /* a ordem vale dentro de cada parte do painel (ver ZONAS em telas/painel.js) */
 export const PAINEL_PADRAO = [
@@ -31,7 +36,7 @@ export const PAINEL_PADRAO = [
 ];
 
 export const modelo = () => ({
-  versao: 1, pronto: false, exemplo: false,
+  versao: 1, formato: FORMATO, pronto: false, exemplo: false,
   guia: null,       // plano a partir da renda: { renda, tipo, sobra, divida, meses, ritmo, valor, reserva: id do tipo, objetivo: id do tipo, meta: id da meta,
                     //   gastos: { categoria: R$ } ou null (não respondeu), falta: 'sobra' | 'sumiu' | null, novos: { categoria: R$ que a pessoa combinou } }
   perfil: { nome: '', pix: '', horas: null, ...structuredClone(PADRAO) },   // pix: a chave que vai no texto da cobrança do racha (opcional); horas: de trabalho por semana ("quanto custa em horas")
@@ -97,6 +102,7 @@ let movidas = 0;   // quantos envios para corretora a última leitura passou de 
 export function normalizar(x) {
   movidas = 0;
   if (!x || typeof x !== 'object' || Array.isArray(x) || x.versao !== 1) throw new Error('Este arquivo não é uma cópia do Tino.');
+  if (num(x.formato) > FORMATO) throw new Error(VELHO);
   const D = modelo(), p = x.plano || {};
   D.pronto = !!x.pronto; D.exemplo = !!x.exemplo; D.perfil = { ...D.perfil, ...lerPerfil(x.perfil) }; D.perfil.nome = txt(x.perfil?.nome, 40); D.perfil.pix = txt(x.perfil?.pix, 80); D.perfil.horas = faixa(num(x.perfil?.horas), 1, 100);
   D.plano = {
@@ -275,14 +281,28 @@ export function normalizar(x) {
     .map(c => ({ id: c.id, tam: Object.hasOwn(CONFIG.tamanhos, c.tam) ? +c.tam : pad[c.id].tam, on: !!c.on }));
   D.painel = [...pn, ...PAINEL_PADRAO.filter(c => !vistos.has(c.id)).map(c => ({ ...c, on: pn.length && !NOVOS.has(c.id) ? false : c.on }))];
   if (!vistos.has('contas')) { const [c] = D.painel.splice(D.painel.findIndex(x => x.id === 'contas'), 1); D.painel.splice(D.painel.findIndex(x => x.id === 'vivo') + 1, 0, c); }   // ao lado dos gastos, como no painel de fábrica
+  /* campo que este Tino não conhece: fica guardado como veio, em vez de sumir */
+  for (const k of Object.keys(x)) if (!Object.hasOwn(D, k) && !['__proto__', 'simples'].includes(k)) D[k] = x[k];   /* 'simples' saiu na 0.2 */
   return D;
+}
+/* listas que encolheram na leitura. Mudar de lugar (gasto que virou guardado) e boleto antigo que saiu não contam como perda */
+export function oQueFaltou(x, D) {
+  const n = (o, k) => Array.isArray(o?.[k]) ? o[k].length : 0, F = ['classes', 'ativos', 'movimentos', 'metas', 'meses', 'orcamento', 'cartoes', 'compras', 'dividas', 'desejos', 'racha', 'roles', 'partilhas', 'entradas', 'desafios', 'economias'].filter(k => n(D, k) < n(x, k));
+  if (n(D, 'lancamentos') + n(D, 'guardados') < n(x, 'lancamentos') + n(x, 'guardados')) F.push('lancamentos');
+  if (n(D, 'contas') < (Array.isArray(x?.contas) ? x.contas.filter(c => !c?.uma).length : 0)) F.push('contas');
+  return F;
 }
 
 /* garante a categoria "Pix para pessoas" na lista */
 export const comPessoas = cats => { if (!cats.some(c => c.id === 'pessoas') && cats.length < 30) { const { dica, ...c } = CONFIG.gastoPessoas, i = cats.findIndex(x => x.id === 'outros'); cats.splice(i < 0 ? cats.length : i, 0, { ...c, limite: null }); } return cats; };
 export function carregar() {
-  try { const x = Armazem.ler(); S.D = x ? normalizar(x) : modelo(); S.movidas = movidas; if (movidas) salvar(); }
-  catch (e) {
+  S.travado = false; S.faltou = []; S.cru = null;
+  try {
+    S.cru = localStorage.getItem(CONFIG.chaveDados); const x = Armazem.ler();
+    /* outra aba já usa um Tino mais novo: mostra o que dá, sem gravar por cima */
+    if (num(x?.formato) > FORMATO) { S.D = normalizar({ ...x, formato: FORMATO }); S.travado = true; return; }
+    S.D = x ? normalizar(x) : modelo(); if (x) S.faltou = oQueFaltou(x, S.D); S.movidas = movidas; if (movidas) salvar();
+  } catch (e) {
     S.erroDados = e.message; S.D = modelo();
     /* guarda o que não deu para ler, para poder recuperar, em vez de gravar por cima */
     try { localStorage.setItem(CONFIG.chaveDados + ':com-erro', localStorage.getItem(CONFIG.chaveDados) || ''); } catch (x) { /* sem armazenamento */ }
@@ -292,7 +312,10 @@ export function carregar() {
 /* quem quer saber de cada gravação (o backup, em cofre.js) se inscreve aqui */
 export const aoSalvar = new Set();
 export function salvar() {
-  try { Armazem.gravar(S.D); S.erroDados = null; } catch (e) { return false; }
+  try {
+    if (S.travado || +localStorage.getItem(CH_FORMATO) > FORMATO) { S.travado = true; return false; }
+    Armazem.gravar(S.D); localStorage.setItem(CH_FORMATO, String(FORMATO)); S.erroDados = null;
+  } catch (e) { return false; }
   aoSalvar.forEach(f => { try { f(); } catch (e) { /* um ouvinte com erro não impede o salvar */ } });
   return true;
 }

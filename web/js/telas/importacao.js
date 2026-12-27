@@ -1,10 +1,13 @@
 /* O extrato depois de lido: o resumo, as perguntas sobre quem o Tino não reconheceu e o que é guardado.
    Serve ao começo (telas/plano.js), a "Importar extrato" e a "Organizar" (telas/gastos.js). Nada entra nos dados antes de a pessoa confirmar. */
-import { $, $$, ic, esc, campo, seletor, fmt, fmt0, fmtData, plural, novoId } from '../util.js';
+import { $, $$, ic, esc, parseValor, campo, seletor, fmt, fmt0, fmtData, plural, novoId } from '../util.js';
 import { S, CORES_DESEJO } from '../estado.js';
 import { hojeISO, soma, diasEntre } from '../calculos.js';
 import * as G from '../gastos.js';
-import { abrirArquivo, mascarar } from '../arquivos.js';
+import { abrirArquivo } from '../arquivos.js';
+import { mascarar } from '../mascara.js';
+import { amostraHtml } from './amostra.js';
+import { ehImagem, lerFotos } from './foto-extrato.js';
 import { ligarFatura, acertarDatas, cartaoDaFatura, cartaoPelaFatura, pagarPeloExtrato, completarCartao, MAX_CARTOES } from '../cartoes.js';
 
 /* PDF do banco costuma ter senha (quase sempre um pedaço do CPF). Ela é usada aqui e não fica guardada */
@@ -20,17 +23,20 @@ function pedirSenha(errada) {
 }
 async function lerDoAparelho(f) {
   if (f.size > 15e6) throw new Error('Esse arquivo é grande demais. Exporte um período menor, como 3 meses.');
-  return abrirArquivo(await f.arrayBuffer(), hojeISO(), pedirSenha);
+  const b = await f.arrayBuffer(); if (ehImagem(new Uint8Array(b, 0, Math.min(12, b.byteLength)))) return lerFotos(f);
+  try { return await abrirArquivo(b, hojeISO(), pedirSenha); } catch (e) { if (e.fotos?.length) return lerFotos(e.fotos, e.message); throw e; }
 }
 /* não deu para ler: o erro leva junto o formato do arquivo (sem os dados da pessoa), para a tela oferecer ajuda */
 async function lerComAjuda(f) {
-  let x; const t = String(f.name || '').split('.').pop().toUpperCase().slice(0, 5);
-  try { x = await lerDoAparelho(f); return G.lerExtrato(x, hojeISO()); }
-  catch (e) { const l = e.linhas || (typeof x === 'string' ? x.split(/\r?\n/) : x?.R?.map(c => c.join(' | '))); if (l?.some(s => s.trim())) e.amostra = `${t}\n${mascarar(l)}`; throw e; }
+  let x; const linhas = () => x?.linhas || (typeof x === 'string' ? x.split(/\r?\n/) : x?.R?.map(c => c.join(' | '))), t = String(f.name || '').split('.').pop().toUpperCase().slice(0, 5);
+  try { x = await lerDoAparelho(f); const r = G.lerExtrato(x, hojeISO()); if (!r.foto && !r.bate && !(r.conf && !r.conf.buracos.length)) r.amostra = `${t}\n${mascarar(linhas() || [])}`; return r; }
+  catch (e) { const l = e.linhas || linhas(); if (l?.some(s => s.trim())) e.amostra = `${t}\n${mascarar(l)}`; throw e; }
 }
 
 /* lê um arquivo e junta com o que já estava na revisão (conta + cartão). I: { novos, guardado, recebidos, fora, repetidos, de, ate, mapa } */
 export async function lerArquivo(arquivo, cats, I = null) {
+  /* vários de uma vez, como os prints da mesma tela: o que se repete entre eles entra uma vez só */
+  if (Array.isArray(arquivo)) { for (const f of arquivo) I = await lerArquivo(f, cats, I); return I; }
   const x = await lerComAjuda(arquivo); /* fatura em PDF: a parcela pode vir com o dia da compra, de meses atrás */ if (x.cartao) { x.gastos = acertarDatas(x.gastos, S.D.cartoes.length === 1 ? S.D.cartoes[0] : null); x.de = x.gastos.map(g => g.data).sort()[0] || x.de; }
   const ex = l => ({ ...l, origem: 'extrato' });
   const ja = [...S.D.lancamentos, ...S.D.guardados.map(ex), ...(I?.novos || []).map(ex)], { novos, repetidos } = G.prepararImportacao(x.gastos, ja, cats, S.D.regrasGasto);
@@ -44,7 +50,7 @@ export async function lerArquivo(arquivo, cats, I = null) {
   const avisos = [...(I?.avisos || []), ...(x.diz ? [`Li ${fmt(x.diz.lido)} em compras e a fatura diz ${fmt(x.diz.total)}. Pode ser juros, saldo de outro mês ou uma linha que não deu para ler. Compare antes de guardar.`] : [])];
   /* de qual cartão é: o que a fatura diz; se ela é de um cartão que o Tino não conhece, ele cadastra */
   const conhecido = x.cartao ? cartaoDaFatura(S.D.cartoes, x.doCartao) : null, novo = x.cartao && !conhecido && S.D.pronto && S.D.cartoes.length < MAX_CARTOES && (x.doCartao?.nome || !S.D.cartoes.length) ? cartaoPelaFatura(x.doCartao) : null;
-  const prova = [...(I?.prova || []), { lidos: x.lidos, conf: x.conf }], naoLi = [...(I?.naoLi || []), ...x.naoLi];
+  const prova = [...(I?.prova || []), { lidos: x.lidos, conf: x.conf, bate: x.bate, cartao: x.cartao, saidas: x.saidas, de: x.de, ate: x.ate, amostra: x.amostra, foto: x.foto, cortou: x.cortou }], naoLi = [...(I?.naoLi || []), ...x.naoLi];
   return { avisos, prova, naoLi, pagos: [...(I?.pagos || []), ...(x.pagos || [])], cartaoNovo: I?.cartaoNovo || novo, descrito: I?.descrito || (x.cartao ? cartaoPelaFatura(x.doCartao) : null), noCartao: I?.noCartao || (conhecido ? conhecido.id : novo ? 'novo' : S.D.cartoes.length === 1 ? S.D.cartoes[0].id : ''), cobrePix, novos: [...(I?.novos || []), ...novos], guardado: [...(I?.guardado || []), ...G.soNovos(x.guardado, [...S.D.guardados, ...(I?.guardado || [])])], recebidos,
     caixinha: [...(I?.caixinha || []), ...G.soNovos(x.caixinha, [...S.D.guardados, ...(I?.caixinha || [])])], caixa: I?.caixa || S.D.caixinha || 'reserva', comeco: !!I?.comeco,
     fora, repetidos: (I?.repetidos || 0) + repetidos, de: I && I.de < x.de ? I.de : x.de, ate: I && I.ate > x.ate ? I.ate : x.ate, mapa: I?.mapa || {} };
@@ -151,12 +157,37 @@ document.addEventListener('change', e => {
 });
 /* a prova de que nada ficou para trás: o saldo do banco fecha com o que foi lido, e o que não deu para ler aparece na tela */
 function provaHtml(I) {
-  const P = I.prova || [], n = I.naoLi || [], lidos = soma(P.map(p => p.lidos)), buracos = P.flatMap(p => p.conf?.buracos || []), certo = P.length && P.every(p => p.conf && !p.conf.buracos.length); if (!lidos) return '';
+  const P = I.prova || [], n = I.naoLi || [], lidos = soma(P.map(p => p.lidos)), buracos = P.flatMap(p => p.conf?.buracos || []), provado = p => p.bate || (p.conf && !p.conf.buracos.length), certo = P.length && P.every(provado); if (!lidos) return '';
+  const furo = P.findLast(p => p.conf?.buracos.length && p.amostra);
   const quando = b => b.de === b.ate ? `no dia ${fmtData(b.de)}` : `entre ${fmtData(b.de)} e ${fmtData(b.ate)}`;
-  return `${certo && !n.length ? `<p class="status-meta ok">${ic('ok', 18)}<span><strong>Conferido com o saldo do banco.</strong> ${plural(lidos, 'lançamento lido', 'lançamentos lidos')}, nenhum ficou para trás.</span></p>` : `<p class="muted pequeno">${plural(lidos, 'lançamento lido', 'lançamentos lidos')} neste arquivo.</p>`}
-    ${buracos.length ? `<div class="status-meta falta">${ic('aviso', 18)}<span><strong>O saldo do banco não fecha com o que eu li.</strong> ${buracos.slice(0, 3).map(b => `Faltou ${b.falta < 0 ? 'uma saída' : 'uma entrada'} de ${fmt(Math.abs(b.falta))} ${quando(b)}.`).join(' ')}${buracos.length > 3 ? ` E mais ${buracos.length - 3}.` : ''} Confira no app do banco e anote à mão.</span></div>` : ''}
-    ${n.length ? `<details class="imp-como"${n.length < 4 ? ' open' : ''}><summary>${plural(n.length, 'linha que não entendi', 'linhas que não entendi')}</summary><p class="muted pequeno">Se alguma for gasto, anote à mão depois de guardar.</p><ul>${n.slice(0, 30).map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}`;
+  const fotos = P.filter(p => p.foto), daFoto = fotos.length ? `${certo ? '' : `<p class="status-meta falta">${ic('aviso', 18)}<span><strong>Li de uma foto.</strong> Compare os valores antes de guardar.${fotos.some(p => p.cortou) ? ' Pode ter ficado linha de fora no fim da imagem.' : ''}</span></p>`}<details class="imp-como"${certo ? '' : ' open'}><summary>Ver linha por linha</summary><ul>${fotos.flatMap(p => p.foto).map(l => `<li>${fmtData(l.data)} · ${esc(l.desc)} · <strong class="m">${l.v < 0 ? '−' : '+'}${fmt(Math.abs(l.v))}</strong></li>`).join('')}</ul></details>` : '';
+  return `${certo && !n.length ? `<p class="status-meta ok">${ic('ok', 18)}<span><strong>Conferido com o ${P.every(p => p.bate) ? 'total da fatura' : 'saldo do banco'}.</strong> ${plural(lidos, 'lançamento lido', 'lançamentos lidos')}, nenhum ficou para trás.</span></p>` : `<p class="muted pequeno">${plural(lidos, 'lançamento lido', 'lançamentos lidos')} neste arquivo.</p>`}
+    ${buracos.length ? `<div class="status-meta falta">${ic('aviso', 18)}<span><strong>O saldo do banco não fecha com o que eu li.</strong> ${buracos.slice(0, 3).map(b => `Faltou ${b.falta < 0 ? 'uma saída' : 'uma entrada'} de ${fmt(Math.abs(b.falta))} ${quando(b)}.`).join(' ')}${buracos.length > 3 ? ` E mais ${buracos.length - 3}.` : ''} Confira no app do banco e anote à mão.</span></div>${furo ? ajudaHtml(furo) : ''}` : ''}
+    ${n.length ? `<details class="imp-como"${n.length < 4 ? ' open' : ''}><summary>${plural(n.length, 'linha que não entendi', 'linhas que não entendi')}</summary><p class="muted pequeno">Se alguma for gasto, anote à mão depois de guardar.</p><ul>${n.slice(0, 30).map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}${daFoto}${certo || fotos.length > 1 ? '' : perguntaHtml(P.findLast(p => !p.conf && !p.bate), n)}`;
 }
+const ajudaHtml = p => `<details class="imp-como"><summary>Ajudar a gente a ler o seu banco</summary>${amostraHtml({ texto: p.amostra, motivo: 'nao-bateu' })}</details>`;
+/* o arquivo não traz o saldo: a prova é o total que a pessoa vê no app do banco. Não é obrigatório */
+let PROVA = null, relogio = 0;
+const NOME_SEM = { caixinha: 'a caixinha', guardado: 'o que você guardou ou investiu', fatura: 'o pagamento da fatura', automatica: 'a aplicação automática', proprias: 'as transferências entre as suas contas', devolvido: 'as devoluções' };
+function perguntaHtml(p, naoLi) {
+  PROVA = null; const ms = Object.keys(p?.saidas || {}).sort(); if (!ms.length) return '';
+  const fim = m => `${m}-${String(new Date(+m.slice(0, 4), +m.slice(5), 0).getDate()).padStart(2, '0')}`, m = p.cartao ? 'fatura' : ms.findLast(x => p.de <= `${x}-03` && p.ate >= fim(x)) || ms.at(-1);
+  const mes = p.cartao ? '' : new Date(`${m}-15T12:00`).toLocaleDateString('pt-BR', { month: 'long' }), a = p.cartao || p.de < `${m}-01` ? `${m}-01` : p.de, b = p.cartao || p.ate > fim(m) ? fim(m) : p.ate, inteiro = p.cartao || (a <= `${m}-03` && b === fim(m));
+  PROVA = { p, m, onde: p.cartao ? 'da fatura' : `de ${mes}`, naoLi };
+  return `<section class="imp-bloco prova"><h3>Quer conferir?</h3>${campo({ id: 'prova-total', rotulo: p.cartao ? 'Qual é o total dessa fatura no app do banco?' : `Quanto o app do banco mostra de saídas em ${mes}?`, tipo: 'dinheiro', valor: p.disse ?? '', dica: inteiro ? 'O Tino compara com o que ele leu.' : `Conte só de ${fmtData(a)} a ${fmtData(b)}, que é o que veio no arquivo.` })}<div id="provaFim" role="status">${p.disse ? provaFim(p.disse) : ''}</div></section>`;
+}
+function provaFim(dito) {
+  const { p, m, onde, naoLi } = PROVA, s = p.saidas[m], v = parseValor(dito); if (isNaN(v) || v <= 0) return ''; const r = G.conferirTotal(s, v);
+  if (r.certo) return `<p class="status-meta ok">${ic('ok', 18)}<span><strong>Bateu certinho.</strong> ${r.sem.length ? `O banco só não conta ${r.sem.map(k => NOME_SEM[k] || 'as transferências').join(' nem ')}.` : `O Tino leu todas as saídas ${onde}.`}</span></p>`;
+  if (r.falta < 0) return `<p class="status-meta falta">${ic('aviso', 18)}<span><strong>O Tino leu ${fmt(-r.falta)} a mais.</strong> Ele achou ${fmt(s.t)} em saídas ${onde}. Veja se o mês é o mesmo e se o banco conta o dinheiro guardado.</span></p>`;
+  const nums = l => (l.match(/\d[\d.]*,\d{2}(?!\d)|\d+\.\d{2}(?!\d)/g) || []).map(parseValor), linha = naoLi.find(l => nums(l).some(x => Math.abs(x - r.falta) < .005));
+  return `<p class="status-meta falta">${ic('aviso', 18)}<span><strong>Faltam ${fmt(r.falta)}.</strong> O Tino achou ${fmt(s.t)} em saídas ${onde}. ${linha ? `Deve ser esta linha, que não entendi: ${esc(linha)}. Anote à mão depois de guardar.` : 'Procure esse valor no app do banco e anote à mão depois de guardar.'}</span></p>${p.amostra ? ajudaHtml(p) : ''}`;
+}
+function conferirAgora() { const c = $('#prova-total'), f = $('#provaFim'); clearTimeout(relogio); if (!c || !f || !PROVA || PROVA.p.disse === c.value) return; PROVA.p.disse = c.value; f.innerHTML = provaFim(c.value); }
+document.addEventListener('input', e => { if (e.target.id === 'prova-total') { clearTimeout(relogio); relogio = setTimeout(conferirAgora, 700); } });
+document.addEventListener('change', e => { if (e.target.id === 'prova-total') conferirAgora(); });
+/* o Enter confere, não guarda a revisão */
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'prova-total') { e.preventDefault(); e.stopPropagation(); conferirAgora(); } }, true);
 export function revisaoHtml(I, cats, soDuvidas = false) {
   const dv = G.duvidas(I.novos), por = {}; I.novos.filter(n => n.certo && !['meu', 'nada'].includes(n.cat)).forEach(n => { const c = G.catDe(n.cat, cats); (por[c.id] ||= { c, v: 0, nomes: new Set() }).v += n.valor; por[c.id].nomes.add(n.desc); });
   const linhas = Object.values(por).sort((a, b) => b.v - a.v), curto = diasEntre(I.de, I.ate) < 25;
@@ -186,4 +217,4 @@ export function cartaoDaRevisao(D, I) {
 }
 export const faturasPagas = (D, I) => pagarPeloExtrato(D, I.pagos);
 export const rotuloGuardado = liquido;
-export const seloLocal = () => `<p class="selo-local">${ic('cadeado', 16)}<span>O arquivo é lido aqui, no seu aparelho. Ele não é enviado a ninguém.</span></p>`;
+export const seloLocal = () => `<p class="selo-local">${ic('cadeado', 16)}<span>O arquivo do banco é lido aqui, no seu aparelho. Foto ou print só vai para a IA se você deixar.</span></p>`;

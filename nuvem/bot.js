@@ -26,9 +26,11 @@
      q:<id>  { q, ... }                    a última pergunta, para entender "e mês passado?" (some em 15 minutos)
      g:<grupo>    { nome, dono, criado }   desafio entre amigos (o código do grupo é o convite)
      gm:<grupo>:<membro> { apelido, entrou, em, mes, nota, faixa, fogo, nivel, missao, fechadas }   só apelido e pontos, nunca reais
-   Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot), CONTATO (e-mail da ajuda humana, opcional), SO_PRO (1 = só quem paga), ZAP_* (WhatsApp, ver zap.js), AI (Workers AI, opcional: áudio e frases soltas, ver ia.js).
+   Variáveis: DB (D1) ou KV, TG (token do bot), SEGREDO (confere que a mensagem veio do Telegram), BOT (nome do bot), CONTATO (e-mail da ajuda humana, opcional), DONO (número da equipe que recebe as amostras, ver amostras.js), SO_PRO (1 = só quem paga), ZAP_* (WhatsApp, ver zap.js), AI (Workers AI, opcional: áudio e frases soltas, ver ia.js).
    ===================================================================== */
 import { doAmigos } from './amigos.js';
+import { receberAmostra, doDono } from './amostras.js';
+import { lerExtratoFoto } from './extrato-foto.js';
 import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA, reconhecer, limpo } from '../web/js/gastos.js';
 import { lerAvisos } from '../web/js/automatico.js';
 import { poteDoDia, possoComprar, mesEmNumeros } from '../web/js/dia.js';
@@ -48,7 +50,7 @@ import { ouvir, separar, qualPergunta, verFoto, fraseSolta, numerosPorExtenso, n
 
 const P = globalThis.Planejar, MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
-const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3], desafio: [30, 60e3], amigos: [40, 60e3] }, BALDES = new Map();
+const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3], desafio: [30, 60e3], amigos: [40, 60e3], amostra: [6, 3600e3], foto: [12, 3600e3] }, BALDES = new Map();
 export function passouLimite(tipo, quem, agora = Date.now()) {
   const [max, janela] = LIMITES[tipo], k = tipo + ':' + quem, l = (BALDES.get(k) || []).filter(t => agora - t < janela);
   l.push(agora); BALDES.set(k, l);
@@ -164,6 +166,19 @@ async function atender(req, envBruto, ctx) {
       if (u.pathname.startsWith('/cofre/') && req.method === 'POST') return await doCofre(req, env, u.pathname.slice(7));
       /* fechou o app do banco: no iPhone a ação mais simples só abre o link, por isso vale GET */
       if (u.pathname.startsWith('/atalho/') && (req.method === 'POST' || (req.method === 'GET' && /^\/atalho\/fechou\/?$/.test(u.pathname)))) return await doAtalho(req, env, u.pathname.slice(8));
+      /* a amostra de um extrato que o Tino não leu: sem conta, só o formato */
+      if (u.pathname === '/amostra' && req.method === 'POST') {
+        if (passouLimite('amostra', req.headers.get('CF-Connecting-IP') || 'x')) return json({ erro: 'Já recebemos várias amostras suas. Tente mais tarde.' }, 429);
+        const { status, depois, ...r } = await receberAmostra(env, await req.json().catch(() => null), dizer, hojeBR());
+        if (depois) ctx.waitUntil(depois().catch(e => console.log('amostra', e?.message)));
+        return json(r, status);
+      }
+      /* uma página de extrato em foto: só com a permissão da pessoa, e a imagem não fica guardada */
+      if (u.pathname === '/extrato-foto' && req.method === 'POST') {
+        if (!ORIGENS.test(req.headers.get('Origin') || '')) return json({ erro: 'Abra pelo Tino.' }, 403);
+        const ip = req.headers.get('CF-Connecting-IP') || 'x'; if (passouLimite('foto', ip)) return json({ erro: 'Muitas fotos seguidas. Espere um pouco.' }, 429);
+        const { status, ...r } = await lerExtratoFoto(env, await req.json().catch(() => null), ip, hojeBR()); return json(r, status);
+      }
       if (u.pathname.startsWith('/desafio/') && req.method === 'POST') return await doDesafio(req, env, u.pathname.slice(9));
       if (u.pathname.startsWith('/amigos/') && req.method === 'POST') {
         const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')); if (!id) return json({ erro: 'Chave inválida.' }, 401);
@@ -260,6 +275,8 @@ async function doApp(req, env, rota) {
     return json({ ligado: !!c.chat, avisos: c.avisos !== false, fatia: !!c.fatia, caixa: v >= 2 ? x.itens : x.itens.filter(i => !i.acao) });
   }
   if (rota === 'desligar') {
+    /* ainda há gasto que o app não buscou: não apaga nada, o app busca e pede de novo */
+    if (corpo.vazio && c.chat && (await ler(env, 'x:' + id))?.itens?.length) return json({ ligado: true });
     if (c.chat) {
       await env.KV.delete('t:' + c.chat);
       await dizer(env, c.chat, 'Pronto, desliguei este chat do seu Tino. Para ligar de novo, é só tocar em "Ligar no ' + onde(c.chat) + '" no app.', { reply_markup: { remove_keyboard: true } }).catch(() => {});
@@ -536,6 +553,7 @@ export async function tratar(env, upd) {
   const chat = m.chat.id; let texto = String(m.text || '').trim().slice(0, MAX_TEXTO), cmd = semAcentoMin(texto), ouvi = '';
   if (passouLimite('chat', chat)) { if (BALDES.get('chat:' + chat).length === LIMITES.chat[0] + 1) await dizer(env, chat, 'Calma, muitas mensagens seguidas. Espere um minutinho e mande de novo.'); return; }
   if (cmd.startsWith('/start')) return ligar(env, chat, texto.split(/\s+/)[1] || '');
+  if (await doDono(env, chat, cmd, dizer)) return;
   const id = await env.KV.get('t:' + chat);
   if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Atalho e mensagens e toque em "Ligar no ' + onde(chat) + '".');
   const c = await ler(env, 'c:' + id);

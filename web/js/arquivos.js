@@ -1,12 +1,13 @@
 /* Abre o arquivo do banco, seja qual for: OFX, CSV, PDF, Excel (novo e antigo) ou um zip com um deles dentro.
    Tudo acontece no aparelho: nada aqui faz pedido à internet, fora buscar o próprio leitor de PDF, que mora no site do Tino (vendor/, pdf.js da Mozilla, licença Apache 2.0).
    abrirArquivo devolve o que gastos.js sabe ler: um texto (OFX ou CSV), { R } (linhas de uma planilha) ou { L, cartao, pronto, total } (lançamentos de um PDF). */
-import { limpo, lerData, lerValor, conferirSaldo } from './gastos.js';
+import { limpo, lerData, lerValor, conferirSaldo, acertarPeloSaldo } from './gastos.js';
 import { diasEntre } from './calculos.js';
 
 const erro = t => { throw new Error(t); };
 const MAX_ABERTO = 60e6;   // um zip pequeno pode esconder um arquivo gigante
 
+export { mascarar } from './mascara.js';
 export async function abrirArquivo(buf, hoje, pedirSenha = async () => null, fundo = 0) {
   const b = new Uint8Array(buf), t0 = new TextDecoder('latin1').decode(b.subarray(0, 1024));
   if (t0.includes('%PDF-')) return lerPdf(b, hoje, pedirSenha);
@@ -117,15 +118,26 @@ async function leitorPdf() {
   if (!PDF) { PDF = await import('./vendor/pdf.js'); PDF.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.js', import.meta.url).href; }
   return PDF;
 }
+/* PDF escaneado: cada página vira uma imagem, ainda no aparelho. Quem decide se ela vai para a IA é a pessoa (telas/foto-extrato.js) */
+export const MAX_FOTOS = 8; const vazio = P => P.reduce((t, p) => t + p.length, 0) < 8;
+async function fotografar(doc) {
+  try {
+    const R = []; for (let i = 1; i <= doc.numPages; i++) {
+      const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: Math.min(1400 / v0.width, 2400 / v0.height) }), c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
+      await pg.render({ canvasContext: c.getContext('2d'), viewport: v, background: '#fff' }).promise; R.push(c.toDataURL('image/jpeg', .82).split(',')[1]); pg.cleanup();
+    } return R;
+  } catch { return null; }
+}
 export async function lerPdf(b, hoje, pedirSenha = async () => null) {
   let lib; try { lib = await leitorPdf(); } catch (e) { erro('Não consegui carregar o leitor de PDF. Confira a internet e tente de novo.'); }
   const tarefa = lib.getDocument({ data: b.slice(), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }); let desistiu = false;
   tarefa.onPassword = async (usar, motivo) => { const s = await pedirSenha(motivo === 2); if (s == null) { desistiu = true; tarefa.destroy(); } else usar(s); };
   let doc; try { doc = await tarefa.promise; } catch (e) { erro(desistiu ? 'Sem a senha não dá para abrir esse PDF.' : 'Não consegui abrir esse PDF. Baixe de novo no banco.'); }
-  const P = []; try {
+  const P = []; let fotos = null; try {
     for (let i = 1; i <= Math.min(doc.numPages, 80); i++) { const pg = await doc.getPage(i), c = await pg.getTextContent(); P.push(c.items.filter(x => x.str?.trim()).map(x => ({ s: x.str, x: x.transform[4], y: x.transform[5], w: x.width, h: Math.abs(x.transform[3]) || Math.abs(x.transform[1]) || x.height || 8 }))); pg.cleanup(); }
+    if (vazio(P) && doc.numPages <= MAX_FOTOS) fotos = await fotografar(doc);
   } finally { await tarefa.destroy(); }
-  if (P.reduce((t, p) => t + p.length, 0) < 8) erro('Esse PDF é uma imagem, como um print ou papel escaneado, e não dá para ler. Baixe o PDF direto do app do banco.');
+  if (vazio(P)) throw Object.assign(new Error('Esse PDF é uma imagem, como um print ou papel escaneado, e não dá para ler. Baixe o PDF direto do app do banco.'), { fotos });
   return lancamentosDoPdf(P.map(linhasDaPagina), hoje);
 }
 /* junta os pedaços de texto que estão na mesma altura. Cada linha: { y, c: [{ s, x, f }] } (x: começo, f: fim) */
@@ -211,13 +223,7 @@ export function lancamentosDoPdf(paginas, hoje) {
     });
   }
   /* o saldo de cada linha prova se o dinheiro entrou ou saiu */
-  if (!cartao) for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i]; if (a.saldo == null || b.saldo == null) continue; const x = Math.round((b.saldo - a.saldo) * 100) / 100, y = Math.round((a.saldo - b.saldo) * 100) / 100; if (!b.certo && Math.abs(Math.abs(x) - Math.abs(b.v)) < .006) b.v = x; else if (!a.certo && a.data >= b.data && Math.abs(Math.abs(y) - Math.abs(a.v)) < .006) a.v = y; }
+  if (!cartao) acertarPeloSaldo(L);
   if (!L.length) { const e = new Error('Li esse PDF, mas não achei a lista de compras nele. Se puder, baixe o arquivo em OFX, CSV ou Excel.'); e.linhas = paginas.flat().map(l => l.c.map(c => c.s).join('   ')); throw e; }
-  return { L: L.map(({ data, v, desc }) => ({ data, v, desc })), cartao, pronto: true, naoLi, conf: cartao ? null : conferirSaldo(L), total: cartao ? total : null, vence: cartao && ref !== hoje && diasEntre(hoje, ref) < 60 ? ref : null, ...(cartao ? { doCartao: dadosDoCartao(tudo) } : {}) };
+  return { linhas: paginas.flat().map(l => l.c.map(c => c.s).join('   ')), L: L.map(({ data, v, desc, certo }) => ({ data, v, desc, ...(certo ? {} : { certo: false }) })), cartao, pronto: true, naoLi, conf: cartao ? null : conferirSaldo(L), total: cartao ? total : null, vence: cartao && ref !== hoje && diasEntre(hoje, ref) < 60 ? ref : null, ...(cartao ? { doCartao: dadosDoCartao(tudo) } : {}) };
 }
-
-/* ---------- amostra sem os dados da pessoa ----------
-   Quando um arquivo não abre, dá para mostrar à equipe só o FORMATO dele: toda letra vira x e todo número vira 9, menos as palavras de cabeçalho dos bancos. */
-const PODE = new Set('data dia valor saldo descricao historico lancamento lancamentos debito debitos credito creditos saida saidas entrada entradas tipo documento docto agencia conta extrato fatura periodo vencimento total anterior final inicial pix enviado enviada recebido recebida compra transferencia pagamento tarifa estabelecimento categoria parcela identificador date amount title de da do em no a jan fev mar abr mai jun jul ago set out nov dez janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro seg ter qua qui sex sab dom'.split(' '));
-const TAGS = /^(OFX|STMTTRN|TRNTYPE|DTPOSTED|TRNAMT|FITID|CHECKNUM|NAME|MEMO|BANKTRANLIST|LEDGERBAL|BALAMT|DTASOF|CCSTMTRS|STMTRS|DEBIT|CREDIT|CURDEF)$/i;
-export const mascarar = linhas => linhas.map(l => String(l).replace(/[\p{L}\p{M}]+|\d/gu, p => /\d/.test(p) ? '9' : PODE.has(limpo(p)) || TAGS.test(p) ? p : 'x'.repeat([...p].length)).slice(0, 220)).filter(l => l.trim()).slice(0, 60).join('\n');

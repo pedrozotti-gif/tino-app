@@ -33,13 +33,18 @@ No `nuvem/segredos.json`, acrescente:
   "numero": "ID do número de telefone",
   "pin": "6 números que você inventa (ou a senha de duas etapas que o número já tem)"
 },
-"contato": "e-mail que atende as pessoas"
+"contato": "e-mail que atende as pessoas",
+"dono": "o seu WhatsApp com 55 e DDD, só números"
 ```
 
 O `contato` é obrigatório na prática: a Meta exige um jeito de falar com gente. É o que o bot responde a "falar com uma pessoa".
 
+O `dono` é quem recebe as amostras de extrato que o Tino não leu. Sem ele, elas ficam guardadas por 90 dias e não chegam em ninguém.
+
 ## 5. Instalar
 Rode `python nuvem/instalar.py`. Ele registra o número, diz à Meta onde o bot está, pede a aprovação do recado e põe o número no app. O site só mostra o WhatsApp depois de publicado com o `web/nuvem.json` novo.
+
+Depois mande **amostras** do seu WhatsApp para o número do Tino: ele entrega as que estavam guardadas. Com a conversa aberta (24 horas), as novas chegam na hora. Fora disso vem no máximo um aviso por dia, que é pago.
 
 ## Regras e custo (vistos em 26/12/2026)
 - Até 24 horas depois da última mensagem da pessoa, o bot responde livremente. Depois disso só vai o recado aprovado (`tino_recado`): segunda-feira e quando uma conta vence no dia. A Meta decide se aprova e em que categoria; se virar "marketing", fica bem mais caro.

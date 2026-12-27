@@ -199,6 +199,36 @@ export function conferirSaldo(L) {
   if (certos < R.length * .7) return null;
   return { certos, total: R.length, buracos: R.filter(x => Math.abs(x.falta) >= .01).map(x => { const ds = [L[x.i].data, L[x.j].data].sort(); return { de: ds[0], ate: ds[1], falta: x.falta }; }) };
 }
+/* o saldo de cada linha prova se o dinheiro entrou ou saiu (PDF e foto: { v, saldo, certo }, certo = o arquivo disse o sinal) */
+export function acertarPeloSaldo(L) {
+  for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i]; if (a.saldo == null || b.saldo == null) continue; const x = cent(b.saldo - a.saldo), y = cent(a.saldo - b.saldo); if (!b.certo && Math.abs(Math.abs(x) - Math.abs(b.v)) < .006) b.v = x; else if (!a.certo && a.data >= b.data && Math.abs(Math.abs(y) - Math.abs(a.v)) < .006) a.v = y; }
+}
+/* o saldo do começo e o do fim do período, onde quer que o banco escreva: "Saldo anterior 1.000,00", ou os títulos em uma linha e os números na de baixo.
+   linhas: o texto do arquivo, uma linha por vez (as colunas separadas por ; | tab ou 3 espaços). Devolve { ini: [], fim: [], rende } */
+const RE_INI = /saldo (?:do (?:periodo|mes|dia) )?(?:anterior|inicial)/, RE_FIM = /saldo final/, RE_NUM = /([-−–+] ?)?(?:r\$ ?)?([-−–+] ?)?(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2}|\d+\.\d{2})(?![\d.,%\/])(?: ?([-−–dc])(?=\s|$|[;|"]))?/;
+export function pontasDoSaldo(linhas) {
+  const r = { ini: [], fim: [], rende: 0 }, num = s => { const m = RE_NUM.exec(s); return m ? (/[-−–]/.test((m[1] || '') + (m[2] || '') + (m[4] || '')) || m[4] === 'd' ? -1 : 1) * lerValor(m[3]) : null; };
+  const poe = (nome, v) => { if (v == null) return; if (RE_INI.test(nome)) r.ini.push(v); else if (RE_FIM.test(nome)) r.fim.push(v); else if (/^rendimento/.test(nome)) r.rende ||= v; };
+  const T = linhas.map(l => limpo(l)), cels = s => String(s).split(/[;|\t]|\s{3,}/).map(limpo).filter(Boolean);
+  T.forEach((t, i) => {
+    if (!RE_INI.test(t) && !RE_FIM.test(t) && !/^rendimento liquido/.test(t)) return;
+    /* cada nome com o número que vem logo depois dele */
+    const M = [...t.matchAll(new RegExp(`${RE_INI.source}|${RE_FIM.source}|^rendimento liquido`, 'g'))], achou = M.map((m, k) => [m[0], num(t.slice(m.index + m[0].length, M[k + 1]?.index).replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, ' '))]);
+    if (achou.some(a => a[1] != null)) return achou.forEach(a => poe(...a));
+    const h = cels(linhas[i]), n = cels(linhas[i + 1] || ''); if (n.length === h.length && n.every(x => num(x) != null)) h.forEach((x, k) => poe(x, num(n[k])));
+  });
+  return r;
+}
+/* começo + o que entrou - o que saiu = fim. Vale quando as linhas não trazem saldo.
+   Se um lançamento só, sem sinal no arquivo, explica a diferença, o sinal dele estava trocado. null = não dá para provar */
+export function provarPontas(linhas, L, ate = '') {
+  const P = pontasDoSaldo(linhas.slice(0, 5000)); if (!P.ini.length || !P.fim.length || !L.length) return null;
+  const t = cent(soma(L.map(x => x.v))), faltas = P.ini.flatMap(a => P.fim.map(b => cent(b - a - t))), bate = f => Math.abs(f) < .01 || (P.rende && Math.abs(f - P.rende) < .01), ds = L.map(x => x.data).sort(), ok = { certos: 1, total: 1, buracos: [], pontas: true };
+  if (faltas.some(bate)) return ok;
+  const unico = a => new Set(a).size === 1; if (!unico(P.ini) || !unico(P.fim)) return null;
+  const f = faltas[0], troca = L.filter(x => x.certo === false && Math.abs(-2 * x.v - f) < .01); if (troca.length === 1) { troca[0].v = -troca[0].v; return ok; }
+  return { certos: 0, total: 1, buracos: [{ de: ds[0], ate: ds.at(-1), falta: f }], pontas: true };
+}
 /* nenhum valor tem sinal: a subida ou descida do saldo diz se entrou ou saiu */
 function sinalPeloSaldo(L) {
   const T = [1, -1].map(dir => { const S = L.map((x, i) => { const y = L[i - dir]; if (!y || x.saldo == null || y.saldo == null) return 0; const d = cent(x.saldo - y.saldo); return Math.abs(Math.abs(d) - x.v) < .01 ? Math.sign(d) : 0; }); return { S, n: S.filter(Boolean).length }; }), t = T[1].n > T[0].n ? T[1] : T[0];
@@ -257,7 +287,7 @@ function anular(gastos, voltas, dias) {
 /* texto do arquivo -> { gastos: [{ data, valor, desc, pessoa?, corretora? }], recebidos: [igual], guardado: [{ data, valor, desc }] (aplicou +, resgatou −), entradas, fora: { motivo: n }, cartao, de, ate } */
 /* texto: OFX ou CSV. Também aceita { R } (linhas de uma planilha) e { L, pronto } (PDF, já com o sinal certo), de arquivos.js */
 export function lerExtrato(texto, hoje) {
-  const ofx = typeof texto === 'string' && /<OFX>|<STMTTRN>/i.test(texto), { L: bruto, cartao: c, pronto, total, naoLi = [], conf = null } = texto.L ? texto : texto.R ? lerTabela(texto.R.filter(l => l.some(Boolean)), hoje) : ofx ? lerOfx(texto, hoje) : lerCsv(texto, hoje);
+  const ofx = typeof texto === 'string' && /<OFX>|<STMTTRN>/i.test(texto), { L: bruto, cartao: c, pronto, total, naoLi = [], conf: conf0 = null } = texto.L ? texto : texto.R ? lerTabela(texto.R.filter(l => l.some(Boolean)), hoje) : ofx ? lerOfx(texto, hoje) : lerCsv(texto, hoje);
   const L = bruto.filter(x => x.data && x.v && !isNaN(x.v) && Math.abs(x.v) < 1e8 && !/^\W*(saldo|sdo|s a l d o)(?=\W|$)/.test(limpo(x.desc)));
   if (!L.length) throw new Error('Não achei gastos nesse arquivo. No app do banco, exporte o extrato em OFX, CSV, Excel ou PDF.');
   const pos = L.filter(x => x.v > 0), neg = L.filter(x => x.v < 0);
@@ -267,10 +297,13 @@ export function lerExtrato(texto, hoje) {
   const cartao = pronto ? c : c || (!ofx && pos.length > 0 && neg.every(credito) && !pos.some(x => !credito(x) && entrando.test(limpo(x.desc))) && (pos.length > 2 || !neg.some(x => /fatura|cartao/.test(limpo(x.desc)))));
   /* o pagamento da fatura e o estorno mostram qual sinal é crédito; sem eles, a maioria é compra */
   const cn = neg.filter(credito).length, cp = pos.filter(credito).length, invertido = !pronto && cartao && (cn !== cp ? cn > cp : pos.length > neg.length);
-  const fora = {}, pagos = [], gastos = [], recebidos = [], guardado = [], estornos = [], caixinha = [];
+  /* sem saldo em cada linha: vale o saldo do começo e o do fim */
+  const escrito = ofx || cartao ? null : texto.linhas || (texto.R ? texto.R.map(l => l.join(' | ')) : typeof texto === 'string' ? texto.split(/\r?\n/) : null), conf = conf0 || (escrito && provarPontas(escrito, L));
+  const saidas = {}, fora = {}, pagos = [], gastos = [], recebidos = [], guardado = [], estornos = [], caixinha = [];
   for (const x of L) {
     if (x.data > hoje) { fora.futuro = (fora.futuro || 0) + 1; continue; }
     const saiu = invertido ? x.v > 0 : x.v < 0, q = quemRecebeu(x.desc, saiu), m0 = naoGasto(q.cabeca), m1 = m0 === 'automatica' ? m0 : q.investe ? 'guardado' : m0, motivo = cartao && !['fatura', 'devolvido'].includes(m1) ? null : m1, valor = cent(Math.abs(x.v)), L1 = { data: x.data, valor, desc: q.desc, ...(q.pessoa ? { pessoa: true } : {}), ...(q.corretora ? { corretora: q.corretora } : {}), ...(q.mei ? { mei: true } : {}) };
+    if (saiu || (cartao && motivo !== 'fatura')) { const s = saidas[cartao ? 'fatura' : mesDe(x.data)] ||= { t: 0, k: {} }, v = saiu ? valor : -valor; s.t = cent(s.t + v); if (motivo && !cartao) s.k[motivo] = cent((s.k[motivo] || 0) + v); }
     if (motivo === 'guardado' && !cartao) guardado.push({ data: x.data, valor: saiu ? valor : -valor, desc: q.desc });
     if (motivo === 'caixinha' && !cartao) caixinha.push({ data: x.data, valor: saiu ? valor : -valor, desc: q.desc });
     if (!saiu) { if (!motivo) { const t = tipoExtra(x.desc); recebidos.push(t ? { ...L1, extra: t } : L1); } else if (motivo === 'devolvido' && /estorn|devolu|reembols/.test(q.cabeca)) estornos.push({ ...L1, desc: x.desc }); continue; }
@@ -282,7 +315,14 @@ export function lerExtrato(texto, hoje) {
   const ds = L.map(x => x.data).filter(d => d <= hoje).sort(), R = recebidos.filter(r => !r.anulado);
   /* a fatura em PDF diz o total: se a soma não bate, a pessoa precisa saber */
   const lido = cent(-soma(L.filter(x => !(x.v > 0 && naoGasto(x.desc) === 'fatura')).map(x => x.v))), diz = cartao && total > 0 && Math.abs(lido - total) > 1 ? { lido, total } : null;
-  return { ...(pagos.length ? { pagos } : {}), ...(cartao && texto.doCartao ? { doCartao: texto.doCartao } : {}), ...(diz ? { diz } : {}), ...(pronto ? { pronto } : {}), gastos, naoLi, conf, lidos: L.length, recebidos: R, guardado, caixinha, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
+  return { ...(pagos.length ? { pagos } : {}), ...(cartao && texto.doCartao ? { doCartao: texto.doCartao } : {}), ...(diz ? { diz } : {}), ...(pronto ? { pronto } : {}), ...(texto.foto ? { foto: L.map(({ data, v, desc }) => ({ data, v, desc })), cortou: !!texto.cortou } : {}), saidas, bate: cartao && total > 0 && !diz, gastos, naoLi, conf, lidos: L.length, recebidos: R, guardado, caixinha, entradas: R.length, fora, cartao, de: ds[0] || hoje, ate: ds.at(-1) || hoje };
+}
+/* o total de saídas que a pessoa viu no app do banco, contra o que o Tino leu. s: { t, k: { motivo: valor } } de lerExtrato.
+   Os bancos não contam igual: uns deixam de fora a caixinha, o que foi aplicado ou o pagamento da fatura. Se a diferença é exatamente isso, está certo.
+   Devolve { certo, sem: [motivos fora da conta do banco] } ou { falta } (positivo: o Tino leu a menos) */
+export function conferirTotal(s, dito) {
+  const K = Object.keys(s.k).filter(k => s.k[k] > 0), jeitos = [...Array(2 ** K.length).keys()].map(b => K.filter((_, i) => b >> i & 1)).sort((a, b) => a.length - b.length);
+  const sem = jeitos.find(j => Math.abs(s.t - soma(j.map(k => s.k[k])) - dito) < .005); return sem ? { certo: true, sem } : { falta: cent(dito - s.t) };
 }
 /* quanto cai por mês de empresa, salário ou benefício (Pix de pessoas não conta). null = não dá para saber */
 export function rendaDoExtrato(recebidos) {

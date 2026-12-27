@@ -1,0 +1,6 @@
+/* A amostra de um extrato sem os dados da pessoa: só o formato. Letras viram x e números viram 9; ficam as palavras de cabeçalho.
+   Quem usa: o app, antes de mostrar, e a nuvem (nuvem/amostras.js), que passa de novo no que recebe. Passar duas vezes dá o mesmo resultado. */
+import { limpo } from './gastos.js';
+const PODE = new Set('data dia valor saldo descricao historico lancamento lancamentos debito debitos credito creditos saida saidas entrada entradas tipo documento docto agencia conta extrato fatura periodo vencimento total anterior final inicial pix enviado enviada recebido recebida compra transferencia pagamento tarifa estabelecimento categoria parcela identificador date amount title de da do em no a jan fev mar abr mai jun jul ago set out nov dez janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro seg ter qua qui sex sab dom'.split(' '));
+const TAGS = /^(OFX|STMTTRN|TRNTYPE|DTPOSTED|TRNAMT|FITID|CHECKNUM|NAME|MEMO|BANKTRANLIST|LEDGERBAL|BALAMT|DTASOF|CCSTMTRS|STMTRS|DEBIT|CREDIT|CURDEF)$/i;
+export const mascarar = linhas => linhas.map(l => String(l).replace(/[\p{L}\p{M}]+|\d/gu, p => /\d/.test(p) ? '9' : PODE.has(limpo(p)) || TAGS.test(p) ? p : 'x'.repeat([...p].length)).slice(0, 220)).filter(l => l.trim()).slice(0, 60).join('\n');

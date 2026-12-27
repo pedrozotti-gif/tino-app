@@ -99,6 +99,7 @@ export function mudou(msg, fn, { desdeMes = null, fechar = true, ir = null } = {
   const ok = salvar();
   if (fechar) fecharDialogo();
   if (ir) app.irPara(...ir); else app.redesenhar();
+  if (!ok && S.travado) return toast('O Tino foi atualizado em outra aba. Feche e abra de novo: esta mudança não foi salva.', 'erro');
   if (!ok) return toast('Não consegui salvar neste navegador. Baixe uma cópia em Ajustes antes de fechar.', 'erro');
   if (msg) toast(msg, 'ok', { rotulo: 'Desfazer', fn: () => { restaurar(antes); app.redesenhar(); toast('Pronto, voltou como estava.'); } });
 }

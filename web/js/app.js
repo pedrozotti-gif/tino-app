@@ -29,7 +29,8 @@ import * as OG from './telas/onde.js';
 import { vCarteira, vAporte, vMovimentos, vMetas, mudarAporte, refazerAporte, filtrarMov, simular, mudarViver } from './telas/dinheiro.js';
 import { vRadar, vComparar, refazerComparador, compararValor } from './telas/mercado.js';
 import { vAprenda } from './telas/aprenda.js';
-import { vAjustes, exportar, exportarCsv } from './telas/ajustes.js';
+import { vAjustes, exportar, exportarCsv, abrirCopias, voltarCopia } from './telas/ajustes.js';
+import { guardarCopia, listarCopias, pedirPermanencia } from './copias.js';
 import * as P from './telas/plano.js';
 import * as M from './telas/fechar.js';
 import * as E from './telas/gastos.js';
@@ -195,7 +196,8 @@ const ACOES = {
   'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
   'usar-sugestao': b => { const c = document.getElementById('p-aporte'); if (c) { c.value = String(b.dataset.v).replace('.', ','); c.focus(); toast('Valor colocado. Toque em Salvar para confirmar.'); } },
   'organizar': () => E.abrirOrganizar(), 'extrato-guia': () => X.abrirGuia(), 'extrato-depois': () => X.lembrarDepois(),
-  'amostra-mandar': () => X.mandarAmostra(), 'cat-abrir': b => E.abrirCategoria(b.dataset.id, b.dataset.mes), 'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'pix-pessoas': () => E.abrirPixPessoas(), 'pix-parte': b => E.escolherCompra(b.dataset.id), 'pix-ligar': b => E.ligarPix(b.dataset.id, b.dataset.gasto), 'pix-separar': b => E.separarPix(b.dataset.id), 'pg-visao': b => PG.verMes(b.dataset.v), 'pg-sugestao': b => PG.voltarSugestao(b.dataset.id), 'pg-tirar': b => PG.tirarFixo(b.dataset.id), 'pg-abrir': () => PG.abrirPlanoGastos(), 'pg-chip': b => PG.tocarChip(b), 'pg-seguir': b => PG.seguir(b.dataset.q), 'pg-voltar': b => PG.voltar(b.dataset.q), 'pg-mudar': b => PG.mudarResposta(b.dataset.q), 'pg-passo': b => PG.mexerPasso(b), 'pg-usar': () => PG.usarPlano(), 'pix-apagar': b => E.apagarPix(b.dataset.id), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
+  'copias': () => abrirCopias(), 'copia-voltar': b => voltarCopia(b.dataset.id, trocarTudo),
+  'amostra-mandar': b => X.mandarAmostra(b), 'cat-abrir': b => E.abrirCategoria(b.dataset.id, b.dataset.mes), 'anotar': () => E.abrirAnotar(), 'sempre': b => E.usarSempre(b.dataset.i), 'pix-pessoas': () => E.abrirPixPessoas(), 'pix-parte': b => E.escolherCompra(b.dataset.id), 'pix-ligar': b => E.ligarPix(b.dataset.id, b.dataset.gasto), 'pix-separar': b => E.separarPix(b.dataset.id), 'pg-visao': b => PG.verMes(b.dataset.v), 'pg-sugestao': b => PG.voltarSugestao(b.dataset.id), 'pg-tirar': b => PG.tirarFixo(b.dataset.id), 'pg-abrir': () => PG.abrirPlanoGastos(), 'pg-chip': b => PG.tocarChip(b), 'pg-seguir': b => PG.seguir(b.dataset.q), 'pg-voltar': b => PG.voltar(b.dataset.q), 'pg-mudar': b => PG.mudarResposta(b.dataset.q), 'pg-passo': b => PG.mexerPasso(b), 'pg-usar': () => PG.usarPlano(), 'pix-apagar': b => E.apagarPix(b.dataset.id), 'lanc-editar': b => E.abrirLanc(b.dataset.id), 'lanc-apagar': b => E.apagarLanc(b.dataset.id), 'se-combinar': b => E.combinarSe(b.dataset.id, +b.dataset.valor),
   'q-resp': b => respondeu(b.dataset.q, b.dataset.v),
   'q-voltar': () => { if (!S.D.pronto && history.state?.q) return history.back(); const f = P.passoFluxo(); if (f.i > 0) P.irFluxo(P.passoAtras()); else return app.irPara('painel'); desenhar(true); },
   'q-mudar': b => P.abrirPergunta(b.dataset.q),
@@ -290,7 +292,7 @@ document.addEventListener('change', async ev => {
   if (t.id === 'aj-caixinha') mudou(t.value === 'dia' ? 'Caixinha como dinheiro do dia a dia: não conta mais como guardado.' : 'Caixinha como reserva: conta como guardado.', () => { S.D.caixinha = t.value; });
   if (t.name === 'banco') X.escolherBanco(t.value);
   if (['extrato', 'x-extrato', 'g-extrato'].includes(t.id) && t.files[0]) {
-    const f = t.files[0];
+    const f = t.files.length > 1 ? [...t.files].slice(0, 10) : t.files[0];
     try { if (t.id !== 'g-extrato') await E.abrirImportacao(f); else { const r = await P.gastosPergunta.extrato(f); if (r.msg) toast(r.msg); else desenhar(true); } } catch (e) { X.abrirProblema(e); }
     t.value = '';
   }
@@ -320,13 +322,20 @@ addEventListener('popstate', ev => {
 let tr, larg = innerWidth;
 addEventListener('resize', () => { clearTimeout(tr); tr = setTimeout(() => { if (innerWidth === larg || !S.D.pronto) return; larg = innerWidth; renderNav(); }, 150); });
 /* outra aba mudou os dados: esta acompanha, para uma não apagar o que a outra salvou */
-addEventListener('storage', ev => { if (ev.key === CONFIG.chaveDados) { carregar(); fecharDialogo(); app.redesenhar(); } });
+addEventListener('storage', ev => { if (ev.key === CONFIG.chaveDados) { carregar(); if (S.travado) return atualizarTino(); fecharDialogo(); app.redesenhar(); } });
+/* esta aba ficou velha: abre a versão nova, que está no ar. Só uma vez, para não ficar rodando */
+function atualizarTino() { try { if (!sessionStorage.getItem('tino-atualizou')) { sessionStorage.setItem('tino-atualizou', '1'); return location.reload(); } } catch { /* segue */ } toast('Feche e abra o Tino de novo para atualizar. Seus dados estão guardados.', 'erro'); }
 
+/* antes de qualquer mudança, o que estava salvo vira uma cópia neste aparelho (copias.js) */
+async function cuidarDasCopias() {
+  const cru = S.cru, erro = S.erroDados; S.cru = null; if (!cru || (!erro && (S.D.exemplo || !S.D.pronto))) return;
+  if (S.faltou.length) await guardarCopia(cru, 'faltou'); await guardarCopia(cru, erro ? 'erro' : 'dia'); if (!erro) pedirPermanencia();
+}
 /* ---------- começo ---------- */
 if (lerPref('privado')) document.body.classList.add('privado');
 if (lerPref('menu') === 'fechado') document.body.classList.add('menu-fechado');
 $('#marca').innerHTML = simbolo('l') + palavra;
-DS.guardarConviteDoEndereco(); DO.guardarConviteDoisDoEndereco(); T.ligarTutorial(); carregar(); PF.guardarConvite(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
+DS.guardarConviteDoEndereco(); DO.guardarConviteDoisDoEndereco(); T.ligarTutorial(); carregar(); if (S.travado) atualizarTino(); cuidarDasCopias(); PF.guardarConvite(); K.reiniciarComeco(); if (!S.D.pronto) limparPasso(); AU.rodarAuto(); const at0 = atalhoDoEndereco(); lerEndereco(); desenhar(true); if (at0) at0();
 /* tino/#exemplo abre com dados inventados (demonstração e testes), como o antigo botão da tela inicial */
 if (location.hash === '#exemplo' && !S.D.pronto) trocarTudo(exemplo(), '');
 if (S.movidas) toast(`${S.movidas === 1 ? 'Um envio para corretora que estava como gasto agora conta' : `${S.movidas} envios para corretora que estavam como gasto agora contam`} como investido.`);
@@ -352,7 +361,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function instalar() { const p = app.instalar; if (!p) return; app.instalar = null; p.prompt(); p.userChoice.finally(() => app.redesenhar()); }
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); app.instalar = ev; if (atual === 'auto') app.redesenhar(); });
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (S.erroDados) toast('Não consegui ler o que estava salvo. Se tiver uma cópia, abra em Ajustes.', 'erro');
+if (S.erroDados) listarCopias().then(L => L.some(c => c.motivo !== 'erro') ? abrirCopias('Não consegui ler o que estava salvo. Escolha a cópia mais recente para voltar.') : toast('Não consegui ler o que estava salvo. Se tiver uma cópia, abra em Ajustes.', 'erro'));
 app.atualizarMercado();
 /* desafio entre amigos: manda os pontos e busca o placar a cada 10 minutos com o app aberto (só quem está em algum grupo) */
 setInterval(() => { if (document.visibilityState === 'visible') DS.sincronizar(); }, 10 * 60e3);

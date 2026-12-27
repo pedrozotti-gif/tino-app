@@ -21,7 +21,7 @@ NOME = "tino-app-bot"   # o Worker; "tino-bot" é do Tino pessoal, na mesma cont
 BANCO = "tino-bot"      # o banco D1 (o Tino pessoal não usa D1)
 API_CF = "https://api.cloudflare.com/client/v4"
 TABELA = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)"   # igual a TABELA em bot.js
-MODULOS = ["nuvem/bot.js", "nuvem/amigos.js", "nuvem/ia.js", "nuvem/conversa.js", "nuvem/zap.js", "nuvem/acoes.js", "nuvem/acertos.js", "nuvem/papo.js", "web/js/acoes.js", "web/js/boleto.js", "web/js/config.js", "web/js/planejar.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js", "web/js/cartoes.js", "web/js/automatico.js", "web/js/amigos.js", "web/js/dividas.js", "web/js/bandeiras.js"]
+MODULOS = ["nuvem/bot.js", "nuvem/amigos.js", "nuvem/amostras.js", "nuvem/extrato-foto.js", "web/js/mascara.js", "web/js/bancos.js", "nuvem/ia.js", "nuvem/conversa.js", "nuvem/zap.js", "nuvem/acoes.js", "nuvem/acertos.js", "nuvem/papo.js", "web/js/acoes.js", "web/js/boleto.js", "web/js/config.js", "web/js/planejar.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js", "web/js/cartoes.js", "web/js/automatico.js", "web/js/amigos.js", "web/js/dividas.js", "web/js/bandeiras.js"]
 COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("saldo", "Quanto tenho na conta"), ("gastei", "Quanto gastei hoje e no mês"),
             ("posso", "Posso comprar? Ex.: /posso 120"),
             ("contas", "As próximas contas a vencer"), ("desfazer", "Apaga o último gasto anotado"),
@@ -111,6 +111,8 @@ def main():
     if not re.fullmatch(r"\d{6,12}:[A-Za-z0-9_-]{30,50}", tok_tg): sys.exit("O token do Telegram não parece certo. Copie de novo do BotFather.")
     if not re.fullmatch(r"[A-Za-z0-9_-]{30,80}", tok_cf): sys.exit("O token da Cloudflare não parece certo. Crie em My Profile > API Tokens, modelo Edit Cloudflare Workers.")
 
+    dono = re.sub(r"\D", "", str(seg.get("dono", "")))
+    if dono and not re.fullmatch(r"55\d{10,11}", dono): sys.exit("No segredos.json, o \"dono\" é o seu número com 55 e DDD. Ex.: 5511988887777.")
     z = ler_zap(seg); confere = secrets.token_urlsafe(32); zap = None
 
     passo = "falar com o Telegram"
@@ -135,7 +137,7 @@ def main():
                              {"type": "secret_text", "name": "SEGREDO", "text": segredo},
                              {"type": "plain_text", "name": "BOT", "text": bot}]}
         if z: meta_cf["bindings"] += [{"type": "secret_text", "name": k, "text": v} for k, v in (("ZAP_TOKEN", z["token"]), ("ZAP_APP", z["app_chave"]), ("ZAP_CONFERE", confere))] + [{"type": "plain_text", "name": "ZAP_ID", "text": z["numero"]}, {"type": "plain_text", "name": "ZAP_MODELO", "text": MODELO}]
-        for k, v in (("CONTATO", seg.get("contato")), ("SO_PRO", "1" if seg.get("so_pro") is True else None)):
+        for k, v in (("CONTATO", seg.get("contato")), ("DONO", dono), ("SO_PRO", "1" if seg.get("so_pro") is True else None)):
             if v: meta_cf["bindings"].append({"type": "plain_text", "name": k, "text": str(v)})
         partes = [("metadata", None, "application/json", json.dumps(meta_cf).encode())]
         partes += [(m, m, "application/javascript+module", (RAIZ / m).read_bytes()) for m in MODULOS]
@@ -149,13 +151,15 @@ def main():
         cf("POST", f"/accounts/{conta}/workers/scripts/{NOME}/subdomain", tok_cf, corpo={"enabled": True, "previews_enabled": False})
         url = f"https://{NOME}.{sub}.workers.dev"
         passo = "ligar o Telegram no endereço novo"
-        tg(tok_tg, "setWebhook", {"url": url + "/tg", "secret_token": segredo, "allowed_updates": ["message", "callback_query"], "drop_pending_updates": True})
+        # o que chegou durante a troca fica na fila do Telegram e é entregue depois: ninguém perde gasto
+        tg(tok_tg, "setWebhook", {"url": url + "/tg", "secret_token": segredo, "allowed_updates": ["message", "callback_query"], "drop_pending_updates": False})
         tg(tok_tg, "setMyCommands", {"commands": [{"command": c, "description": d} for c, d in COMANDOS]})
         if z: passo = "ligar o WhatsApp"; zap = ligar_zap(z, url, confere)
     except RuntimeError as e:
         sys.exit(f"Não consegui {passo}: {e}")
-    (RAIZ / "web" / "nuvem.json").write_text(json.dumps({"url": url, "bot": bot, **({"zap": zap} if zap else {}), "desafio": 1, "amigos": 1}, indent=1) + "\n", encoding="utf-8")
-    print(f"Pronto. O bot está em {url}\nO app já sabe onde ele está (web/nuvem.json). Abra o Tino, Mais > Atalho e mensagens > Ligar no Telegram.")
+    (RAIZ / "web" / "nuvem.json").write_text(json.dumps({"url": url, "bot": bot, **({"zap": zap} if zap else {}), "desafio": 1, "amigos": 1, "amostra": 1, "extratoFoto": 1}, indent=1) + "\n", encoding="utf-8")
+    print(f"Pronto. O bot está em {url}\nO app já sabe onde ele está (web/nuvem.json). Abra o Tino, Mais > Atalho e mensagens > Ligar no {'WhatsApp' if zap else 'Telegram'}.")
+    if z and not dono: print("Falta o \"dono\" no segredos.json: sem ele, as amostras de extrato ficam guardadas e não chegam no seu WhatsApp.")
 
 
 if __name__ == "__main__":

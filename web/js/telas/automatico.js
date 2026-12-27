@@ -152,7 +152,7 @@ export function vAuto() {
   </div>`;
 }
 /* ---------- o vídeo: abre por cima, com o botão de copiar junto, e no iPhone dá para deixar flutuando enquanto mexe no outro app ---------- */
-const VIDEOS = { telegram: 'Ligar no Telegram', atalho: 'Central de Controle', 'aviso-iphone': 'Avisos do banco no iPhone', 'aviso-android': 'Avisos do banco no Android', 'fechou-iphone': 'Pergunta ao fechar o banco, no iPhone', 'fechou-android': 'Pergunta ao fechar o banco, no Android', 'instalar-iphone': 'O Tino no iPhone', 'instalar-android': 'O Tino no Android' };
+const VIDEOS = { whatsapp: 'Ligar no WhatsApp', telegram: 'Ligar no Telegram', atalho: 'Central de Controle', 'aviso-iphone': 'Avisos do banco no iPhone', 'aviso-android': 'Avisos do banco no Android', 'fechou-iphone': 'Pergunta ao fechar o banco, no iPhone', 'fechou-android': 'Pergunta ao fechar o banco, no Android', 'instalar-iphone': 'O Tino no iPhone', 'instalar-android': 'O Tino no Android' };
 export function auVideo(v) {
   if (!VIDEOS[v]) return; const at = AT.estadoAtalho(), copia = !at.chave ? '' : v.startsWith('aviso') ? ['av-link', 'Copiar o meu link'] : v.startsWith('fechou') ? ['av-fechou', 'Copiar o link da pergunta'] : v === 'atalho' ? ['at-copiar', 'Copiar a chave'] : '';
   abrirDialogo('Tutorial', VIDEOS[v], `<div class="au-player"><video id="auVid" src="./videos/${v}.mp4" poster="./videos/${v}.jpg" width="1080" height="1920" controls playsinline autoplay muted preload="metadata" aria-label="Tutorial sem som: ${VIDEOS[v]}. O mesmo passo a passo está escrito em Prefiro ler"></video><p class="muted au-erro" role="status" hidden>O vídeo não abriu. Confira a internet ou use "Prefiro ler".</p></div>
@@ -213,7 +213,7 @@ function secaoBot() {
   return `${abre}${cab('', `${oque} Um toque liga, sem senha. Faz parte do Pro, liberado durante os testes.`)}
       ${esperando ? `<p class="au-ex">${ic('info', 16)}<span>${zap ? 'No WhatsApp, toque em <b>enviar</b>: a mensagem já vai pronta. Depois volte aqui.' : 'No Telegram, toque em <b>Começar</b>. Depois volte aqui.'}</span></p>` : ''}
       <div class="au-botoes"><a class="btn btn-primario" href="${link}" target="_blank" rel="noopener" data-acao="tg-ligar">${ic('enviar', 18)}${esperando ? `Abrir o ${cn} de novo` : `Ligar no ${cn}`}</a>
-      ${esperando ? `<button type="button" class="btn" data-acao="tg-sync">${ic('ok', 18)}${zap ? 'Já enviei' : 'Já toquei em Começar'}</button>` : ''}${zap ? '' : verVideo('telegram')}</div>
+      ${esperando ? `<button type="button" class="btn" data-acao="tg-sync">${ic('ok', 18)}${zap ? 'Já enviei' : 'Já toquei em Começar'}</button>` : ''}${verVideo(zap ? 'whatsapp' : 'telegram')}</div>
       <p class="muted au-obs">${ic('info', 16)}${zap ? 'O Tino passa a ver o número do seu WhatsApp.' : 'Precisa ter o Telegram instalado.'}</p></section>`;
 }
 /* logo que a caixa chega: um limite novo também acerta o plano, e tudo é salvo antes de o bot esquecer */
@@ -332,6 +332,6 @@ export async function tgSync(manual = true) {
   } catch { if (manual) toast('Não consegui falar com o bot. Confira a internet e tente de novo.', 'erro'); return null; }
 }
 export async function tgDesligar() {
-  const cn = CANAL(); try { await BOT.desligar(); } catch { /* o app esquece a chave mesmo sem internet */ }
+  const cn = CANAL(); try { await BOT.desligar(S.D, hojeISO(), guardado(), guardarCaixa); } catch (e) { return toast(/fetch|network|load failed/i.test(e.message) ? `Sem internet, o ${cn} continua ligado. Assim nenhum gasto que você mandou se perde. Tente de novo com internet.` : e.message, 'erro'); }
   ESPERA = false; toast(`O ${cn} foi desligado deste app.`); app.redesenhar();
 }

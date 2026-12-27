@@ -40,7 +40,8 @@
     <h2 id="hResumo">O resumo em 30 segundos</h2>
     <ul>
       <li>O que você anota no Tino fica <strong>no seu aparelho</strong>, no navegador.</li>
-      <li>Nada sai dele sem você ligar. Só três coisas mandam dados para fora, e as três são opcionais: o <strong>backup</strong>, o <strong>bot do WhatsApp ou do Telegram</strong> e o <strong>atalho do iPhone</strong>.</li>
+      <li>Nada sai dele sem você ligar. Só o que você escolher manda dados para fora: o <strong>backup</strong>, o <strong>bot do WhatsApp ou do Telegram</strong> o <strong>atalho do iPhone</strong>, o <strong>Tino a dois</strong> e o <strong>perfil com amigos</strong>. Se um extrato não abrir, você também pode enviar só o formato dele. E uma foto do extrato só vai para a IA se você deixar.</li>
+      <li>O Tino guarda sozinho <strong>uma cópia por dia de uso</strong>, neste aparelho, para uma atualização nunca custar as suas anotações. Para voltar a uma delas: Ajustes &gt; Voltar para outro dia.</li>
       <li>O backup vai <strong>trancado</strong>: só quem tem o seu código consegue abrir. Nem quem cuida do Tino consegue ler.</li>
       <li>O Tino <strong>não tem anúncios, não rastreia você e não vende dados</strong>. Não usa cookies.</li>
       <li>O Tino <strong>não se conecta ao seu banco</strong> e nunca pede a sua senha do banco.</li>
@@ -93,6 +94,14 @@
   <p><strong>Boleto:</strong> o código colado na conversa é lido por regra, sem inteligência artificial. A foto e o PDF usam a mesma permissão das fotos. O Tino guarda o nome de quem cobra, o valor, o vencimento e o código, para lembrar você no dia. O arquivo não fica guardado. O Tino não paga nada: quem paga é você, no app do banco.</p>
   <p>O Tino não guarda o áudio nem a foto: guarda só o gasto anotado e quantas vezes a IA foi usada no dia. A Cloudflare diz que <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" rel="noopener noreferrer">não usa esse conteúdo para treinar IA</a>. A mensagem original continua na sua conversa do Telegram. Para desligar, mande "ia" ou "foto" para o bot. A última pergunta fica guardada por 15 minutos, para você poder continuar o assunto.</p>
 
+  <h2>Extrato que o Tino não leu (opcional)</h2>
+  <p>O arquivo do extrato é lido no seu aparelho e não é enviado. Se ele não abrir, ou se a conta não bater com a do banco, aparece um botão para enviar <strong>só o formato</strong> do arquivo à equipe do Tino. Antes de sair do aparelho, as letras viram x e os números viram 9. Ficam só palavras de cabeçalho, como data, valor e saldo, e você vê tudo antes de enviar. Junto vão o nome do banco que você escolheu no guia, o tipo do arquivo e o motivo. Não vai nome, conta nem valor, e a gente não sabe de quem é.</p>
+  <p>A amostra fica na nuvem por até 90 dias e pode chegar à equipe pelo WhatsApp. Ela serve só para ensinar o Tino a ler aquele banco.</p>
+
+  <h2>Foto ou print do extrato (opcional)</h2>
+  <p>O arquivo do banco (OFX, CSV, Excel ou PDF com texto) é lido no seu aparelho. Se você escolher uma foto, um print ou um PDF escaneado, o Tino pergunta antes. <strong>Só se você tocar em "Pode ler"</strong> a imagem vai para a inteligência artificial da Cloudflare, que copia os lançamentos e devolve para o seu aparelho. A imagem pode mostrar nome, conta e valores: corte o que não quiser mostrar.</p>
+  <p>O Tino não guarda a imagem nem o que foi lido nela na nuvem. Para limitar o uso, fica por 2 dias a quantidade de páginas ligada a um resumo do seu endereço de internet, que não mostra o endereço. A IA pode errar, então confira antes de guardar.</p>
+
   <h2>Atalho do iPhone (opcional)</h2>
   <p>O atalho deixa você anotar um gasto pela Central de Controle, pelo Botão de Ação ou pela Tela Bloqueada, sem abrir o Tino. Para funcionar, a nuvem guarda <strong>só os nomes das suas categorias</strong> (para o atalho mostrar a lista) e <strong>os gastos que você anotou pelo atalho, até o Tino abrir e buscar</strong>: valor, categoria, o texto opcional e a data. Depois de buscados, eles saem da nuvem; se o Tino não abrir em 30 dias, eles são apagados.</p>
   <p>A chave que fica dentro do atalho só consegue anotar gastos: ela não lê nada do seu Tino. Nenhum nome, renda ou saldo vai para a nuvem. Para trocar a chave ou desligar, use Mais &gt; Atalho e mensagens.</p>
@@ -102,7 +111,7 @@
   <table>
     <thead><tr><th>Serviço</th><th>Para quê</th><th>O que ele vê</th></tr></thead>
     <tbody>
-      <tr><td>Cloudflare</td><td>Hospeda o site, a nuvem do backup, do Tino a dois e do bot e a IA do bot</td><td>O backup e a casa do Tino a dois, trancados; os dados do bot, se você ligar; o áudio, a frase, a pergunta ou a foto que você mandar, e o resumo do seu mês se você deixar a IA conversar; e, como em qualquer site, o endereço de internet (IP) de quem acessa, nos registros técnicos dela. Os dados que ficam no seu aparelho ela não vê.</td></tr>
+      <tr><td>Cloudflare</td><td>Hospeda o site, a nuvem do backup, do Tino a dois e do bot e a IA do bot</td><td>O backup e a casa do Tino a dois, trancados; os dados do bot, se você ligar; o áudio, a frase, a pergunta, a foto ou o print do extrato que você mandar, e o resumo do seu mês se você deixar a IA conversar; e, como em qualquer site, o endereço de internet (IP) de quem acessa, nos registros técnicos dela. Os dados que ficam no seu aparelho ela não vê.</td></tr>
       <tr><td>Meta (WhatsApp)</td><td>Só se você ligar o bot no WhatsApp</td><td>O seu número e as mensagens trocadas com o bot.</td></tr>
       <tr><td>Telegram</td><td>Só se você ligar o bot no Telegram</td><td>As mensagens trocadas com o bot.</td></tr>
     </tbody>
