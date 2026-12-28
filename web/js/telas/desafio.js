@@ -6,6 +6,8 @@ import { S, salvar } from '../estado.js';
 import { hojeISO, mesDe } from '../calculos.js';
 import { app, abrirDialogo, fecharDialogo } from '../nucleo.js';
 import { svgEmblema } from '../emblema.js';
+import { estadoBot } from '../bot.js';
+import { linkAvisos } from './perfil.js';
 import { MAX_GRUPOS, pontosParaEnviar, ranking, ordinal, linkConvite, minhaChave, pedir, disponivel, jaSabe, SemDesafio, CODIGO_OK } from '../desafio.js';
 
 const CONVITE = 'tino-app:convite';
@@ -23,7 +25,7 @@ export async function sincronizar(forcar = false) {
   if (!forcar && Date.now() - EST.em < 60e3) return;
   EST.indo = (async () => {
     try {
-      const r = await pedir('sincronizar', { ids: grupos().map(g => g.id), pontos: pontosParaEnviar(S.D, hojeISO()) }, minhaChave(S.D));
+      const b = estadoBot(), r = await pedir('sincronizar', { ...(b.ligado && b.chave ? { bot: b.chave } : {}), ids: grupos().map(g => g.id), pontos: pontosParaEnviar(S.D, hojeISO()) }, minhaChave(S.D));
       const sumiram = [];
       for (const [id, p] of Object.entries(r.grupos || {})) {
         if (p.sumiu) { sumiram.push(grupos().find(g => g.id === id)?.nome || 'um desafio'); delete EST.placares[id]; continue; }
@@ -52,37 +54,38 @@ function linhaMembro(m, mes) {
     ${semMes ? '<span class="dsf-nota muted">–</span>' : `<span class="dsf-nota"><span class="dsf-emb" aria-hidden="true">${svgEmblema(m.faixa, 26)}</span><strong class="m">${m.nota}</strong></span>`}
   </li>`;
 }
+/* os três primeiros no pódio, com o segundo e o terceiro dos lados */
+function podio(L) {
+  const T = L.filter(m => m.pos != null).slice(0, 3), alt = [100, 76, 58];
+  return `<ol class="dsf-podio" aria-hidden="true">${[1, 0, 2].map(i => T[i] ? `<li class="p${i + 1}${T[i].eu ? ' eu' : ''}"><span class="dsf-emb">${svgEmblema(T[i].faixa, 44)}</span><strong>${T[i].eu ? 'Você' : esc(T[i].apelido)}</strong><b style="height:${alt[i]}px"><em>${ordinal(T[i].pos)}</em><span class="m">${T[i].nota}</span></b></li>` : '').join('')}</ol>`;
+}
 function cartaoGrupo(g, mes) {
-  const p = EST.placares[g.id], erro = EST.erros[g.id];
-  const cab = `<div class="card-cab"><h3 class="dsf-nome">${esc(p?.nome || g.nome)}</h3><span class="m4-acoes"><button type="button" class="btn btn-p btn-fantasma" data-acao="dsf-convidar" data-id="${g.id}">${ic('pessoas', 16)}Convidar</button></span></div>`;
-  if (!p) return `<li class="dsf-grupo">${cab}<p class="muted">${erro ? esc(erro) : 'Buscando o placar…'}</p>${erro ? `<button type="button" class="btn" data-acao="dsf-atualizar">${ic('tendencia', 16)}Tentar de novo</button>` : ''}</li>`;
-  const L = ranking(p.membros, mes), eu = L.find(m => m.eu), ult = p.trofeus.at(-1);
-  const frase = p.total < 2 ? 'Só você por enquanto. Chame a galera pelo link.' : eu?.pos ? `Você está em ${ordinal(eu.pos)} de ${L.filter(m => m.pos).length} em ${nomeMes(mes)}${L.some(m => !m.eu && m.pos === eu.pos) ? ', empatado' : ''}.` : '';
-  return `<li class="dsf-grupo">${cab}
-    <p class="dsf-frase">${frase}</p>
+  const p = EST.placares[g.id], erro = EST.erros[g.id], nome = esc(p?.nome || g.nome), conv = `<button type="button" class="hj-guardar" data-acao="dsf-convidar" data-id="${g.id}">Convidar</button>`;
+  if (!p) return `<section class="card s12 dsf dsf-grupo"><h2 class="dsf-nome">${nome}</h2><p class="muted">${erro ? esc(erro) : 'Buscando o placar…'}</p>${erro ? `<button type="button" class="btn" data-acao="dsf-atualizar">${ic('tendencia', 16)}Tentar de novo</button>` : ''}</section>`;
+  const L = ranking(p.membros, mes), eu = L.find(m => m.eu), ult = p.trofeus.at(-1), n = L.filter(m => m.pos != null).length, acima = eu?.pos > 1 && L.filter(m => m.pos != null && m.nota > eu.nota).at(-1);
+  const frase = p.total < 2 ? 'Só você por enquanto. Chame a galera pelo link.' : !eu?.pos ? 'Você ainda não apareceu este mês.' : `de ${n} em ${nomeMes(mes)}${L.some(m => !m.eu && m.pos === eu.pos) ? ', empatado' : ''}. ${acima ? `${plural(acima.nota - eu.nota, 'ponto', 'pontos')} para alcançar ${esc(acima.apelido)}.` : eu.pos === 1 ? 'Segura a liderança!' : ''}`;
+  return `<section class="card cartao-roxo s12 g-heroi dsf dsf-topo" aria-labelledby="hD-${g.id}"><div class="gh-txt"><h2 id="hD-${g.id}" class="rotulo">${nome}</h2><div class="valor-heroi"><span>${eu?.pos ? `${ordinal(eu.pos)} lugar` : 'Bora?'}</span></div><p class="heroi-frase dsf-frase">${frase}</p><div class="hj-acao dz-uma">${conv}</div></div>${podio(L)}</section>
+    <section class="card s12 dsf dsf-grupo" aria-label="Placar de ${nome}"><div class="card-cab"><h2>Placar de ${nomeMes(mes)}</h2><button type="button" class="link" data-acao="dsf-atualizar">Atualizar</button></div>
     <ol class="dsf-lista">${L.map(m => linhaMembro(m, mes)).join('')}</ol>
     ${ult ? `<p class="dsf-trofeu">${ic('coroa', 16)}<span>Campeão de ${nomeMes(ult.mes)}: <strong>${ult.eu ? 'você' : esc(ult.apelido)}</strong> com ${ult.nota}</span></p>` : ''}
-    <div class="dsf-acoes"><button type="button" class="link" data-acao="dsf-atualizar">Atualizar</button><button type="button" class="link" data-acao="dsf-gerenciar" data-id="${g.id}">Apelido e sair</button></div></li>`;
+    <div class="dsf-acoes">${linkAvisos()}<button type="button" class="link" data-acao="dsf-gerenciar" data-id="${g.id}">Apelido e sair</button></div></section>`;
 }
-export function cartaoDesafio() {
-  conferir();
-  if (jaSabe() !== true) return '';
-  const h = hojeISO(), mes = mesDe(h), G = grupos();
-  if (S.D.exemplo) return `<section class="card dsf" aria-labelledby="hDsf"><h2 id="hDsf">Desafio entre amigos</h2><p class="muted">No exemplo não dá para desafiar amigos. Comece com os seus dados para criar um grupo.</p></section>`;
+/* a aba só existe quando a nuvem tem o desafio */
+export const temDesafio = () => { conferir(); return jaSabe() === true; };
+export function telaDesafio() {
+  if (!temDesafio()) return '<section class="card s12"><p class="muted">Buscando o desafio…</p></section>';
+  const mes = mesDe(hojeISO()), G = grupos();
+  if (S.D.exemplo) return `<section class="card s12 dsf" aria-labelledby="hDsf"><h2 id="hDsf">Desafio entre amigos</h2><p class="muted">No exemplo não dá para desafiar amigos. Comece com os seus dados para criar um grupo.</p></section>`;
   if (G.length && Date.now() - EST.em > 60e3) setTimeout(() => sincronizar(), 0);
-  if (!G.length) return `<section class="card dsf dsf-vazio" aria-labelledby="hDsf"><span class="dsf-selo" aria-hidden="true">${svgEmblema('craque', 56)}</span>
-    <div><h2 id="hDsf">Desafio entre amigos</h2><p>Quem fecha o mês com a maior Nota? Crie um grupo e chame a galera pelo link. Ninguém vê valores, só a nota e o fogo.</p>
-    <button type="button" class="btn btn-primario" data-acao="dsf-criar">${ic('mais', 18)}Criar um desafio</button></div></section>`;
-  return `<section class="card dsf" aria-labelledby="hDsf"><div class="card-cab"><h2 id="hDsf">Desafio de ${nomeMes(mes)}</h2>${G.length < MAX_GRUPOS ? `<span class="m4-acoes"><button type="button" class="btn btn-p btn-fantasma" data-acao="dsf-criar">${ic('mais', 16)}Novo</button></span>` : ''}</div>
-    <ul class="dsf-grupos">${G.map(g => cartaoGrupo(g, mes)).join('')}</ul>
-    <p class="muted pequeno">${ic('cadeado', 14)} ${AVISO}</p></section>`;
+  if (!G.length) return `<section class="card cartao-roxo s12 g-heroi dsf dsf-topo" aria-labelledby="hDsf"><div class="gh-txt"><h2 id="hDsf" class="dz-perg">Quem fecha o mês com a maior Nota?</h2><p class="heroi-frase">Crie um grupo e chame a galera pelo link. Ninguém vê valores, só a nota e o fogo.</p><div class="hj-acao dz-uma"><button type="button" class="hj-guardar" data-acao="dsf-criar">Criar um desafio</button></div></div><span class="dsf-selo" aria-hidden="true">${svgEmblema('craque', 150)}</span></section>`;
+  return `${G.map(g => cartaoGrupo(g, mes)).join('')}${G.length < MAX_GRUPOS ? `<div class="s12 dsf-mais"><button type="button" class="btn" data-acao="dsf-criar">${ic('mais', 18)}Outro desafio</button></div>` : ''}<p class="muted pequeno s12 dz-nota">${ic('cadeado', 14)} ${AVISO}</p>`;
 }
 /* a linha no cartão da Nota (Hoje): a posição no primeiro desafio */
 export function linhaNoHoje() {
   if (jaSabe() !== true || S.D.exemplo) return '';
   const g = grupos()[0], p = g && EST.placares[g.id]; if (!p || p.total < 2) return '';
   const mes = mesDe(hojeISO()), eu = ranking(p.membros, mes).find(m => m.eu);
-  return eu?.pos ? `<button type="button" class="nota-dsf" data-ir="racha">${ic('coroa', 16)}<span>${ordinal(eu.pos)} lugar no desafio <strong>${esc(p.nome)}</strong></span>${ic('seta', 14)}</button>` : '';
+  return eu?.pos ? `<button type="button" class="nota-dsf" data-ir="racha" data-arg="desafio">${ic('coroa', 16)}<span>${ordinal(eu.pos)} lugar no desafio <strong>${esc(p.nome)}</strong></span>${ic('seta', 14)}</button>` : '';
 }
 
 /* ---------- criar ---------- */
@@ -130,7 +133,7 @@ export async function talvezConvite() {
   try { localStorage.removeItem(CONVITE); } catch { /* segue */ }
   if (!CODIGO_OK.test(id)) return;
   if (S.D.exemplo) return toast('Saia do exemplo e comece com os seus dados para entrar no desafio.');
-  if (grupos().some(g => g.id === id)) { app.irPara('racha'); return sincronizar(true); }
+  if (grupos().some(g => g.id === id)) { app.irPara('racha', 'desafio'); return sincronizar(true); }
   if (grupos().length >= MAX_GRUPOS) return toast(`Você já está em ${MAX_GRUPOS} desafios. Saia de um para entrar neste.`);
   try {
     const v = await pedir('ver', { id }, minhaChave(S.D)); salvar();
@@ -147,7 +150,7 @@ async function entrar(f, id = f.dataset.id) {
     const ja = grupos().find(g => g.id === id);
     if (ja) ja.apelido = apelido; else S.D.desafio.grupos = [...grupos(), { id, nome: p.nome, apelido, entrou: hojeISO() }];
     salvar(); EST.placares[id] = p; EST.em = Date.now();
-    fecharDialogo(); toast(ja ? 'Apelido trocado.' : `Você entrou em ${p.nome}. Boa sorte!`); app.irPara('racha');
+    fecharDialogo(); toast(ja ? 'Apelido trocado.' : `Você entrou em ${p.nome}. Boa sorte!`); app.irPara('racha', 'desafio');
   } catch (e) { b.disabled = false; mostrarErros(f, { 'dsf-apelido': e.message }); }
 }
 

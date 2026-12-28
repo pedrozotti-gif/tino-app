@@ -31,6 +31,8 @@ const aleatorio = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b
 export const linkAviso = n => { const at = estadoAtalho(); return n?.url && at.chave ? `${n.url}/atalho/aviso?c=${at.chave}` : ''; };
 /* o que o celular chama quando a pessoa fecha o app do banco: o bot pergunta se teve gasto */
 export const linkFechou = n => linkAviso(n).replace('/atalho/aviso?', '/atalho/fechou?');
+/* quando o celular avisou de uma compra pela última vez e no que deu: { em, r } ou null */
+export async function ultimoSinal() { const at = estadoAtalho(); return at.chaveId && at.chaveApp ? (await pedir('atalho', { sinal: at.chaveId }, at.chaveApp)).sinal : undefined; }
 export const atalhoLigado = () => !!estadoAtalho().chave;
 
 async function pedir(rota, corpo, chaveApp) {

@@ -7,7 +7,7 @@ import { mesDe, addMes, hojeISO } from './calculos.js';
 import { faltaPagar, lancarParcelas, registrarCompra, apagarCompra } from './cartoes.js';
 import { rendaDoMes } from './vida.js';
 import { guardadoMes } from './dia.js';
-import { gastoTipico, pixPessoas, comLimites, metaGuardar, separarPix, somaPorCategoria, reconhecer, limpo } from './gastos.js';
+import { gastoTipico, pixPessoas, comLimites, metaGuardar, separarPix, somaPorCategoria, reconhecer, catDoTexto, limpo } from './gastos.js';
 import { quemPagou } from './automatico.js';
 import { comPessoas } from './estado.js';
 import { bancoDe } from './bandeiras.js';
@@ -18,9 +18,13 @@ import { ofensiva, notaDoMes } from './ofensiva.js';
 
 const CHAVE_BOT = 'tino-app:bot';
 
+/* outras partes do app põem aqui o que o bot também precisa saber (dois.js: os dias das contas da casa) */
+export const daCasa = { dias: () => [] };
+
 /* ---------- partes puras (testadas em testes/bot-app.test.mjs) ---------- */
 /* só o que o bot usa: limites, contas, renda e os gastos do mês passado para cá (a semana do Hoje pode pegar o mês anterior) */
 export function fatiaParaBot(D, hoje, guardado = null) {
+  const casaDias = D.dois ? daCasa.dias(hoje) : [];
   /* com cartão, a fatura que vence agora pode ter compra de dois meses atrás */
   const temCartao = D.cartoes?.length > 0, desde = `${addMes(mesDe(hoje), temCartao ? -2 : -1)}-01`, primeiro = D.lancamentos[0]?.data, porMes = {};
   /* dos meses mais antigos vai só o total de cada categoria, para responder "quanto gastei em agosto?" */
@@ -41,6 +45,7 @@ export function fatiaParaBot(D, hoje, guardado = null) {
     desde, ...(Object.keys(porMes).length ? { porMes } : {}),
     ...(D.desejos?.some(d => !d.comprado) ? { desejos: D.desejos.filter(d => !d.comprado).slice(-20).map(d => ({ nome: d.nome, alvo: d.alvo, guardado: d.guardado, ...(d.ate ? { ate: d.ate, porMes: d.porMes || 0 } : {}), ...(d.ini ? { ini: d.ini } : {}), ...(d.moeda ? { moeda: d.moeda } : {}) })) } : {}),
     ...tipicoParaBot(D, hoje),
+    ...(casaDias.length ? { casa: casaDias } : {}),
     ...(guardado ? { geral: geralParaBot(D, hoje, guardado), ...(guardado.alvoReserva > 0 ? { reserva: { tem: guardado.reserva, alvo: guardado.alvoReserva } } : {}) } : {}),
     ...(temCartao ? { cartoes: D.cartoes } : {}),
     ...(D.compras?.length ? { compras: D.compras.filter(p => faltaPagar(p) > 0 || D.lancamentos.some(l => l.compra === p.id && l.data >= desde)) } : {}),
@@ -89,7 +94,7 @@ export function mesclarCaixa(D, itens) {
     /* "tênis 300 em 6x" no Telegram: vira uma compra parcelada */
     const cartao = D.cartoes?.some(c => c.id === i.cartao) ? i.cartao : null;
     if (Number.isInteger(i.n) && i.n >= 2 && i.n <= 48 && /^[\w-]{1,34}$/.test(i.id)) { registrarCompra(D, { id: i.id, desc: String(i.desc || '').slice(0, 60), valor: Math.round(+i.valor * 100) / 100, n: i.n, data: i.data, cat: cats.has(i.cat) ? i.cat : 'outros', cartao }, hojeISO()); tem.add(i.id); novos++; continue; }
-    D.lancamentos.push({ ...(cartao ? { cartao } : {}), id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, cat: cats.has(i.cat) ? i.cat : 'outros', desc: String(i.desc || '').slice(0, 80), origem: i.origem === 'atalho' ? 'atalho' : 'bot' });
+    D.lancamentos.push({ ...(cartao ? { cartao } : {}), id: i.id, data: i.data, valor: Math.round(+i.valor * 100) / 100, cat: i.origem === 'atalho' ? catDoTexto(i.cat, i.desc, D.orcamento, D.regrasGasto) : cats.has(i.cat) ? i.cat : 'outros', desc: String(i.desc || '').slice(0, 80), origem: i.origem === 'atalho' ? 'atalho' : 'bot' });
     tem.add(i.id); novos++; if (i.origem === 'atalho') atalho++;
   }
   if (novos) D.lancamentos.sort((a, b) => a.data.localeCompare(b.data));
@@ -133,6 +138,8 @@ async function pedir(rota, corpo) {
   if (!r.ok) throw new Error(j.erro || 'O bot não respondeu.');
   return j;
 }
+/* o que a pessoa não quer saber de amigos e do desafio. Sem lista, só pergunta */
+export const avisosBot = async nao => (await pedir('avisos', nao ? { nao } : {})).nao || [];
 /* o link de ligar: criado antes do toque, para o navegador abrir o Telegram sem bloquear */
 export function prepararLigar(n) {
   const b = estadoBot();

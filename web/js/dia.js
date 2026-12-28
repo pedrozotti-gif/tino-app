@@ -203,9 +203,10 @@ export function estiloDoAno(r) {
 
 /* ---------- metas do ano ----------
    reserva: completar a reserva até um mês. guardar: guardar o valor todo mês. limite: gastar até o valor em pelo menos N meses. juntar: chegar a um total guardado.
+   propria: a pessoa escreve o nome. Com valor, ela diz quanto já tem; sem valor, marca quando fizer.
    tem: { reserva, alvoReserva, total } vem da carteira (quem chama passa, para isto continuar sem tela) */
 export const TIPOS_META = {
-  reserva: 'Completar a reserva', guardar: 'Guardar todo mês', limite: 'Ficar no limite de gastos', juntar: 'Juntar um total',
+  reserva: 'Completar a reserva', guardar: 'Guardar todo mês', limite: 'Ficar no limite de gastos', juntar: 'Juntar um total', propria: 'Meta sua',
 };
 export function gastoDoMes(D, mes) {
   const r = resumoMes(D, mes);
@@ -230,6 +231,11 @@ export function situacaoMetas(D, tem, hoje = hojeISO()) {
       x.curto = x.estado === 'feita' ? 'feita' : `${Math.floor(x.f * 100)}%`;
       if (g.tipo === 'reserva') x.nome = 'Reserva completa';
       return x;
+    }
+    if (g.tipo === 'propria') {
+      const v = g.tem || 0, prazo = g.ate || `${ano}-12`, meses = Math.max(1, (+prazo.slice(0, 4) - +mesH.slice(0, 4)) * 12 + +prazo.slice(5) - +mesH.slice(5) + 1), feita = !!g.feita || (g.valor > 0 && v >= g.valor - .005);
+      return Object.assign(x, { nome: g.nome, alvo: g.valor || null, tem: v, prazo, f: feita ? 1 : g.valor > 0 ? v / g.valor : 0, porMes: g.valor > v ? cent((g.valor - v) / meses) : 0,
+        estado: feita ? 'feita' : mesH > `${ano}-12` ? 'falhou' : mesH > prazo ? 'passou' : 'andando', curto: feita ? 'feita' : g.valor > 0 ? `${Math.floor(v / g.valor * 100)}%` : 'a fazer' });
     }
     const valor = g.valor || (g.tipo === 'guardar' ? D.plano.aporteMensal : null) || 0, alvo = g.tipo === 'guardar' ? nM : Math.min(g.minimo || 10, nM);
     const bate = m => g.tipo === 'guardar' ? aporteDoMes(D, m) >= valor * .95 : (v => v != null && v <= valor + .5)(gastoDoMes(D, m));

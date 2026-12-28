@@ -5,7 +5,7 @@ import { cofreLigado } from '../cofre.js';
 import { ic, esc, fmt, fmt0, nomeMes, cap, saudacao, plural, MESES, novoId, campo, valorInput, parseValor, toast } from '../util.js';
 import { S } from '../estado.js';
 import { hojeISO, mesDe, addMes, diasEntre, mesParaFechar, registroDe } from '../calculos.js';
-import { topo, minhaCarteira, abrirDialogo, mudou, app } from '../nucleo.js';
+import { topo, minhaCarteira, abrirDialogo, mudou, app, mascote } from '../nucleo.js';
 import { palcoTino, montarTino, soltarMoeda, maisUm, tiraMoeda, festa, diz } from '../tino.js';
 import { semanaGuardando, metaDeAgora, chegaEm, proximaConta, foraDoTotal, marcaExtrato } from '../juntar.js';
 import { lacuna, previsao, vazamentos } from '../dores.js';
@@ -21,8 +21,9 @@ import { mostraPrimeiros } from './primeiros.js';
 import { textoLembrete } from './extrato.js';
 import { poteDoDia, retrospectiva, fixasDoMes, mesEmNumeros } from '../dia.js';
 import { abertos, partilhaDoMes, diaDaPartilha } from '../amigos.js';
-import { minhaOfensiva, minhaNota, seloOfensiva, cartaoOfensiva, blocoFogo, cartaoNota, cartaoMissao } from './ofensiva.js';
+import { botaoNaoGastei, temMarco, minhaOfensiva, minhaNota, seloOfensiva, cartaoOfensiva, blocoFogo, blocoMissaoMini, cartaoNota } from './ofensiva.js';
 import { cartaoConferir, cartaoConectar } from './automatico.js';
+import { cartaoPergunta, cartaoDica, querAnotar } from './descobrir.js';
 
 const M0 = v => `<span class="m">${fmt0(v)}</span>`;
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -49,14 +50,14 @@ function palco(cab, M) {
   const passar = +S.D.vistos.passar || 0, podeDesfazer = ultimos.length && S.D.movimentos.some(m => m.id === ultimos[ultimos.length - 1].id);
   return `<section class="hj-cena${vazio ? ' hj-vazio' : ''}" aria-label="Guardar no Tino" style="--n:${meta ? meta.f : p ? 1 : 0}">${cab}
     <div class="hj-val"><p>${vazio ? 'Seu cofre tá pronto' : 'Você já guardou'}</p><strong>${vazio ? `Bora guardar os primeiros ${fmt0(valor)}?` : `<span class="m" id="hjTotal">${fmt0(total)}</span>`}</strong>${vazio ? '' : `<em>${M.noTotal > .5 ? `<span class="m">+ ${fmt0(M.noTotal)}</span> em ${nomeMes(M.mes)}` : `${cap(nomeMes(M.mes))} começa agora`}</em>`}</div>
-    ${palcoTino(fala || (vazio ? 'Tô com fome' : 'Bora mais uma?'), `Guardar ${fmt0(valor)} no Tino`)}
+    <div class="tn-caixa">${palcoTino(fala || (vazio ? 'Tô com fome' : 'Bora mais uma?'), `Guardar ${fmt0(valor)} no Tino`)}</div>
     <p class="hj-meta"><span>${nome}</span><b>${lado}</b></p><div class="hj-barra" ${meta ? `role="img" aria-label="${Math.floor(meta.f * 100)}% de ${nome}"` : 'aria-hidden="true"'}><i></i></div><p class="hj-ritmo">${ritmo}</p>
     <div class="hj-acao"><button type="button" class="hj-guardar" data-acao="guardar-tino">Guardar ${fmt0(valor)}</button><button type="button" class="hj-mudar" data-acao="guardar-mudar" aria-expanded="${abertoV}" aria-controls="hjVals">Mudar</button></div>
     <div class="hj-vals" id="hjVals" ${abertoV ? '' : 'hidden'}>${VALORES.map(v => `<button type="button" data-acao="guardar-valor" data-id="${v}" aria-pressed="${v === valor}">${fmt0(v)}</button>`).join('')}<button type="button" class="hj-outro" data-ir="aporte">Outro valor</button></div></section>
-  ${passar > 0 ? `<section class="hj-passa" aria-label="Falta passar para o banco"><div><strong><span class="m">${fmt0(passar)}</span> no Tino</strong><small>Agora passa ${meta?.tipo === 'objetivo' ? 'pro lugar onde você guarda' : 'pra sua reserva'} no banco.</small></div><button type="button" class="hj-ja" data-acao="guardar-passei">Já passei</button>${podeDesfazer ? '<button type="button" class="hj-des" data-acao="guardar-desfazer">Desfazer</button>' : ''}</section>` : ''}`;
+  ${passar > 0 ? `<section class="hj-passa" aria-label="Falta passar para o banco"><div><strong>Agora passe <span class="m">${fmt0(passar)}</span> no banco</strong><small>${meta?.tipo === 'objetivo' ? 'Pro lugar onde você guarda.' : 'Pra sua reserva.'} O Tino só anota.</small></div><button type="button" class="hj-ja" data-acao="guardar-passei">Já passei</button>${podeDesfazer ? '<button type="button" class="hj-des" data-acao="guardar-desfazer">Desfazer</button>' : ''}</section>` : ''}`;
 }
 /* fala com o leitor de tela sem depender da parte que é redesenhada */
-function anuncia(t) { let e = document.querySelector('#hjAviso'); if (!e) { e = document.createElement('p'); e.id = 'hjAviso'; e.className = 'sr-only'; e.setAttribute('role', 'status'); document.body.append(e); } e.textContent = t; }
+function anuncia(t) { let e = document.querySelector('#hjAviso'); if (!e) { e = document.createElement('p'); e.id = 'hjAviso'; e.className = 'sr-only'; e.style.cssText = 'top:0;left:0'; e.setAttribute('role', 'status'); document.body.append(e); } e.textContent = t; }
 function contar(de, ate) {
   cancelAnimationFrame(anim); if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const t0 = performance.now(), p = t => { const e = document.querySelector('#hjTotal'); if (!e) return; const k = Math.min(1, Math.max(0, (t - t0 - 260) / 420)); e.textContent = fmt0(de + (ate - de) * k); if (k < 1) anim = requestAnimationFrame(p); }; p(t0);
@@ -104,8 +105,7 @@ const traco = (f, cls = '') => `<span class="hj-tk ${cls}"><i style="width:${Mat
 function blocoDia(P, h) {
   if (!P.modo) {
     const sem = !S.D.guia;
-    return `<section class="card hj-dia hj-convite" aria-labelledby="hDia"><h2 id="hDia">${sem ? 'Vamos montar o seu plano?' : 'Falta uma resposta'}</h2><p class="muted">${sem ? 'Seis perguntas rápidas e o Tino mostra sua meta e quanto cabe por dia.' : 'Quanto vai para as contas fixas? Com isso o Tino mostra quanto cabe por dia.'}</p>
-      ${sem ? `<button type="button" class="btn btn-primario" data-ir="plano">${ic('bandeira', 18)}Montar meu plano</button>` : `<button type="button" class="btn btn-primario" data-acao="q-mudar" data-q="fixas">${ic('editar', 18)}Responder agora</button>`}</section>`;
+    return `<button type="button" class="hj-bl hj-dia hj-convite" ${sem ? 'data-ir="plano"' : 'data-acao="q-mudar" data-q="fixas"'}><span class="lemb-ic">${ic(sem ? 'bandeira' : 'editar', 20)}</span><span><strong>${sem ? 'Montar o seu plano' : 'Falta uma resposta'}</strong><small>${sem ? 'E ver quanto cabe gastar por dia.' : 'Quanto vai para as contas fixas?'}</small></span>${ic('seta', 18)}</button>`;
   }
   const k = P.conta, resta = Math.max(0, P.limiteHoje - P.gastoHoje), sal = P.modo === 'saldo', passou = P.gastoHoje - P.limiteHoje;
   /* passou do dia: sem bronca. O destaque vira o que cabe amanhã */
@@ -135,7 +135,7 @@ export function abrirComoDia() {
       ? lin('Você ganha (o que disse no plano)', fmt0(D.guia.renda)) + lin('Menos o que o plano guarda', '− ' + fmt0(D.plano.aporteMensal || 0)) + lin('Menos as contas fixas', '− ' + fmt0(fx)) + lin(`Combinado pro dia a dia de ${nomeMes(P.mes)}`, fmt0(P.pote), 'cc-soma')
       : lin('Combinado no plano (seus limites, sem as contas fixas)', fmt0(P.pote), 'cc-soma')) + lin('Já gasto no mês (sem as fixas)', '− ' + fmt0(gasto)) + lin('Sobra do combinado', fmt0(P.pode), 'cc-soma');
   const B = bolinhas(P.semana, P.limDia), semana = `<div class="semana hj-gastos7"><div class="semana-cab"><h3>Gastos dos últimos 7 dias</h3><span>${B.conta ? `${B.no} de ${B.conta} no limite` : 'começa hoje'}</span></div>${B.html}</div>
-    <div class="hj-dlg-acoes"><button type="button" class="btn btn-primario" data-acao="anotar">${ic('mais', 18)}Anotar gasto</button><button type="button" class="btn" data-acao="posso">${ic('interroga', 18)}Posso comprar isso?</button></div>`;
+    <div class="hj-dlg-acoes"><button type="button" class="btn btn-primario" data-acao="anotar">${ic('mais', 18)}Anotar gasto</button><button type="button" class="btn" data-acao="posso">${ic('interroga', 18)}Posso comprar isso?</button>${botaoNaoGastei()}</div>`;
   abrirDialogo('O seu dia a dia', P.modo === 'saldo' ? 'Pelo dinheiro que você tem na conta.' : 'Pelo combinado no plano. Para usar o dinheiro de verdade, diga quanto tem na conta.', `${semana}<h3 class="of-sub">De onde vem o número</h3><ol class="como-conta">${conta}${lin(`Dividido por ${plural(P.restam, 'dia que falta', 'dias que faltam')} (com hoje)`, fmt0(P.limiteHoje) + ' por dia')}${lin('Já gasto hoje', '− ' + fmt0(P.gastoHoje))}${lin('Ainda dá hoje', fmt0(Math.max(0, P.limiteHoje - P.gastoHoje)), 'cc-soma')}</ol>
     <p class="muted">${P.modo === 'saldo' ? 'Recebeu ou o saldo mudou? Atualize quando quiser.' : P.modo === 'pote' ? 'Mudou o que ganha ou as contas fixas? Ajuste em Meu plano.' : 'Os limites se ajustam em Meus gastos.'}</p><div class="dlg-rodape">${P.modo === 'saldo' ? '<button type="button" class="btn" data-acao="saldo-conta">Atualizar saldo</button>' : `<button type="button" class="btn btn-fantasma" data-acao="saldo-conta">Usar meu saldo</button><button type="button" class="btn" data-ir="${P.modo === 'pote' ? 'plano' : 'gastos'}">${P.modo === 'pote' ? 'Abrir Meu plano' : 'Abrir Meus gastos'}</button>`}</div>`);
 }
@@ -145,7 +145,7 @@ function proximo(C) {
   const D = S.D; if (!D.guia) return null;
   const p = planoVivo(C), h = hojeISO(), mA = mesDe(h), n = nomeMes(mA), dia = D.plano.diaAporte;
   if (p.cara) return { ic: 'alerta', t: 'A dívida cara vem primeiro', x: 'Antes de guardar, pague a de juros mais altos. Em Guardar está quanto separar este mês.', b: ['Ver o mês', 'data-ir="guardar"'] };
-  if (mesNoVermelho(p)) return { ic: 'aviso', t: 'Primeiro, equilibrar o mês', x: 'Os gastos passam o que você ganha. Veja qual categoria pesa mais.', b: ['Ver por categoria', 'data-ir="raiox"'] };
+  if (mesNoVermelho(p)) return { ic: 'aviso', t: 'Primeiro, equilibrar o mês', x: 'Os gastos passam o que você ganha. Veja qual categoria pesa mais.', b: ['Ver por categoria', 'data-ir="gastos"'] };
   const f = p.mes.falta, falta = f.reserva + f.objetivo + f.longo;
   if (falta > .01) {
     const partes = ['reserva', 'objetivo', 'longo'].filter(k => f[k] > .01), um = partes.length === 1 && partes[0] !== 'longo', obj = D.metas.find(x => x.id === D.guia.meta), nome = { reserva: 'na reserva', objetivo: obj ? `para ${esc(obj.nome)}` : '' }[partes[0]] || '';
@@ -173,12 +173,12 @@ export function lembretes(C) {
   if (venc.length) L.push({ ic: 'maoMoeda', t: venc.length === 1 ? `Cobrar o empréstimo de ${esc(venc[0].pessoa)}` : `Cobrar ${venc.length} empréstimos`, x: `${M0(venc.reduce((t, r) => t + (r.parcela ? Math.min(r.valor, r.parcela) : r.valor), 0))} combinados até ${venc[0].prazo.split('-').reverse().slice(0, 2).join('/')}.`, a: 'data-ir="racha"' });
   const dev = D.racha.filter(r => !r.pago && r.tipo === 'racha' && (!r.prazo || r.prazo <= h) && diasEntre(r.data, h) >= 2), pessoas = [...new Set(dev.map(r => r.pessoa))];
   if (dev.length) L.push({ ic: 'pessoas', t: pessoas.length === 1 ? `Cobrar ${esc(pessoas[0])}` : `Cobrar ${pessoas.length} pessoas`, x: `${M0(dev.reduce((t, r) => t + r.valor, 0))} do racha ainda não voltaram.`, a: 'data-ir="racha"' });
-  D.partilhas.filter(p => dd >= diaDaPartilha(p, mA) && partilhaDoMes(p, mA).faltam.length).slice(0, 1).forEach(p => { const f = partilhaDoMes(p, mA).faltam; L.push({ ic: 'calendario', t: `Cobrar ${esc(p.nome)} de ${nomeMes(mA)}`, x: `Falta${f.length > 1 ? 'm' : ''}: ${esc(f.join(', '))}.`, a: 'data-ir="racha"' }); });
+  D.partilhas.filter(p => dd >= diaDaPartilha(p, mA) && partilhaDoMes(p, mA).faltam.length).slice(0, 1).forEach(p => { const f = partilhaDoMes(p, mA).faltam; L.push({ ic: 'calendario', t: `Cobrar ${esc(p.nome)} de ${nomeMes(mA)}`, x: `Falta${f.length > 1 ? 'm' : ''}: ${esc(f.join(', '))}.`, a: 'data-ir="racha" data-arg="roles"' }); });
   if (dd >= 20 && mA.endsWith('-12') || (mA.endsWith('-01') && dd <= 10)) {
     const ano = mA.endsWith('-12') ? +mA.slice(0, 4) : +mA.slice(0, 4) - 1;
     if (D.vistos.retro !== String(ano) && retrospectiva(D, String(ano), h)) L.push({ ic: 'fogo', t: `Sua retrospectiva de ${ano} está pronta`, x: 'Para onde foi o dinheiro, o que você conquistou e mais.', a: `data-ir="retro" data-arg="${ano}"` });
     const prox = ano + 1;
-    if ((!D.metasAno || D.metasAno.ano < prox) && D.vistos.metasDepois !== String(prox)) L.push({ ic: 'bandeira', t: `Escolha suas metas de ${prox}`, x: 'O Tino sugere a partir do seu plano. Você escolhe.', a: 'data-ir="metasano"' });
+    if ((!D.metasAno || D.metasAno.ano < prox) && D.vistos.metasDepois !== String(prox)) L.push({ ic: 'bandeira', t: `Escolha suas metas de ${prox}`, x: 'Fique com as sugestões do Tino ou crie a sua.', a: 'data-ir="metasano"' });
   } else if (dd <= 5) {
     const ant = addMes(mA, -1);
     if (D.vistos.retroMes !== ant && retrospectiva(D, ant, h)) L.push({ ic: 'historico', t: `Como foi ${nomeMes(ant)}`, x: 'O resumo do mês em quatro telas.', a: `data-ir="retro" data-arg="${ant}"` });
@@ -186,7 +186,7 @@ export function lembretes(C) {
   if (temNuvem() && !cofreLigado() && !D.exemplo && D.lancamentos.length >= 5) L.push({ ic: 'cadeado', t: 'Ligue o backup', x: 'Para não perder seus dados e usar o Tino no celular e no computador.', a: 'data-ir="ajustes"' });
   const dia = new Date(h + 'T12:00').getDay();
   if ((dia === 0 || dia === 1) && D.vistos.semana !== h && D.lancamentos.some(l => diasEntre(l.data, h) <= 7)) L.push({ ic: 'tendencia', t: 'Sua semana em 10 segundos', x: 'Quanto foi, onde mais pesou e o que você guardou.', a: 'data-acao="ver-semana"' });
-  D.desejos.filter(d => !d.comprado && d.guardado < d.alvo && d.guardado / d.alvo >= .9).slice(0, 1).forEach(d => L.push({ ic: 'coracao', t: `Falta pouco para ${esc(d.nome)}`, x: `Só ${M0(d.alvo - d.guardado)}.`, a: 'data-ir="guardar"' }));
+  D.desejos.filter(d => !d.comprado && d.guardado < d.alvo && d.guardado / d.alvo >= .9).slice(0, 1).forEach(d => L.push({ ic: 'coracao', t: `Falta pouco para ${esc(d.nome)}`, x: `Só ${M0(d.alvo - d.guardado)}.`, a: 'data-ir="guardar" data-arg="desejos"' }));
   avisos(C).slice(0, 3).forEach(a => L.push({ ic: a.n === 'aviso' ? 'aviso' : a.n === 'alerta' ? 'alerta' : 'info', t: esc(a.t), x: esc(a.x), a: a.acao || (a.ir ? `data-ir="${a.ir}"` : '') }));
   try { listaSugestoes(C).slice(0, 1).forEach(s => L.push({ ic: s.ic, t: s.t, x: s.x, a: s.b[1] })); } catch (e) { /* sem sugestão */ }
 
@@ -195,33 +195,58 @@ export function lembretes(C) {
 const COR_IC = { alerta: 'coral', fogo: 'coral', fechar: 'ambar', aviso: 'ambar', pessoas: 'azul', recibo: 'azul', maoMoeda: 'azul', calendario: 'azul', coracao: 'rosa', moeda: 'menta', ok: 'menta' };
 const linhaLembrete = x => `<li><button type="button" class="lemb t-${COR_IC[x.ic] || 'roxo'}" ${x.a}><span class="lemb-ic">${ic(x.ic, 20)}</span><span class="lemb-txt"><strong>${x.t}</strong><small>${x.x}</small></span>${ic('seta', 18)}</button></li>`;
 
+/* o que pede a pessoa agora, do mais importante para o menos. O Hoje mostra só o primeiro; os outros ficam em Meu mês, na aba Lembretes */
+function filaDeAvisos(h) {
+  const C = minhaCarteira(), pp = proximo(C), X = foraDoTotal(S.D, h), con = cartaoConectar(h), perg = cartaoPergunta();
+  const passo = pp && `<section class="card passo-hoje c-proximo t-${COR_IC[pp.ic] || 'roxo'} ${pp.cls || ''}" aria-labelledby="hPasso"><span class="passo-ic">${ic(pp.ic, 22)}</span><div class="passo-txt"><h2 class="rotulo" id="hPasso">Próximo passo</h2><p class="passo-tit">${pp.t}</p><p class="muted">${pp.x}</p></div>${pp.b ? `<button type="button" class="btn" ${pp.b[1]}>${pp.b[0]}</button>` : ''}</section>`;
+  const serios = [cartaoExtrato(X), cartaoLacuna(h), cartaoConferir(), cartaoPrevisao(h, true), cartaoVazou(h), cartaoSalario(h)].filter(Boolean);
+  /* contar o que o Tino faz só entra quando não há nada sério. Quem disse que quer anotar vê primeiro o convite do bot */
+  const O = minhaOfensiva(h), leves = [temMarco(O) && cartaoOfensiva(O, h), perg || cartaoDica(h), querAnotar() && con, pp?.b && passo, con, passo].filter(Boolean);
+  return { C, X, serios, leves: [...new Set(leves)], passo, con };
+}
+/* o aviso do momento numa linha só; o cartão inteiro abre em Meu mês, na aba Lembretes */
+function linhaAviso(html) {
+  const e = document.createElement('template'); e.innerHTML = html || '';
+  const c = e.content.firstElementChild, q = x => c?.querySelector(x)?.textContent.trim() || '';
+  if (!c) return `<button type="button" class="hj-av" data-acao="anotar">${mascote('feliz', 32)}<span><strong>Tudo em dia</strong><small>Teve algum gasto? Anote aqui.</small></span>${ic('seta', 18)}</button>`;
+  return `<button type="button" class="hj-av${c.matches('.dc-dica') ? ' hj-av-dica' : ''}" data-ir="mes" data-arg="lembretes">${mascote('feliz', 32)}<span><strong>${esc(q('.passo-tit') || q('h2') || q('strong') || 'Tem um aviso para você')}</strong><small>${esc(q('p.muted') || q('p') || 'Toque para ver')}</small></span>${ic('seta', 18)}</button>`;
+}
+/* cabe numa tela só, sem rolar: o Tino cresce ou encolhe com o espaço que sobra (app.css, .hoje-um) */
 export function vHoje() {
-  const D = S.D, C = minhaCarteira(), h = hojeISO(), P = poteDoDia(D, h), n = D.perfil.nome, d = new Date(h + 'T12:00');
-  const quando = `${cap(SEMANA[d.getDay()])}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
-  const pp = proximo(C), L = lembretes(C), O = minhaOfensiva(h), N = minhaNota(h);
-  /* um aviso por vez, o mais importante primeiro. A previsão só vira aviso quando o tempo fecha */
-  const aviso = cartaoLacuna(h) || cartaoConferir() || cartaoPrevisao(h, true) || cartaoVazou(h) || cartaoSalario(h);
-  /* o cabeçalho entra no palco; o aviso do exemplo fica logo abaixo dele */
-  const cab = topo(saudacao() + (n ? `, ${esc(n)}` : ''), quando, seloOfensiva(O)), corte = cab.indexOf('<div class="aviso-topo'), [alto, ex] = corte < 0 ? [cab, ''] : [cab.slice(0, corte), cab.slice(corte)];
-  const M = mesEmNumeros(D, h), X = foraDoTotal(D, h); M.noTotal = X ? Math.max(0, M.guardou - X.valor) : M.guardou;
-  /* esquerda: guardar, o dia e o que fazer agora. Direita: a semana, o mês, a nota e os lembretes */
-  return `<div class="hoje hoje-2col entrar"><div class="hoje-col">
-    ${palco(alto, M)}
-    ${ex}
-    ${cartaoExtrato(X)}
+  const D = S.D, h = hojeISO(), P = poteDoDia(D, h), n = D.perfil.nome, d = new Date(h + 'T12:00');
+  const quando = D.exemplo ? '<button type="button" class="hj-ex" data-acao="sair-exemplo">Exemplo. <u>Montar a minha</u></button>' : `${cap(SEMANA[d.getDay()])}, ${d.getDate()} de ${MESES[d.getMonth()].slice(0, 3)}`, O = minhaOfensiva(h);
+  const { C, X, serios, leves } = filaDeAvisos(h), aviso = serios[0] || leves[0] || '', nL = lembretes(C).length + serios.length;
+  const cab = topo(saudacao() + (n ? `, ${esc(n.trim().split(/\s+/)[0])}` : ''), quando, seloOfensiva(O)), corte = cab.indexOf('<div class="aviso-topo'), M = mesDoTotal(h, X);
+  return `<div class="hoje hoje-um entrar"><div class="hu-a">
+    ${palco(corte < 0 ? cab : cab.slice(0, corte), M)}
+  </div><div class="hu-b">
     ${blocoDia(P, h)}
-    ${cartaoConectar(h)}
-    ${aviso}
-    ${pp ? `<section class="card passo-hoje c-proximo t-${COR_IC[pp.ic] || 'roxo'} ${pp.cls || ''}" aria-labelledby="hPasso"><span class="passo-ic">${ic(pp.ic, 22)}</span><div class="passo-txt"><h2 class="rotulo" id="hPasso">Próximo passo</h2><p class="passo-tit">${pp.t}</p><p class="muted">${pp.x}</p></div>${pp.b ? `<button type="button" class="btn" ${pp.b[1]}>${pp.b[0]}</button>` : ''}</section>` : ''}
-  </div><div class="hoje-col">
-    ${blocoSemana(h)}
-    ${cartaoMes(M)}
-    <div class="hj-dois">${blocoFogo(O)}${cartaoNota(N)}</div>
-    ${cartaoOfensiva(O, h)}
-    ${cartaoMissao(N, h)}
-    <section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">Lembretes</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 3).map(linhaLembrete).join('')}</ul>${L.length > 3 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 3, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(3).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Tudo em dia por aqui.</p>`}</section>
-    <button type="button" class="link link-hoje" data-ir="guardar">${ic('moeda', 18)}Ver o que você já guardou ${ic('seta', 16)}</button>
+    ${resumoDoMes(M, nL)}
+    <div class="hj-dois hu-fogo">${blocoFogo(O)}${blocoMissaoMini(h) || cartaoNota(minhaNota(h))}</div>
+    <div class="hu-semana">${blocoSemana(h)}</div>
+    ${linhaAviso(aviso)}
   </div></div>`;
+}
+/* o mês num olhar só. O cartão inteiro abre Meu mês */
+function resumoDoMes(M, nL) {
+  const livre = M.pode == null ? null : Math.max(0, M.pode), n = (cor, t, v) => `<span style="--c:var(${cor})"><small>${t}</small><b class="m">${fmt0(v)}</b></span>`, vazio = !(M.gastou || M.guardou || livre);
+  return `<button type="button" class="card hj-ver" data-ir="mes"><span class="hj-ver-cab"><strong>Resumo de ${nomeMes(M.mes)}</strong>${nL ? `<span class="hj-ver-n">${plural(nL, 'lembrete', 'lembretes')}</span>` : ''}${ic('seta', 18)}</span>
+    <span class="hj-mes" aria-hidden="true"><i style="--v:${M.gastou};--c:var(--hj-gastou)"></i><i style="--v:${M.guardou};--c:var(--hj-guardou)"></i><i style="--v:${vazio ? 1 : livre || 0};--c:var(--hj-livre)"></i></span>
+    <span class="hj-ver-nums">${n('--hj-gastou', 'Gastou', M.gastou)}${n('--hj-guardou', 'Guardou', M.guardou)}${livre == null ? '' : n('--hj-livre', M.P.modo === 'saldo' ? 'Livre' : 'Ainda cabem', livre)}</span>
+    <span class="hj-ver-pe">Ver meu mês ${ic('seta', 18)}</span></button>`;
+}
+const mesDoTotal = (h, X) => { const M = mesEmNumeros(S.D, h); M.noTotal = X ? Math.max(0, M.guardou - X.valor) : M.guardou; return M; };
+
+/* ---------- Meu mês: uma coisa por vez, em duas abas ---------- */
+const ABAS_MES = [[null, 'Resumo'], ['lembretes', 'Lembretes']];
+export function vMes(arg) {
+  const h = hojeISO(), { C, X, serios, leves, passo } = filaDeAvisos(h), noHoje = serios[0] || leves[0], L = lembretes(C), aba = ABAS_MES.some(a => a[0] === arg) ? arg : null;
+  const resto = [noHoje, ...serios.slice(1)].filter(Boolean), n = L.length + serios.length;
+  const abas = `<nav class="abas mes-abas" aria-label="Partes de Meu mês">${ABAS_MES.map(([id, t]) => `<button type="button" data-ir="mes"${id ? ` data-arg="${id}"` : ''}${id === aba ? ' aria-current="page"' : ''}>${t}${id === 'lembretes' && n ? ` <span class="mes-n">${n}</span>` : ''}</button>`).join('')}</nav>`;
+  const lista = `<section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">O que pede atenção</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 5).map(linhaLembrete).join('')}</ul>${L.length > 5 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 5, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(5).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Tudo em dia por aqui.</p>`}</section>`;
+  const corpo = aba === 'lembretes' ? resto.join('') + lista
+    : cartaoMes(mesDoTotal(h, X)) + cartaoNota(minhaNota(h)) + blocoSemana(h) + (passo && passo !== noHoje ? passo : '');
+  return `${topo('Meu mês', 'Uma coisa por vez')}${abas}<div class="hoje mes-tela entrar">${corpo}</div>`;
 }
 
 /* ---------- o mês numa barra: gastou, guardou e o que ainda tem. A conta completa abre embaixo ---------- */
@@ -292,5 +317,5 @@ function cartaoSalario(h) {
 }
 export function salarioDepois() {
   const [a, m, d] = hojeISO().split('-').map(Number), x = new Date(Date.UTC(a, m - 1, d + 60)).toISOString().slice(0, 10);
-  mudou('Combinado. Fica em Mais › Renda que varia, quando quiser.', () => { S.D.sugestoes.salario = x; });
+  mudou('Combinado. Fica em Mais, em Controlar os gastos.', () => { S.D.sugestoes.salario = x; });
 }

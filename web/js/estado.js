@@ -19,7 +19,7 @@ export const Armazem = {
 
 /* O número do formato dos dados. SOME 1 SEMPRE que um campo novo entrar no modelo ou mudar de jeito.
    Uma aba ou um aparelho com o Tino antigo não conhece o campo novo e apagaria ele ao salvar: vendo um número maior que o seu, ele não grava e pede para atualizar. */
-export const FORMATO = 2;
+export const FORMATO = 3;
 const CH_FORMATO = CONFIG.chaveDados + ':formato';
 const VELHO = 'Este Tino está numa versão antiga. Feche e abra de novo para atualizar. Seus dados estão guardados.';
 export const S = { travado: false, faltou: [], cru: null, D: null, MERC: null, carregandoMercado: false, erroDados: null };
@@ -67,7 +67,7 @@ export const modelo = () => ({
   racha: [],        // acertos com amigos: { id, pessoa, valor, motivo, data, pago: data ou null, tipo: 'racha' | 'emprestei' (te devem) | 'devo' (você deve), prazo: data ou null (a próxima, se tem parcelas), n, feitas, parcela, dia (em parcelas; valor = o que falta), gasta (cada pagamento vira gasto nesta categoria) }
   roles: [],        // rolês e vaquinhas: { id, tipo: 'role' | 'vaquinha', nome, data, pessoas: [nomes, sem você], contas: [{ id, desc, valor, pagou: 'eu' ou nome }], alvo, pagos: [nomes], fechado: data ou null }
   partilhas: [],    // assinaturas divididas: { id, nome, valor, dia, pessoas: [nomes], pagos: { 'AAAA-MM': [nomes] }, criado }
-  metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar', valor, ate (mês) ou null, minimo (meses) ou null }] }
+  metasAno: null,   // { ano, metas: [{ id, tipo: 'reserva' | 'guardar' | 'limite' | 'juntar' | 'propria', valor, ate (mês) ou null, minimo (meses) ou null }] }. A 'propria' tem nome, tem (quanto já juntou) e feita; o valor dela pode ser null
   salario: null,    // salário de si mesmo (renda que varia): { valor, desde: 'AAAA-MM', caixa0 (o que já tinha separado) }
   entradas: [],     // dinheiro que entrou: { id, data, valor, desc, tipo? ('decimo' | 'ferias' | 'comissao' | 'bonus' | 'outro': extra, além da renda de sempre; 'pessoa': Pix de alguém, como racha ou devolução), origem? ('extrato') }
   caixinha: null,   // como contar a caixinha do banco: 'reserva' (guardado, o padrão) ou 'dia' (dinheiro do dia a dia)
@@ -244,9 +244,9 @@ export function normalizar(x) {
       pagos: Object.fromEntries(Object.entries(p.pagos && typeof p.pagos === 'object' ? p.pagos : {}).filter(([m]) => mesOk(m)).slice(-24).map(([m, L]) => [m, nomesOk(L).filter(n => pessoas.includes(n))])) };
   });
   const ma = x.metasAno, TM = ['reserva', 'guardar', 'limite', 'juntar'];
-  const metasOk = ma && lista(ma.metas).filter(m => idOk(m.id) && TM.includes(m.tipo) && num(m.valor) > 0);
+  const metasOk = ma && lista(ma.metas).filter(m => idOk(m.id) && (m.tipo === 'propria' ? txt(m.nome, 60) : TM.includes(m.tipo) && num(m.valor) > 0));
   if (ma && Number.isInteger(ma.ano) && ma.ano >= 2020 && ma.ano <= 2100 && metasOk.length) D.metasAno = {
-    ano: ma.ano, desde: mesOk(ma.desde) ? ma.desde : null, metas: metasOk.slice(0, 6).map(m => ({
+    ano: ma.ano, desde: mesOk(ma.desde) ? ma.desde : null, metas: metasOk.slice(0, 30).map(m => m.tipo === 'propria' ? { id: m.id, tipo: 'propria', nome: txt(m.nome, 60), valor: num(m.valor) > 0 ? faixa(num(m.valor), 0, 1e9) : null, ate: mesOk(m.ate) ? m.ate : null, minimo: null, tem: faixa(num(m.tem), 0, 1e9) ?? 0, feita: m.feita === true } : ({
       id: m.id, tipo: m.tipo, valor: faixa(num(m.valor), 0, 1e9), ate: mesOk(m.ate) ? m.ate : null, minimo: m.minimo == null ? null : Math.round(faixa(num(m.minimo), 1, 12) ?? 10),
     })),
   };

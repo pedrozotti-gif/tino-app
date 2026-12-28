@@ -30,9 +30,10 @@ export function lerChave(t) {
 const campo = (id, v) => id + String(v.length).padStart(2, '0') + v;
 const simples = (t, n) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, '').replace(/\s+/g, ' ').trim().slice(0, n).trim();
 export function crc16(s) { let c = 0xFFFF; for (let i = 0; i < s.length; i++) { c ^= s.charCodeAt(i) << 8; for (let k = 0; k < 8; k++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
+/* valor null: QR sem valor, quem paga digita quanto */
 export function copiaECola(chave, valor, nome) {
-  const v = Math.round(valor * 100) / 100; if (!chave || !(v > 0)) return null;
-  const s = campo('00', '01') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', chave)) + campo('52', '0000') + campo('53', '986') + campo('54', v.toFixed(2)) + campo('58', 'BR')
+  const livre = valor === null, v = Math.round(valor * 100) / 100; if (!chave || (!livre && !(v > 0))) return null;
+  const s = campo('00', '01') + campo('26', campo('00', 'br.gov.bcb.pix') + campo('01', chave)) + campo('52', '0000') + campo('53', '986') + (livre ? '' : campo('54', v.toFixed(2))) + campo('58', 'BR')
     + campo('59', simples(nome, 25) || 'Tino') + campo('60', 'BRASIL') + campo('62', campo('05', '***')) + '6304';
   return s + crc16(s);
 }

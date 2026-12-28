@@ -159,13 +159,13 @@ export function mexeuFluxo(t) { if (!R) return; if (t.id === 'q-renda') { const 
 export const mexeuNaRevisao = () => { if (!R?.rev) return; mexeuRevisao(R.rev); if ($('.palco')) pintarPote(noPote(), feitas); };
 
 /* ---------- o plano, mostrado em "Meu plano" ---------- */
-function heroi(p) {
+function heroi(p, fino) {
   const alvo = p.etapas.find(e => e.id === 'reserva') || p.etapas.find(e => e.id === 'umMes');
   const frase = p.cara ? (p.valor > 0 ? `<strong class="m">${fmt0(p.divisao.divida)}</strong> para a dívida${p.divisao.reserva > 0 ? ` e <strong class="m">${fmt0(p.divisao.reserva)}</strong> para um colchão` : ''}, todo mês.` : 'Primeiro, parar a dívida cara. Guardar vem depois.')
     : !(p.valor > 0) ? 'Hoje os gastos passam o que você ganha. O primeiro passo é equilibrar o mês.' : alvo.feita ? 'Sua reserva já está pronta. Este valor vai para o próximo passo.' : alvo.n != null ? `Em cerca de <strong>${meses(alvo.n)}</strong> você tem uma reserva de <strong class="m">${fmt0(p.alvo)}</strong>.` : `Sua reserva seria de <strong class="m">${fmt0(p.alvo)}</strong>, mas neste ritmo demora demais.`;
   return `<div class="plano-num"><h2 class="rotulo" id="hPlano">Ganhando <span class="m">${fmt0(p.renda)}</span> por mês, o plano é ${p.cara ? 'separar' : 'guardar'}</h2>
     <div class="valor-heroi"><span class="m">${fmt0(p.valor)}</span> <span class="por-mes">por mês</span></div><p class="heroi-frase" role="status">${frase}</p></div>
-    ${p.caminhos.length ? `<fieldset class="opc-ritmo"><legend>${p.manual ? 'Você ajustou os valores. Quer voltar para um destes ritmos?' : 'Escolha o ritmo'}</legend><div>${p.caminhos.map(c => `<label class="um-ritmo"><input type="radio" name="r-ritmo" id="r-${c.id}" value="${c.id}" ${!p.manual && c.id === p.ritmo ? 'checked' : ''}><span><strong>${NOMES[c.id]}</strong><b class="m">${fmt0(c.valor)}</b><small>${!p.cara && c.reserva > 0 ? `reserva em ${meses(c.reserva)}` : 'por mês'}</small></span></label>`).join('')}</div></fieldset>` : ''}`;
+    ${p.caminhos.length && !fino ? `<fieldset class="opc-ritmo"><legend>${p.manual ? 'Você ajustou os valores. Quer voltar para um destes ritmos?' : 'Escolha o ritmo'}</legend><div>${p.caminhos.map(c => `<label class="um-ritmo"><input type="radio" name="r-ritmo" id="r-${c.id}" value="${c.id}" ${!p.manual && c.id === p.ritmo ? 'checked' : ''}><span><strong>${NOMES[c.id]}</strong><b class="m">${fmt0(c.valor)}</b><small>${!p.cara && c.reserva > 0 ? `reserva em ${meses(c.reserva)}` : 'por mês'}</small></span></label>`).join('')}</div></fieldset>` : ''}`;
 }
 /* o que a pessoa respondeu, com "Mudar" em cada linha */
 function listaRespostas(p) {
@@ -177,10 +177,12 @@ function listaRespostas(p) {
   ];
   return `<ul class="respostas">${L.map(([id, r, v, fx]) => `<li><div><small>${r}</small><strong>${v}</strong></div>${fx ? `<button type="button" class="link" data-acao="mov" data-classe="${S.D.guia?.reserva || classeReserva().id}" data-tipo="saldo">Atualizar</button>` : `<button type="button" class="link" data-acao="q-mudar" data-q="${id}" aria-label="Mudar: ${r}">Mudar</button>`}</li>`).join('')}</ul>`;
 }
-const corpoPlano = p => `<section class="card cartao-roxo plano-heroi" id="plHeroi" aria-labelledby="hPlano">${heroi(p)}</section>
-    <div class="grid plano-cols"><div class="s7 coluna"><section class="card" id="plOrigem" aria-labelledby="hOrig">${G.origemHtml(p)}</section><section class="card" aria-labelledby="hPassos"><div class="card-cab"><h2 id="hPassos">O seu caminho</h2></div><div id="plEtapas">${listaEtapas(p)}</div></section></div>
-      <div class="s5 coluna"><section class="card" aria-labelledby="hResp"><div class="card-cab"><h2 id="hResp">Suas respostas</h2></div><div id="plResp">${listaRespostas(p)}</div></section>
-      <section class="card" aria-labelledby="hOnde"><div class="card-cab"><h2 id="hOnde">Onde deixar esse dinheiro</h2></div>${ondeGuardar()}</section></div></div>`;
+/* na aba Ajustar o número vira uma faixa fina: quem ajusta um gasto vê o plano mudar na hora */
+const cartaoPl = (s, id, h, t, x) => `<section class="card ${s}" ${id ? `id="${id}" ` : ''}aria-labelledby="${h}">${t ? `<div class="card-cab"><h2 id="${h}">${t}</h2></div>` : ''}${x}</section>`;
+const corpoPlano = (p, ajustar) => `<section class="card cartao-roxo plano-heroi${ajustar ? ' fino' : ''}" id="plHeroi" aria-labelledby="hPlano">${heroi(p, ajustar)}</section>
+    <div class="grid plano-cols">${ajustar
+    ? cartaoPl('s7', 'plOrigem', 'hOrig', '', G.origemHtml(p)) + cartaoPl('s5', '', 'hResp', 'Suas respostas', `<div id="plResp">${listaRespostas(p)}</div>`)
+    : cartaoPl('s7', '', 'hPassos', 'O seu caminho', `<div id="plEtapas">${listaEtapas(p)}</div>`) + cartaoPl('s5', '', 'hOnde', 'Onde deixar esse dinheiro', ondeGuardar())}</div>`;
 /* trocar o ritmo já salva */
 export function trocarRitmo(v) {
   R = vivas(); R.ritmo = v; R.valor = null; R.novos = {};
@@ -189,7 +191,7 @@ export function trocarRitmo(v) {
 /* um gasto com valor combinado: o plano se refaz enquanto a pessoa digita e salva ao sair do campo */
 export function mexeuNovo(t) {
   if (!R || !G.lerNovo(R, t)) return false;
-  const p = plano(); $('#plHeroi').innerHTML = heroi(p); $('#plEtapas').innerHTML = listaEtapas(p); G.atualizarOrigem(p); return true;
+  const p = plano(); $('#plHeroi').innerHTML = heroi(p, true); G.atualizarOrigem(p); return true;
 }
 export function salvarNovo(t) {
   if (!R || !G.lerNovo(R, t)) return toast('Use só números.', 'erro');
@@ -218,10 +220,10 @@ export function abrirPergunta(id) { R = vivas(); R.tudo = true; abrirDialogo(PER
 export function salvarPergunta(id, v) { if (responder(id, v)) mudou('Plano refeito.', () => gravarGuia(R)); }
 
 /* ---------- tela "Meu plano" ---------- */
-export function vPlano() {
+export function vPlano(arg) {
   if (!S.D.guia) { if (!R) iniciarFluxo(); return `${topo('Meu plano', 'Responda e o Tino monta o caminho')}<div class="q-dentro">${fluxoHtml('h2')}</div>`; }
   R = vivas(); const p = plano();
-  return `${topo('Meu plano', 'Quanto guardar, em que ordem e em quanto tempo')}${abas(ABAS_PLANO, 'plano', 'Meu plano')}<div class="plano-tela entrar">${corpoPlano(p)}</div>`;
+  return `${topo('Meu plano', arg === 'ajustar' ? 'De onde sai o dinheiro e o que você respondeu' : 'Quanto guardar, em que ordem e em quanto tempo')}${abas(ABAS_PLANO, arg === 'ajustar' ? 'plano/ajustar' : 'plano', 'Meu plano')}<div class="plano-tela entrar">${corpoPlano(p, arg === 'ajustar')}</div>`;
 }
 
 /* ---------- o que guardar neste mês, usado no painel ---------- */
@@ -239,6 +241,6 @@ export function esteMes(p) {
     ${linha('reserva', p.cara ? 'Guardar no colchão' : 'Guardar na reserva', p.cara ? `até ${fmt0(REGRAS.colchao)}, para imprevistos` : `você tem ${fmt0(p.tem.reserva)} de ${fmt0(p.alvo)}`)}
     ${o ? linha('objetivo', esc(o.nome), `você tem ${fmt0(p.tem.objetivo)} de ${fmt0(o.valor)}`) : ''}
     ${linha('longo', 'Longo prazo', 'você escolhe onde, na sua divisão', '<button type="button" class="btn" data-acao="plano-longo">Escolher</button>')}</ul>
-    <div class="mes-pe">${mesNoVermelho(p) ? '<p class="muted pequeno">Comece pela conta mais pesada. Em Meus gastos › Por categoria você vê qual é.</p>' : p.mes.pronto && !p.cara ? `<p class="tudo-ok pos">${ic('ok', 18)}Mês feito. Até o próximo!</p>` : `<p class="muted pequeno">${dia ? `Você recebe no dia ${dia}. Guarde antes de gastar.` : 'Guarde assim que receber, antes de gastar.'}</p>`}
+    <div class="mes-pe">${mesNoVermelho(p) ? '<p class="muted pequeno">Comece pela conta mais pesada. Em Meus gastos › Categorias você vê qual é.</p>' : p.mes.pronto && !p.cara ? `<p class="tudo-ok pos">${ic('ok', 18)}Mês feito. Até o próximo!</p>` : `<p class="muted pequeno">${dia ? `Você recebe no dia ${dia}. Guarde antes de gastar.` : 'Guarde assim que receber, antes de gastar.'}</p>`}
     <div><button type="button" class="link" data-acao="mov" data-classe="${g.reserva}" data-tipo="compra">Guardei outro valor</button>${p.tem.reserva > 0 ? `<button type="button" class="link" data-acao="mov" data-classe="${g.reserva}" data-tipo="venda">Usei a reserva</button>` : ''}</div></div>`;
 }

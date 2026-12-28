@@ -7,7 +7,7 @@ import { topo, vazio, abas, abrirDialogo, mudou } from '../nucleo.js';
 import { planoVivo, dividasMudaram } from '../guia.js';
 import { meses } from './plano.js';
 
-export const ABAS_PLANO = [['plano', 'O plano'], ['dividas', 'Dívidas']];
+export const ABAS_PLANO = [['plano', 'O plano'], ['plano/ajustar', 'Ajustar'], ['dividas', 'Dívidas']];
 const MAX_DIVIDAS = 30;
 const M = v => `<strong class="m">${fmt0(v)}</strong>`, mesDaqui = n => mesLabel(addMes(mesDe(hojeISO()), n)).toLowerCase();
 const suposta = d => d.juros == null && !!V.JUROS_REF[d.tipo], taxa = d => `${fmtN(V.jurosDe(d), 2)}% ao mês${suposta(d) ? ' (estimativa)' : ''}`;

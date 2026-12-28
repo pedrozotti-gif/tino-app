@@ -33,7 +33,7 @@ const REGRAS_TEXTO = [
   /* tarifa, IOF e juros do banco: antes de tudo, porque vêm com o nome da compra junto ("IOF de 'Steam'") */
   ['contas', /^iof\b|\biof (de|sobre|compra)|^tarifa|\btarifa (bancaria|de|do|pacote|mensal)|anuidade|\bencargos?\b|juros (de |do |por )?(atraso|rotativo|cheque|mora|limite)|cesta de servicos|pacote de servicos/],
   ['assinaturas', /spotify|netflix|prime video|amazon prime|youtube|google (one|play|storage)|apple\.?com|icloud|disney|\bhbo\b|globoplay|deezer|crunchyroll|paramount|chatgpt|openai|canva|microsoft|\badobe\b|dropbox|assinatura|streaming|academia|smart ?fit|bluefit|selfit|gympass|wellhub|total ?pass/],
-  ['delivery', /ifood|rappi|ze delivery|aiqfome|uber ?eats|delivery|\bifd\b|restaur|lanch|pizz|burg|hambur|cachorr(ito|ao|o ?quente)|hot ?dog|\bgrill\b|bistro|cantina|gourmet|\bfoods?\b|temaker|esfih|crepe|tapioc|choperia|mc ?donald|\bbk\b|subway|habib|sushi|churrasc|espet|padaria|panific|cafeteria|\bcafe\b|sorvet|\bacai\b|doceria|confeit|pastel|almoco|jantar|marmit|salgad|cacau show|kopenhagen|brasil cacau|chocolat|lanchonete|\blanches\b|\brest\b|padoca|pao de queijo|coffee|starbucks|outback|coco bambu|madero|giraffas|\bbobs\b|spoleto|china in box|\bkfc\b|popeyes|domino|jeronimo|ragazzo|\bpoke\b|yakisoba|temaker|oriental|japones|\bbuff?et\b|\bbufe\b|self ?service|\bprato\b|cozinha|\bsabor(es)?\b|tempero|gelat|brigadeir|\bdoces?\b|\bbolos?\b|cookies|churros|pamonha|\bsucos?\b|sucaria|acaiteria|petiscaria|boteco do|kebab|\btacos?\b|mexican|\bdog\b|dogao|arcos dourados|\bxis\b|\bpaes\b/],
+  ['delivery', /ifood|rappi|ze delivery|aiqfome|uber ?eats|delivery|\bifd\b|restaur|lanch|pizz|burg|hambur|cachorr(ito|ao|o ?quente)|hot ?dog|\bgrill\b|bistro|cantina|gourmet|\bfoods?\b|temaker|esfih|crepe|tapioc|choperia|mc ?donald|\bbk\b|subway|habib|sushi|churrasc|espet|padaria|panific|cafeteria|\bcafe\b|sorvet|picol[eé]|milk ?shake|sobremesa|\bcasquinha\b|\bsunda[ey]s?\b|\bbrownie|\bcoxinha|\bpudim\b|\bwaffle|\bdonuts?\b|\brefri(gerante)?s?\b|\blamen\b|\bramen\b|\bacai\b|doceria|confeit|pastel|almoco|jantar|marmit|salgad|cacau show|kopenhagen|brasil cacau|chocolat|lanchonete|\blanches\b|\brest\b|padoca|pao de queijo|coffee|starbucks|outback|coco bambu|madero|giraffas|\bbobs\b|spoleto|china in box|\bkfc\b|popeyes|domino|jeronimo|ragazzo|\bpoke\b|yakisoba|temaker|oriental|japones|\bbuff?et\b|\bbufe\b|self ?service|\bprato\b|cozinha|\bsabor(es)?\b|tempero|gelat|brigadeir|\bdoces?\b|\bbolos?\b|cookies|churros|pamonha|\bsucos?\b|sucaria|acaiteria|petiscaria|boteco do|kebab|\btacos?\b|mexican|\bdog\b|dogao|arcos dourados|\bxis\b|\bpaes\b/],
   ['transporte', /\buber|\b99( ?app| ?pop| ?tec\w*)?\b|\btaxis?\b|onibus|\bmetro\b|\btrem\b|passagem|\bposto\b|combust|gasolin|etanol|\balcool\b|diesel|ipiranga|shell|petrobras|estaciona|pedagio|sem parar|veloe|conectcar|bilhete|blablacar|buser|oficina|mecanic|\bpneu|\bipva\b|detran|seguro auto|moto ?taxi|indrive|cabify|zona azul|area azul|estapar|clickbus|\bzul\b|lava ?(car|jato|rapido)/],
   ['compras', /mercado ?livre|mercadolivre|\bmeli\b|amazon|shopee|shein|aliexpress|temu|magalu|magazine|americanas|casas bahia|renner|riachuelo|\bcea\b|\bc&a\b|zara|marisa|centauro|netshoes|kabum|roupa|calcad|sapat|\btenis\b|presente|perfum|boticario|natura|cosmet|salao|cabel|barbear|barbearia|eletro|havan|pernambucanas|hering|decathlon|leroy|tok ?stok|camicado|miniso|daiso|fast ?shop|ponto ?frio|nike|adidas|\bvans\b|papelaria|acessorios|celulares|informatica|games? store|loja de|kalunga|sephora|lavanderia|\b5 ?a ?sec\b|floricultura/],
   ['comida', /mercad(?!o ?pago)|super ?center|supermerc|hipermerc|atacad|assai|carrefour|hortifru|sacolao|\bfeira\b|acougue|\bcomida\b|mercearia|quitanda|\bgas de cozinha\b|pao de acucar|\bextra (super|hiper)|angeloni|zaffari|bistek|giassi|condor|muffato|savegnago|\bsonda\b|hirota|\boba\b|st ?marche|\bmakro\b|sams club|\btenda\b|guanabara|prezunic|gbarbosa|bretas|\bcomper\b|\bkoch\b|\bcarnes?\b|frigori|casa de carne|peixaria|pescados?|emporio|armazem|frutaria|fruteira|verdura|laticin|queijaria|distribuidora de alimentos|\bminimerc|\bmini ?box\b|\bmercadinho\b|\boxxo\b|\bam ?pm\b|br mania|\bkomprao\b|\bepa\b/],
@@ -114,6 +114,13 @@ export function reconhecer(desc, cats, regras = {}, { pessoa = false, corretora 
   for (const [id, re] of REGRAS_TEXTO) if (re.test(t)) { const e = existe(id, cats); if (e) return { cat: e, certo: true }; }
   const criada = cats.find(c => !PRONTAS.has(c.id) && limpo(c.nome).split(/[^a-z0-9]+/).some(p => p.length > 3 && new RegExp(`\\b${p}\\b`).test(t)));
   return criada ? { cat: criada.id, certo: true } : { cat: catDe('outros', cats).id, certo: false };
+}
+
+/* o atalho pergunta a categoria antes de "o que foi?": sem categoria, ou com Outros, o que a pessoa escreveu decide. Escolha certa ninguém muda */
+export function catDoTexto(cat, desc, cats, regras = {}) {
+  if (cat && cat !== 'outros' && cats.some(c => c.id === cat)) return cat;
+  const r = String(desc || '').trim() ? reconhecer(desc, cats, regras) : null;
+  return r?.certo && cats.some(c => c.id === r.cat) ? r.cat : cats.find(c => c.id === 'outros')?.id || 'outros';
 }
 
 /* ---------- valores escritos por gente e por banco ---------- */
@@ -556,7 +563,7 @@ const NAO_ASSINATURA = new Set(['comida', 'delivery', 'transporte', 'moradia', '
 const mediana = l => { const s = [...l].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 export function recorrentes(D, hoje) {
   const G = {};
-  D.lancamentos.forEach(l => { const k = chaveDe(l.desc); if (k && !NAO_ASSINATURA.has(catDe(l.cat, D.orcamento).id) && diasEntre(l.data, hoje) <= 370) (G[k] ||= []).push(l); });
+  D.lancamentos.forEach(l => { const k = chaveDe(l.desc); if (k && !l.compra && !l.parc /* parcela acaba: não é cobrança que se repete */ && !NAO_ASSINATURA.has(catDe(l.cat, D.orcamento).id) && diasEntre(l.data, hoje) <= 370) (G[k] ||= []).push(l); });
   return Object.entries(G).map(([chave, ls]) => {
     ls.sort((a, b) => a.data.localeCompare(b.data)); const ms = new Set(ls.map(l => mesDe(l.data))).size, med = mediana(ls.map(l => l.valor)), ult = ls.at(-1);
     if (ms < 2 || ls.length / ms > 1.5 || !ls.every(l => l.valor >= med * .75 && l.valor <= med * 1.3) || diasEntre(ult.data, hoje) > 45) return null;

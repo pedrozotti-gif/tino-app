@@ -21,7 +21,7 @@ NOME = "tino-app-bot"   # o Worker; "tino-bot" é do Tino pessoal, na mesma cont
 BANCO = "tino-bot"      # o banco D1 (o Tino pessoal não usa D1)
 API_CF = "https://api.cloudflare.com/client/v4"
 TABELA = "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL, expira INTEGER)"   # igual a TABELA em bot.js
-MODULOS = ["nuvem/bot.js", "nuvem/amigos.js", "nuvem/amostras.js", "nuvem/extrato-foto.js", "web/js/mascara.js", "web/js/bancos.js", "nuvem/ia.js", "nuvem/conversa.js", "nuvem/zap.js", "nuvem/acoes.js", "nuvem/acertos.js", "nuvem/papo.js", "web/js/acoes.js", "web/js/boleto.js", "web/js/config.js", "web/js/planejar.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js", "web/js/cartoes.js", "web/js/automatico.js", "web/js/amigos.js", "web/js/dividas.js", "web/js/bandeiras.js"]
+MODULOS = ["nuvem/bot.js", "nuvem/amigos.js", "nuvem/amostras.js", "nuvem/extrato-foto.js", "nuvem/casa.js", "web/js/mascara.js", "web/js/bancos.js", "nuvem/ia.js", "nuvem/conversa.js", "nuvem/zap.js", "nuvem/acoes.js", "nuvem/acertos.js", "nuvem/papo.js", "web/js/acoes.js", "web/js/boleto.js", "web/js/config.js", "web/js/planejar.js", "web/js/gastos.js", "web/js/calculos.js", "web/js/dia.js", "web/js/vida.js", "web/js/contas.js", "web/js/cartoes.js", "web/js/automatico.js", "web/js/amigos.js", "web/js/dividas.js", "web/js/bandeiras.js"]
 COMANDOS = [("hoje", "Quanto ainda dá para gastar hoje"), ("saldo", "Quanto tenho na conta"), ("gastei", "Quanto gastei hoje e no mês"),
             ("posso", "Posso comprar? Ex.: /posso 120"),
             ("contas", "As próximas contas a vencer"), ("desfazer", "Apaga o último gasto anotado"),
@@ -144,7 +144,7 @@ def main():
         corpo, tipo = multipart(partes)
         cf("PUT", f"/accounts/{conta}/workers/scripts/{NOME}", tok_cf, bruto=corpo, tipo=tipo)
         passo = "ligar o relógio das 9h"
-        cf("PUT", f"/accounts/{conta}/workers/scripts/{NOME}/schedules", tok_cf, corpo=[{"cron": "0 12 * * *"}])   # 12h UTC = 9h em Brasília
+        cf("PUT", f"/accounts/{conta}/workers/scripts/{NOME}/schedules", tok_cf, corpo=[{"cron": "0 12 * * *"}, {"cron": "3-58/5 * * * *"}])   # 12h UTC = 9h em Brasília; o outro entrega os avisos do Tino a dois
         passo = "abrir o endereço workers.dev"
         sub = (cf("GET", f"/accounts/{conta}/workers/subdomain", tok_cf) or {}).get("subdomain")
         if not sub: sub = cf("PUT", f"/accounts/{conta}/workers/subdomain", tok_cf, corpo={"subdomain": "tino-" + secrets.token_hex(3)})["subdomain"]

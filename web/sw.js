@@ -12,8 +12,9 @@ self.addEventListener('fetch', ev => {
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/api/') || u.pathname.includes('/videos/')) return;   /* vídeo vem em pedaços: o navegador cuida */
   ev.respondWith((async () => {
     try {
-      const resp = await fetch(r);
-      if (resp.ok) { const c = await caches.open(CACHE); c.put(r, resp.clone()); }
+      /* sinal que falha por um instante ao abrir o app: tenta mais uma vez antes de usar a cópia */
+      const resp = await fetch(r).catch(async e => { if (r.mode !== 'navigate') throw e; await new Promise(k => setTimeout(k, 400)); return fetch(r.url); });
+      if (resp.ok) { const copia = resp.clone(); ev.waitUntil(caches.open(CACHE).then(c => c.put(r, copia)).catch(() => { /* sem espaço: segue sem a cópia */ })); }
       return resp;
     } catch {
       return (await caches.match(r, { ignoreSearch: true })) || (r.mode === 'navigate' && (await caches.match('./index.html') || await caches.match('./'))) || Response.error();

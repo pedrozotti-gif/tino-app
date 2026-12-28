@@ -187,7 +187,7 @@ export function conectar(alvo) {
   const t = document.getElementById(alvo); if (!t) return;
   t.tabIndex = -1; t.focus({ preventScroll: true }); t.closest('.card').scrollIntoView({ block: 'start' });
 }
-export const conectarDepois = () => mudou('Combinado. Fica em Mais › Atalho e mensagens.', () => { S.D.sugestoes = { ...S.D.sugestoes, conectar: somaDias(hojeISO(), 30) }; });
+export const conectarDepois = () => mudou('Combinado. Fica em Mais, em Anotar sem esforço.', () => { S.D.sugestoes = { ...S.D.sugestoes, conectar: somaDias(hojeISO(), 30) }; });
 
 export const ENVIOS = { colar: salvarColar };
 
@@ -255,6 +255,17 @@ const daChave = () => `<details class="au-det"><summary>${ic('cadeado', 16)}A su
       <div class="au-botoes"><button type="button" class="btn" data-acao="at-copiar">${ic('copiar', 18)}Copiar a chave</button><button type="button" class="btn btn-fantasma" data-acao="at-trocar" ${AT_OCUPADO ? 'disabled' : ''}>Trocar a chave</button><button type="button" class="btn btn-fantasma" data-acao="at-desligar">Desligar</button></div></details>`;
 /* o aviso do banco entra sozinho: um link com a chave que só anota, chamado pelo próprio celular */
 const botaoLigar = t => `<button type="button" class="btn btn-primario" data-acao="av-ligar" ${AT_OCUPADO ? 'disabled aria-busy="true"' : ''}>${ic('raio', 18)}${AT_OCUPADO ? 'Ligando…' : t}</button>`;
+/* a automação do celular falha calada: aqui aparece se o aviso chegou e no que deu */
+let SINAL, SINAL_EM = 0;
+function buscarSinal() { if (Date.now() - SINAL_EM < 20e3) return; SINAL_EM = Date.now(); AT.ultimoSinal().then(s => { const mudou = JSON.stringify(s) !== JSON.stringify(SINAL); SINAL = s; if (mudou && document.getElementById('hAu2') && !document.querySelector('dialog[open]')) app.redesenhar(); }, () => {}); }
+const NO_QUE_DEU = { ok: 'e entrou no Tino', repetido: 'e já estava anotado', valor: 'mas sem o valor da compra: confira o campo <b>valor</b>', vazio: 'mas vazio: confira os campos da automação', nada: 'e não era uma compra', cheio: 'mas a caixa estava cheia: abra o Tino mais vezes' };
+function linhaSinal() {
+  buscarSinal(); if (SINAL === undefined) return '';
+  if (!SINAL) return `<p class="status-meta falta" role="status">${ic('aviso', 18)}<span>Nenhum aviso chegou do celular ainda.</span></p>`;
+  const d = new Date(SINAL.em), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), dia = d.toDateString() === new Date().toDateString() ? 'hoje' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), bem = ['ok', 'repetido', 'nada'].includes(SINAL.r);
+  return `<p class="status-meta ${bem ? 'ok' : 'falta'}" role="status">${ic(bem ? 'ok' : 'aviso', 18)}<span>Último aviso do celular: ${dia}, ${h}, ${NO_QUE_DEU[SINAL.r] || 'recebido'}.</span></p>`;
+}
+const naoEntrou = `<details class="au-det"><summary>${ic('ajuda', 16)}Paguei e não entrou</summary><ul class="au-passos-l"><li>O iPhone só avisa quando você paga <b>aproximando o iPhone ou o Apple Watch</b>. Com o cartão de plástico ou pela internet, ele não avisa.</li><li>O cartão que você usou precisa estar marcado na automação, no app Atalhos.</li><li>Deixe <b>Executar Imediatamente</b>. Com <b>Perguntar Antes de Executar</b>, ela espera um toque seu.</li><li>Na hora da compra, o iPhone precisa estar com internet.</li></ul></details>`;
 function secaoAvisos(ios, and) {
   const at = AT.estadoAtalho(), bot = BOT.estadoBot().ligado, deu = S.D.lancamentos.some(l => l.origem === 'aviso' && /^av/.test(l.id)), pode = ios || and || bot || at.chave;
   const cab = cabAu('hAu2', 'conversa', 'azul', 'Avisos do banco', 'Passou o cartão, entrou no Tino. Sem anotar nada.', !NUVEM || !at.chave ? '' : deu ? ligado('Funcionando') : falta('Falta configurar o celular'));
@@ -266,9 +277,9 @@ function secaoAvisos(ios, and) {
   const pI = ['No app <b>Atalhos</b>, abra <b>Automação</b>, toque em <b>+</b> e escolha <b>Transação</b>. Marque os seus cartões e <b>Executar Imediatamente</b>.', 'Crie uma automação em branco, procure a ação <b>Obter Conteúdo do URL</b> e cole o link no campo da URL.', 'Abra <b>Mostrar Mais</b> na ação. Em <b>Método</b>, escolha <b>POST</b>. Em <b>Pedir Corpo</b>, deixe <b>JSON</b>.', 'Adicione três campos de texto: <b>valor</b>, <b>lugar</b> e <b>cartao</b>. Em cada um, escolha <b>Entrada do Atalho</b> e depois <b>Valor</b>, <b>Comerciante</b> e <b>Cartão ou Passe</b>.'];
   const pA = ['Instale o <b>MacroDroid</b> na Play Store e crie uma macro.', 'No gatilho, escolha <b>Notificação recebida</b> e marque <b>só os apps dos seus bancos</b>.', 'Na ação, escolha <b>Requisição HTTP</b>, método <b>POST</b>, e cole o link.', 'No corpo da requisição, use o botão de variáveis para pôr o <b>título</b> e o <b>texto da notificação</b>. Salve e ligue a macro.'];
   const sms = '<p class="muted"><b>O banco manda SMS?</b> Crie outra automação, de <b>Mensagem</b>, que contenha <b>R$</b>. Use a mesma ação e o mesmo link, com um campo só: <b>texto</b>, com a <b>Mensagem</b>.</p>';
-  return `${abre}<div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="av-link">${ic('copiar', 18)}Copiar o meu link</button>${videosDe('aviso')}</div>
+  return `${abre}${linhaSinal()}<div class="au-botoes"><button type="button" class="btn btn-primario" data-acao="av-link">${ic('copiar', 18)}Copiar o meu link</button>${videosDe('aviso')}</div>
       ${and ? '' : ler(pI, sms, ios ? 'Prefiro ler' : 'Prefiro ler: iPhone')}${ios ? '' : ler(pA, '', and ? 'Prefiro ler' : 'Prefiro ler: Android')}
-      ${and ? daChave() : `<p class="muted au-obs">${ic('info', 16)}No iPhone, vale para compra por aproximação e SMS. Compra pela internet entra por foto ou extrato.</p>`}
+      ${and ? daChave() : `<p class="muted au-obs">${ic('info', 16)}No iPhone, vale para compra por aproximação e SMS. Compra pela internet entra por foto ou extrato.</p>${naoEntrou}`}
       <div class="au-botoes">${mao}</div></section>`;
 }
 /* fechou o banco: vale para qualquer banco, uma automação só */

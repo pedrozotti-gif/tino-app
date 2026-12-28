@@ -31,7 +31,8 @@
 import { doAmigos } from './amigos.js';
 import { receberAmostra, doDono } from './amostras.js';
 import { lerExtratoFoto } from './extrato-foto.js';
-import { lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA, reconhecer, limpo } from '../web/js/gastos.js';
+import { doCasa, apagarCasa, entregarTodas, casaDaManha, contasDaCasa, avisar as avisarFila, esquecer, escolhas } from './casa.js';
+import { catDoTexto, lerAnotacao, tipoExtra, tipoEntrada, NOME_EXTRA, reconhecer, limpo } from '../web/js/gastos.js';
 import { lerAvisos } from '../web/js/automatico.js';
 import { poteDoDia, possoComprar, mesEmNumeros } from '../web/js/dia.js';
 import { saldoAgora, contasDoMes } from '../web/js/contas.js';
@@ -50,7 +51,7 @@ import { ouvir, separar, qualPergunta, verFoto, fraseSolta, numerosPorExtenso, n
 
 const P = globalThis.Planejar, MAX_TEXTO = 400, MAX_CAIXA = 300;
 /* limite por pessoa, para ninguém travar o bot dos outros (por instância; conta aproximada, mas barata) */
-const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [30, 60e3], atalho: [30, 60e3], desafio: [30, 60e3], amigos: [40, 60e3], amostra: [6, 3600e3], foto: [12, 3600e3] }, BALDES = new Map();
+const LIMITES = { chat: [20, 60e3], app: [40, 60e3], cofre: [60, 60e3], atalho: [30, 60e3], desafio: [30, 60e3], amigos: [40, 60e3], amostra: [6, 3600e3], foto: [12, 3600e3] }, BALDES = new Map();
 export function passouLimite(tipo, quem, agora = Date.now()) {
   const [max, janela] = LIMITES[tipo], k = tipo + ':' + quem, l = (BALDES.get(k) || []).filter(t => agora - t < janela);
   l.push(agora); BALDES.set(k, l);
@@ -141,8 +142,10 @@ export default {
     if (ORIGENS.test(o)) { res.headers.set('Access-Control-Allow-Origin', o); res.headers.set('Vary', 'Origin'); }
     return res;
   },
-  async scheduled(ev, envBruto, ctx) { const env = comLoja(envBruto); ctx.waitUntil(manha(env).finally(() => env.KV.limpar?.())); },
+  /* dois relógios: o das 9h e o de 5 em 5 minutos, que só entrega os avisos da casa que estavam esperando */
+  async scheduled(ev, envBruto, ctx) { const env = comLoja(envBruto); if (String(ev?.cron).includes('/5')) return ctx.waitUntil(entregarTodas(env, AJUDA_CASA)); ctx.waitUntil(fecharDesafios(env).catch(e => console.log('desafio', e?.message)).then(() => manha(env)).finally(() => env.KV.limpar?.())); },
 };
+const AJUDA_CASA = { idDaChave: c => idDaChave(c), limpar: n => limparApelido(n), dizer: (...a) => dizer(...a), ehZap: c => ehZap(c), temPlano: (e, i) => temPlano(e, i), hora: t => horaBR(t) };
 export const ORIGENS = /^(https:\/\/([a-z0-9-]+\.)?meutino\.pages\.dev|https:\/\/pedrozotti-gif\.github\.io|http:\/\/(localhost|127\.0\.0\.1):\d{2,5})$/;
 const MAX_PEDIDO = 2_000_000;
 async function atender(req, envBruto, ctx) {
@@ -184,7 +187,7 @@ async function atender(req, envBruto, ctx) {
         const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')); if (!id) return json({ erro: 'Chave inválida.' }, 401);
         if (passouLimite('amigos', id)) return json({ erro: 'Muitos pedidos seguidos. Espere um minutinho.' }, 429);
         const corpo = (await req.json().catch(() => null)) || {}, idBot = corpo.bot === undefined ? null : await idDaChave(String(corpo.bot)) || '';
-        return await doAmigos(u.pathname.slice(8), id, corpo, env, json, { idBot, avisar: (b, t, q) => avisarAmigo(env, b, t, q) });
+        return await doAmigos(u.pathname.slice(8), id, corpo, env, json, { idBot, avisar: (b, t, q, c) => avisarAmigo(env, b, t, q, c) });
       }
     } catch (e) {
       return json({ erro: 'Algo deu errado aqui. Tente de novo em instantes.' }, 500);
@@ -246,9 +249,10 @@ async function doApp(req, env, rota) {
   if (rota === 'atalho') {
     if (typeof corpo.apagar === 'string') {
       const a = await ler(env, 'a:' + corpo.apagar);
-      if (a?.dono === id) await env.KV.delete('a:' + corpo.apagar);
+      if (a?.dono === id) { await env.KV.delete('a:' + corpo.apagar); await env.KV.delete('as:' + corpo.apagar); }
       return json({ ok: true });
     }
+    if (typeof corpo.sinal === 'string') { const s = (await ler(env, 'a:' + corpo.sinal))?.dono === id ? await ler(env, 'as:' + corpo.sinal) : null; return json({ sinal: s }); }
     if (!/^[a-f0-9]{32}$/.test(corpo.chaveId || '')) return json({ erro: 'Chave do atalho inválida.' }, 400);
     const dela = await ler(env, 'a:' + corpo.chaveId);
     if (dela && dela.dono !== id) return json({ erro: 'Essa chave já é de outro aparelho.' }, 409);
@@ -265,6 +269,8 @@ async function doApp(req, env, rota) {
     if (vistos.size && x.itens.some(i => vistos.has(i.id))) { x.itens = x.itens.filter(i => !vistos.has(i.id)); await gravar(env, 'x:' + id, x); }
     return json({ caixa: corpo.v >= 2 ? x.itens : x.itens.filter(i => !i.acao) });
   }
+  /* o que ela não quer saber de amigos e do desafio */
+  if (rota === 'avisos') return json({ nao: await escolhas(env, id, corpo.nao) });
   const c = (await ler(env, 'c:' + id)) || { chat: null, avisos: true };
   if (rota === 'sync') {
     if (corpo.fatia && typeof corpo.fatia === 'object') { c.fatia = limparFatia(corpo.fatia); c.em = Date.now(); await gravar(env, 'c:' + id, c); }
@@ -282,6 +288,7 @@ async function doApp(req, env, rota) {
       await dizer(env, c.chat, 'Pronto, desliguei este chat do seu Tino. Para ligar de novo, é só tocar em "Ligar no ' + onde(c.chat) + '" no app.', { reply_markup: { remove_keyboard: true } }).catch(() => {});
     }
     await env.KV.delete('c:' + id); await env.KV.delete('x:' + id); await env.KV.delete('h:' + id);
+    for (const k of ['np:', 'nq:', 'pd:']) await env.KV.delete(k + id);
     return json({ ligado: false });
   }
   return json({ erro: 'Não conheço esse pedido.' }, 404);
@@ -297,7 +304,8 @@ export function lerValor(v) {
   if (typeof v === 'number') n = v;
   else {
     let t = String(v ?? '').replace(/[^\d.,]/g, '');
-    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+    if (/,\d{3}\.\d{1,2}$/.test(t)) t = t.replace(/,/g, '');   /* iPhone em inglês: 1,234.56 */
+    else if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');   /* 1.500 = mil e quinhentos */
     n = t ? Number(t) : NaN;
   }
@@ -305,6 +313,9 @@ export function lerValor(v) {
   n = Math.round(n * 100) / 100;
   return n >= 0.01 && n <= 99999.99 ? n : null;
 }
+/* quem monta a automação à mão escreve "Valor", "Cartão" ou "Comerciante": vale igual */
+const NOMES_CAMPO = { valor: 'valor', quantia: 'valor', amount: 'valor', total: 'valor', lugar: 'lugar', comerciante: 'lugar', loja: 'lugar', merchant: 'lugar', local: 'lugar', cartao: 'cartao', 'cartao ou passe': 'cartao', card: 'cartao', texto: 'texto', mensagem: 'texto' };
+const campos = o => { const s = {}; for (const [k, v] of Object.entries(o)) { const n = NOMES_CAMPO[semAcentoMin(k).trim()]; if (n && (s[n] == null || s[n] === '')) s[n] = v; } return s; };
 const ATALHO_SEM_CHAVE = 'Chave do atalho inválida. Abra o Tino e toque em Instalar atalho de novo.';
 const TRINTA_DIAS = 30 * 864e5;
 async function doAtalho(req, env, rota) {
@@ -328,7 +339,11 @@ async function doAtalho(req, env, rota) {
   if (passouLimite('atalho', id)) return json({ erro: 'Muitos gastos seguidos. Espere um minutinho.' }, 429);
   const a = await ler(env, 'a:' + id);
   if (!a?.dono) return json({ erro: ATALHO_SEM_CHAVE + ' (a chave chegou inteira, mas não está ligada: copie de novo no Tino)' }, 401);
-  if (rota === 'aviso') return json({ ok: true, texto: await receberAviso(env, a, corpo) });
+  if (rota === 'aviso') {
+    /* o app mostra "o último aviso chegou às 12h41": assim dá para saber se foi o celular que não mandou. Fica só a hora e o que aconteceu */
+    const r = await receberAviso(env, a, campos(corpo)); await gravar(env, 'as:' + id, { em: Date.now(), r: r.r }, { expirationTtl: 60 * 86400 });
+    return json({ ok: true, texto: r.texto });
+  }
   if (rota === 'fechou') return json({ ok: true, texto: await perguntar(env, a) });
   if (rota === 'categorias') return json({ cats: (a.cats || []).map(c => c.nome) });
   if (rota === 'anotar') {
@@ -341,14 +356,18 @@ async function doAtalho(req, env, rota) {
     const pedido = semAcentoMin(bruto), cats = a.cats || [];
     const achada = pedido && (cats.find(c => semAcentoMin(c.nome) === pedido || semAcentoMin(c.id) === pedido)
       || cats.find(c => semAcentoMin(c.nome).includes(pedido) || pedido.includes(semAcentoMin(c.nome))));
-    const cat = achada || cats.find(c => c.id === 'outros') || { id: 'outros', nome: 'Outros' };
-    const aviso = achada || !pedido ? '' : ` (não achei a categoria "${String(bruto).slice(0, 30)}")`;
+    /* sem categoria, ou com Outros: vale o que a pessoa escreveu e o que ela já ensinou ao Tino */
+    const pelo = catDoTexto(achada?.id, corpo.desc, cats, (await ler(env, 'c:' + a.dono))?.fatia?.regrasGasto || {});
+    const cat = cats.find(c => c.id === pelo) || { id: 'outros', nome: 'Outros' };
+    const aviso = achada || !pedido || cat.id !== 'outros' ? '' : ` (não achei a categoria "${String(bruto).slice(0, 30)}")`;
     const x = (await ler(env, 'x:' + a.dono)) || { itens: [] }, agora = Date.now();
     x.itens = x.itens.filter(i => !(i.em && agora - i.em > TRINTA_DIAS));
     if (x.itens.length >= MAX_CAIXA) return json({ erro: 'Tem muita coisa esperando. Abra o Tino uma vez para ele buscar, e depois continue anotando.' }, 429);
     const item = { id: 'at' + agora.toString(36) + Math.random().toString(36).slice(2, 6), data: hojeBR(agora), valor, cat: cat.id,
       desc: String(corpo.desc ?? '').trim().slice(0, 80), origem: 'atalho', em: agora };
-    x.itens.push(item); await gravar(env, 'x:' + a.dono, x);
+    x.itens.push(item);
+    /* se o aviso do cartão chegar atrasado, já sabe que essa compra entrou */
+    x.vistos = [...(x.vistos || []).filter(k => agora - k.em < 2 * 60e3), { k: `gasto${valor}`, em: agora }]; await gravar(env, 'x:' + a.dono, x);
     return json({ ok: true, texto: `Anotado: ${reais(valor)} em ${cat.nome}${aviso}` });
   }
   return json({ erro: 'Não conheço esse pedido.' }, 404);
@@ -391,13 +410,46 @@ export function trofeus(membros) {
   }
   return T;
 }
+/* quem ganhou o mês passado: decide quando todos fecharam ou, no máximo, no dia 3 (aí vale a última nota de quem não abriu o Tino).
+   Depois de decidido fica guardado em meta.camp e não muda mais: ninguém recebe "você ganhou" e perde depois.
+   Devolve undefined enquanto não dá para decidir, e null se não houve campeão. */
+const mesPassado = hoje => { const [a, m] = hoje.split('-').map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`; };
+const esperaCampeao = (meta, mes) => meta.camp?.[mes] === undefined && (meta.criado || '').slice(0, 7) <= mes;
+const doMes = (membros, mes) => membros.filter(m => (m.entrou || '').slice(0, 7) <= mes && (m.fechadas?.[mes] != null || m.mes === mes)).map(m => ({ ...m, final: m.fechadas?.[mes] ?? m.nota ?? 0 }));
+export function decidirMes(membros, mes, hoje) {
+  const L = doMes(membros, mes); if (+hoje.slice(8) < 3 && (L.length < 2 || L.some(m => m.fechadas?.[mes] == null))) return undefined;
+  const m = L.sort((a, b) => b.final - a.final || (a.entrou || '').localeCompare(b.entrou || ''))[0];
+  return L.length >= 2 && m.final > 0 ? { membro: m.id, apelido: m.apelido, nota: m.final } : null;
+}
+/* decide, guarda e avisa quem jogou aquele mês. Devolve o grupo como ficou */
+async function fecharGrupo(env, g, meta, membros, sozinho) {
+  const hoje = hojeBR(), mes = mesPassado(hoje); if (!esperaCampeao(meta, mes)) return meta;
+  const c = decidirMes(membros, mes, hoje); if (c === undefined) return meta;
+  const novo = { ...meta, camp: Object.fromEntries([...Object.entries(meta.camp || {}), [mes, c]].sort().slice(-12)) };
+  await gravar(env, 'g:' + g, novo, { expirationTtl: TTL_GRUPO });
+  if (c && +hoje.slice(8) <= 10) for (const m of doMes(membros, mes)) await avisarFila(env, await env.KV.get('db:' + m.id), { ref: `cp.${g}.${mes}`, tipo: 'campeao', nome: c.apelido, grupo: meta.nome, mes, eu: m.id === c.membro }, AJUDA_CASA, sozinho).catch(e => console.log('desafio', e?.message));
+  return novo;
+}
+/* às 9h dos dias 3 a 5: fecha os grupos em que alguém não abriu o Tino. Só deixa na fila, a mensagem das 9h leva junto */
+async function fecharDesafios(env) {
+  const hoje = hojeBR(), d = +hoje.slice(8); if (horaBR() !== 9 || d < 3 || d > 5) return;
+  let cursor; do {
+    const r = await env.KV.list({ prefix: 'g:', cursor });
+    for (const k of r.keys) { const g = k.name.slice(2), meta = await ler(env, k.name); if (meta && esperaCampeao(meta, mesPassado(hoje))) await fecharGrupo(env, g, meta, await membrosDoGrupo(env, g), false).catch(e => console.log('desafio', e?.message)); }
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+}
+/* quem estava na frente neste mês e ficou para trás com a nota nova. antes = como a pessoa estava */
+export const passados = (membros, id, antes, pts) => membros.filter(m => m.id !== id && m.mes === pts.mes && m.nota > 0 && m.nota < pts.nota && !(antes?.mes === pts.mes && antes.nota > m.nota));
 const curto = id => id.slice(0, 8);
 function placarDo(g, meta, membros, eu) {
-  const T = trofeus(membros), conta = {};
+  const T = trofeus(membros), conta = {}, mp = mesPassado(hojeBR());
+  if (esperaCampeao(meta, mp)) delete T[mp];
+  for (const [mes, c] of Object.entries(meta.camp || {})) if (c) T[mes] = c; else delete T[mes];
   for (const t of Object.values(T)) conta[t.membro] = (conta[t.membro] || 0) + 1;
   return {
     id: g, nome: meta.nome, souDono: meta.dono === eu, total: membros.length,
-    trofeus: Object.entries(T).slice(-12).map(([mes, t]) => ({ mes, apelido: t.apelido, nota: t.nota, eu: t.membro === eu })),
+    trofeus: Object.entries(T).sort().slice(-12).map(([mes, t]) => ({ mes, apelido: t.apelido, nota: t.nota, eu: t.membro === eu })),
     membros: membros.map(m => ({ id: curto(m.id), eu: m.id === eu, dono: m.id === meta.dono, apelido: m.apelido, mes: m.mes || null, nota: m.nota ?? 0, faixa: m.faixa || 'comecando',
       fogo: m.fogo || 0, nivel: m.nivel || 'apagado', missao: m.missao || { feitas: 0, total: 0, semana: false }, em: m.em || 0, trofeus: conta[m.id] || 0 })),
   };
@@ -422,6 +474,10 @@ async function doDesafio(req, env, rota) {
   const g = String(corpo.id || '').toLowerCase();
   if (rota === 'sincronizar') {
     const ids = (Array.isArray(corpo.ids) ? corpo.ids : []).map(x => String(x).toLowerCase()).filter(x => GRUPO_OK.test(x)).slice(0, 5), pts = limparPontos(corpo.pontos), grupos = {};
+    /* o chat da mesma pessoa, para os avisos. Abriu o placar, já viu quem passou */
+    const meuBot = corpo.bot ? await idDaChave(String(corpo.bot)) : await env.KV.get('db:' + id);
+    if (corpo.bot && meuBot) await env.KV.put('db:' + id, meuBot, { expirationTtl: TTL_MEMBRO });
+    await esquecer(env, meuBot, y => y.tipo === 'passou');
     for (const x of ids) {
       const meta = await ler(env, 'g:' + x);
       if (!meta) { grupos[x] = { erro: 'Esse desafio acabou.', sumiu: true }; continue; }
@@ -429,7 +485,9 @@ async function doDesafio(req, env, rota) {
       if (!eu) { grupos[x] = { erro: 'Você não está mais neste desafio.', sumiu: true }; continue; }
       if (pts) await gravarMembro(x, { ...eu, ...pts, em: Date.now() });
       await gravar(env, 'g:' + x, meta, { expirationTtl: TTL_GRUPO });   /* grupo ativo não vence */
-      grupos[x] = placarDo(x, meta, await membrosDoGrupo(env, x), id);
+      const L = await membrosDoGrupo(env, x), jaFoi = await fecharGrupo(env, x, meta, L, true);
+      if (pts?.mes === hojeBR().slice(0, 7)) for (const m of passados(L, id, eu, pts)) { const b = await env.KV.get('db:' + m.id); if (b && b !== meuBot) await avisarFila(env, b, { ref: `ps.${x}`, tipo: 'passou', nome: eu.apelido, grupo: meta.nome }, AJUDA_CASA).catch(e => console.log('desafio', e?.message)); }
+      grupos[x] = placarDo(x, jaFoi, L, id);
     }
     return json({ grupos });
   }
@@ -471,7 +529,9 @@ async function doCofre(req, env, rota) {
   const id = await idDaChave((req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
   if (!id) return json({ erro: 'Código inválido.' }, 401);
   if (passouLimite('cofre', id)) return json({ erro: 'Muitos pedidos seguidos. Espere um minutinho.' }, 429);
-  const corpo = await req.json().catch(() => ({})), k = 'v:' + id, atual = await ler(env, k);
+  const corpo = await req.json().catch(() => ({})), k = 'v:' + id;
+  if (/^casa-/.test(rota)) { const [r, s] = await doCasa(env, id, rota, corpo && typeof corpo === 'object' ? corpo : {}, AJUDA_CASA); return json(r, s); }
+  const atual = await ler(env, k);
   if (rota === 'ler') {
     if (!atual) return json({ vazio: true, rev: 0 });
     if (+corpo.rev === atual.rev) return json({ igual: true, rev: atual.rev, em: atual.em });
@@ -486,7 +546,7 @@ async function doCofre(req, env, rota) {
     else await gravar(env, k, novo);
     return json({ rev: novo.rev, em: novo.em });
   }
-  if (rota === 'apagar') { await env.KV.delete(k); return json({ ok: true }); }
+  if (rota === 'apagar') { await env.KV.delete(k); await apagarCasa(env, id); return json({ ok: true }); }
   return json({ erro: 'Não conheço esse pedido.' }, 404);
 }
 
@@ -511,6 +571,7 @@ function limparFatia(f) {
     lancamentos: lista(f.lancamentos, 1500).filter(l => /^\d{4}-\d{2}-\d{2}$/.test(l.data) && +l.valor > 0).map(l => ({ id: String(l.id).slice(0, 40), data: l.data, valor: +l.valor, cat: String(l.cat).slice(0, 30), desc: String(l.desc || '').slice(0, 80), ...(ID_OK.test(l.cartao) ? { cartao: l.cartao } : {}), ...(ID_OK.test(l.compra) && Array.isArray(l.parc) ? { compra: l.compra, parc: [+l.parc[0] || 1, +l.parc[1] || 1] } : {}), ...(l.origem === 'extrato' ? { origem: 'extrato' } : {}) })),
     regrasGasto: f.regrasGasto && typeof f.regrasGasto === 'object' ? f.regrasGasto : {},
     ...(Array.isArray(f.racha) ? { racha: lista(f.racha, 80).filter(r => ID_OK.test(r.id) && String(r.pessoa || '').trim() && +r.valor > 0 && +r.valor <= 1e7 && DIA_OK.test(r.data)).map(r => ({ id: r.id, pessoa: String(r.pessoa).slice(0, 40), valor: +r.valor, motivo: String(r.motivo || '').slice(0, 60), data: r.data, pago: null, tipo: ['racha', 'emprestei', 'devo'].includes(r.tipo) ? r.tipo : 'racha', prazo: DIA_OK.test(r.prazo) ? r.prazo : null, ...(Number.isInteger(r.n) && r.n >= 2 && r.n <= 120 && +r.parcela > 0 ? { n: r.n, feitas: Math.min(r.n, Math.max(0, Math.floor(+r.feitas) || 0)), parcela: +r.parcela, ...(dia(r.dia) ? { dia: +r.dia } : {}) } : {}), ...(r.gasta ? { gasta: String(r.gasta).slice(0, 30) } : {}) })) } : {}),
+    ...(Array.isArray(f.casa) ? { casa: lista(f.casa, 40).filter(d => DIA_OK.test(d)) } : {}),
     desde: DIA_OK.test(f.desde) ? f.desde : null,
     porMes: Object.fromEntries(Object.entries(f.porMes && typeof f.porMes === 'object' ? f.porMes : {}).filter(([m, g]) => MES_OK.test(m) && g && typeof g === 'object').slice(0, 12).map(([m, g]) => [m, Object.fromEntries(Object.entries(g).slice(0, 40).filter(([, v]) => +v > 0).map(([k, v]) => [k.slice(0, 30), +v]))])),
     desejos: lista(f.desejos, 20).map(d => ({ nome: String(d.nome || '').slice(0, 40), alvo: +d.alvo || 0, guardado: +d.guardado || 0, ...(MES_OK.test(d.ate) ? { ate: d.ate, porMes: +d.porMes || 0 } : {}), ...(DIA_OK.test(d.ini?.em) ? { ini: { em: d.ini.em, tem: +d.ini.tem || 0 } } : {}), ...(['EUR', 'USD'].includes(d.moeda) ? { moeda: d.moeda } : {}) })),
@@ -555,7 +616,7 @@ export async function tratar(env, upd) {
   if (cmd.startsWith('/start')) return ligar(env, chat, texto.split(/\s+/)[1] || '');
   if (await doDono(env, chat, cmd, dizer)) return;
   const id = await env.KV.get('t:' + chat);
-  if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Atalho e mensagens e toque em "Ligar no ' + onde(chat) + '".');
+  if (!id) return dizer(env, chat, 'Oi! Eu sou o Tino. Para começar, abra o app do Tino, vá em Mais > Anotar sem esforço > Atalho e mensagens e toque em "Ligar no ' + onde(chat) + '".');
   const c = await ler(env, 'c:' + id);
   if (!c || c.chat !== chat) { await env.KV.delete('t:' + chat); return dizer(env, chat, 'Este chat não está mais ligado a um Tino. Abra o app e toque em "Ligar no ' + onde(chat) + '".'); }
   if (!await temPlano(env, id)) return dizer(env, chat, SEM_PLANO);
@@ -847,7 +908,10 @@ async function desfazer(env, chat, id, x, alvo, msg = null) {
 }
 
 /* alguém quer seguir a pessoa, ou aceitou o pedido dela: chega no chat na hora */
-async function avisarAmigo(env, idBot, tipo, quem) {
+async function avisarAmigo(env, idBot, tipo, quem, conquista) {
+  const ref = `rc.${quem.cod}.${conquista}`;
+  if (tipo === 'reagiu') return avisarFila(env, idBot, { ref, tipo: 'reacao', nome: quem.nome }, AJUDA_CASA);
+  if (tipo === 'desreagiu') return esquecer(env, idBot, x => x.ref === ref);
   const c = await ler(env, 'c:' + idBot); if (!c?.chat || c.avisos === false || !await temPlano(env, idBot, hojeBR())) return;
   if (tipo === 'aceitou') return dizer(env, c.chat, `Agora você e ${quem.nome} (@${quem.arroba}) se seguem no Tino.`, { gratis: true });
   return dizer(env, c.chat, `${quem.nome} (@${quem.arroba}) quer te seguir no Tino.\n\nSe você aceitar, cada um vê os dias seguidos, os selos e as conquistas do outro. Dinheiro, nunca.`,
@@ -919,9 +983,9 @@ async function botao(env, q) {
 /* "quanto tenho na conta?": o saldo que a pessoa anotou, menos o que gastou e mais o que entrou desde então */
 export function textoSaldo(D, hoje) {
   const s = saldoAgora(D, hoje);
-  if (!s) return 'Ainda não sei o seu saldo. No app, toque em Mais > Contas e saldo e anote quanto tem na conta. Daí eu vou tirando o que você gasta e somando o que entra.';
+  if (!s) return 'Ainda não sei o seu saldo. No app, toque em Mais > Controlar os gastos > Contas e saldo e anote quanto tem na conta. Daí eu vou tirando o que você gasta e somando o que entra.';
   const l = [`Na conta: uns ${reais(s.valor)}.`, s.em === hoje ? 'É o saldo que você anotou hoje.' : `É o saldo que você anotou em ${dm(s.em)}, menos o que gastou e mais o que entrou desde então.`];
-  if (s.velho) return [...l, 'Esse saldo já está antigo. Atualize no app, em Mais > Contas e saldo, para eu acertar a conta.'].join('\n');
+  if (s.velho) return [...l, 'Esse saldo já está antigo. Atualize no app, em Mais > Controlar os gastos > Contas e saldo, para eu acertar a conta.'].join('\n');
   const P = poteDoDia(D, hoje);
   if (P.modo === 'saldo') l.push(`Livre ${P.conta?.recebe ? `até dia ${+P.conta.recebe.slice(8)}` : 'até o fim do mês'}, já tirando contas e o que falta guardar: ${reais(Math.max(0, P.pode))}.`);
   return l.join('\n');
@@ -986,25 +1050,30 @@ async function receberAviso(env, a, corpo) {
   const texto = String(corpo.texto ?? '').slice(0, 2000), v = corpo.valor != null && corpo.valor !== '' ? lerValor(corpo.valor) : null;
   const lugar = String(corpo.lugar ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
   const L = v != null ? [{ tipo: 'gasto', valor: v, data: hoje, desc: lugar || 'Compra (Apple Pay)', ...reconhecer(lugar || 'compra', cats, regras) }] : texto.trim() ? lerAvisos(texto, hoje, cats, regras).itens : [];
-  if (!L.length) return 'Nada para anotar nesse aviso.';
+  if (!L.length) {
+    if (corpo.valor === undefined && !lugar) return { r: texto.trim() ? 'nada' : 'vazio', texto: 'Nada para anotar nesse aviso.' };
+    /* passou o cartão, mas o iPhone não mandou o valor: pergunta, em vez de perder a compra calado */
+    if (c?.chat && c.avisos !== false) await dizer(env, c.chat, `Vi uma compra${lugar ? ` em ${lugar}` : ''}, mas o celular não me disse o valor. Quanto foi?\nResponda assim: 45 ${lugar || 'mercado'}`, { gratis: true }).catch(() => {});
+    return { r: 'valor', texto: 'O aviso chegou, mas sem o valor. Confira o campo valor na automação.' };
+  }
   const banco = semAcentoMin(v != null ? corpo.cartao : texto).slice(0, v != null ? 40 : 2000), qual = (v != null ? banco : (banco.match(BANCOS_AVISO) || [''])[0]).trim();
   const x = (await ler(env, 'x:' + a.dono)) || { itens: [] }; x.itens = x.itens.filter(i => !(i.em && agora - i.em > TRINTA_DIAS));
   /* a mesma compra avisa duas vezes (SMS, notificação e carteira): mesmo valor em 2 minutos é uma só */
   x.vistos = (x.vistos || []).filter(k => agora - k.em < 2 * 60e3); const novos = [];
   for (const i of L) {
     const k = `${i.tipo}${i.valor}`; if (x.vistos.some(z => z.k === k)) continue;
-    if (x.itens.length >= MAX_CAIXA) return 'Tem muita coisa esperando. Abra o Tino uma vez para ele buscar.';
+    if (x.itens.length >= MAX_CAIXA) return { r: 'cheio', texto: 'Tem muita coisa esperando. Abra o Tino uma vez para ele buscar.' };
     x.vistos.push({ k, em: agora });
     const item = { id: 'av' + agora.toString(36) + Math.random().toString(36).slice(2, 6), data: i.data, valor: i.valor, desc: i.desc.slice(0, 80), origem: 'aviso', em: agora,
       ...(i.tipo === 'entrou' ? { entrada: true, ...(i.pessoa ? { tipo: 'pessoa', pessoa: i.pessoa } : {}) } : { cat: i.cat, ...(i.pessoa ? { pessoa: i.pessoa } : {}), ...(i.credito ? { credito: true } : {}), ...(qual && (i.credito || v != null) ? { banco: qual } : {}) }) };
     x.itens.push(item); novos.push(item);
   }
-  if (!novos.length) return 'Esse eu já tinha anotado.';
+  if (!novos.length) return { r: 'repetido', texto: 'Esse eu já tinha anotado.' };
   x.ultimo = novos.at(-1).id; await gravar(env, 'x:' + a.dono, x);
   const linha = i => i.entrada ? `Entrou ${reais(i.valor)}${i.pessoa ? ` de ${i.pessoa}` : ''}` : `${reais(i.valor)} em ${i.desc} (${cats.find(k => k.id === i.cat)?.nome || 'Outros'})`;
   /* com o Telegram ligado, a pessoa vê o que entrou e desfaz com um toque */
   if (c?.chat && c.avisos !== false) for (const i of novos) await dizer(env, c.chat, `Anotei sozinho: ${linha(i)}.`, { gratis: true, reply_markup: { inline_keyboard: [[{ text: 'Desfazer', callback_data: 'desfazer:' + i.id }]] } }).catch(() => {});
-  return `Anotado: ${novos.map(linha).join('; ')}`;
+  return { r: 'ok', texto: `Anotado: ${novos.map(linha).join('; ')}` };
 }
 
 /* ---------- fechou o app do banco: o bot pergunta na hora, e a pessoa responde pela própria notificação ----------
@@ -1012,7 +1081,7 @@ async function receberAviso(env, a, corpo) {
    e nunca pelo recado pago (gratis). */
 export const PERGUNTAS = { telegram: { espera: 2 * 60e3, dia: 40 }, zap: { espera: 20 * 60e3, dia: 4 } };
 async function perguntar(env, a, agora = Date.now()) {
-  const c = await ler(env, 'c:' + a.dono), hoje = hojeBR(agora); if (!c?.chat) return 'Falta ligar o bot: no Tino, abra Mais > Atalho e mensagens.';
+  const c = await ler(env, 'c:' + a.dono), hoje = hojeBR(agora); if (!c?.chat) return 'Falta ligar o bot: no Tino, abra Mais > Anotar sem esforço > Atalho e mensagens.';
   if (!await temPlano(env, a.dono, hoje)) return SEM_PLANO;
   const z = ehZap(c.chat), L = PERGUNTAS[z ? 'zap' : 'telegram'], u = (await ler(env, 'fe:' + a.dono)) || {}, n = u.dia === hoje ? u.n : 0;
   if (agora - (u.em || 0) < L.espera || n >= L.dia) return 'Já perguntei agora há pouco.';
@@ -1059,8 +1128,11 @@ async function manha(env) {
       }
       const ontem = venceuOntem(D, hoje); if (ontem.length) partes.push(ontem.map(x => `${x.c.nome} (${reais(x.valor)}) venceu ontem. Você já pagou?`).join('\n'));
       const ac = lembrarAcertos(D, hoje, segunda), bt = botoesBoleto(D, hoje, zp); if (ac) { if (zp) partes.splice(1, 0, ac.texto); else partes.push(ac.texto); bt.push(ac.botoes); }
+      const cc = contasDaCasa(c.fatia.casa, hoje, zp ? null : diaMais(hoje, 1)), nc = await casaDaManha(env, id); const outras = [...partes, cc].some(Boolean);
+      /* reação e "passou você" não valem uma mensagem cobrada só para elas: ficam na fila e vão com a próxima */
+      const vai = nc && !(zp && nc.leve && !outras) ? nc : null; partes.splice(1, 0, cc, vai?.texto);
       const t = partes.filter(Boolean).join('\n\n');
-      if (t) await dizer(env, chat, t, { nome: c.fatia.perfil?.nome, ...(bt.length ? { reply_markup: { inline_keyboard: bt } } : {}) }).catch(e => console.log('9h', e?.message));
+      if (t) await dizer(env, chat, t, { nome: c.fatia.perfil?.nome, ...(bt.length ? { reply_markup: { inline_keyboard: bt } } : {}) }).then(() => vai?.feito()).catch(e => console.log('9h', e?.message));
     }
     cursor = r.list_complete ? null : r.cursor;
   } while (cursor);

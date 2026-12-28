@@ -3,7 +3,7 @@ import { ic, fmt, fmt0, fmtC, fmtP } from '../util.js';
 import { S, salvar } from '../estado.js';
 import { projetar, taxaMensal } from '../calculos.js';
 import { ctx, nomeTitulo } from '../mercado.js';
-import { topo, VIEWS } from '../nucleo.js';
+import { topo, abas, VIEWS } from '../nucleo.js';
 import { APRENDA } from '../aprenda.js';
 
 const lidos = () => new Set(S.D.lidos);
@@ -130,26 +130,26 @@ function vArtigo(a) {
   </div>`;
 }
 
+const palavras = () => `<section class="card s12" aria-labelledby="hGlo"><div class="card-cab"><div><h2 id="hGlo">Glossário</h2><p class="muted pequeno">${APRENDA.glossario.length} palavras que aparecem no app</p></div>
+    <div class="campo busca-glo"><label for="c-glossario" class="sr-only">Procurar no glossário</label><input type="text" id="c-glossario" placeholder="Procurar uma palavra" autocomplete="off"></div></div>
+    <dl class="glossario">${APRENDA.glossario.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>
+    <p class="muted" id="gloVazio" hidden>Nenhuma palavra encontrada.</p></section>
+  <section class="card s12" aria-labelledby="hFon"><div class="card-cab"><div><h2 id="hFon">Fontes oficiais</h2></div></div>
+    <ul class="noticias fontes">${APRENDA.fontes.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer"><strong>${t} ${ic('externo', 14)}</strong><small>${u.replace('https://', '')}</small></a></li>`).join('')}</ul>
+    <p class="muted pequeno" style="margin-top:12px">Conteúdo educativo revisado em dezembro de 2026. Regras de imposto e taxas podem mudar.</p></section>`;
 export function vAprenda(arg) {
   const art = arg && APRENDA.artigos.find(a => a.id === arg);
   if (art) return vArtigo(art);
+  const ABAS = [['aprenda', 'Textos'], ['aprenda/palavras', 'Palavras']];
+  if (arg === 'palavras') return `${topo('Aprenda', 'O que significa cada palavra')}${abas(ABAS, 'aprenda/palavras', 'Aprenda')}<div class="grid entrar">${palavras()}</div>`;
   const L = lidos(), tot = APRENDA.artigos.length, n = APRENDA.artigos.filter(a => L.has(a.id)).length, prox = APRENDA.artigos.find(a => !L.has(a.id));
-  return `${topo('Aprenda', 'O essencial para investir com segurança, em linguagem simples')}
-  <div class="entrar">
+  return `${topo('Aprenda', 'O essencial para investir com segurança, em linguagem simples')}${abas(ABAS, 'aprenda', 'Aprenda')}
+  <div class="entrar trilha">
   <section class="card cartao-roxo trilha-heroi" aria-labelledby="hTri">
     <div class="trilha-prog"><h2 id="hTri" class="rotulo">Sua trilha</h2><p class="trilha-num"><strong class="m">${n}</strong> de ${tot} textos lidos</p><div class="barrinha"><span style="width:${n / tot * 100}%"></span></div></div>
     <div class="trilha-acao">${prox ? `<p>${n ? 'Continue de onde parou' : 'Comece por aqui'}</p><button class="btn btn-branco" data-acao="ler" data-id="${prox.id}">${ic('aprenda', 18)}${prox.titulo}</button>` : '<p>Você leu todos os textos. Volte quando quiser rever algum.</p>'}</div>
   </section>
-  ${APRENDA.secoes.map((s, i) => `<section class="secao-trilha" aria-labelledby="hS-${s.id}" style="--cor:${s.cor}">
-    <div class="zona"><h2 id="hS-${s.id}"><span class="passo-n" aria-hidden="true">${i + 1}</span>${s.nome}</h2><p>${s.sub}</p></div>
-    <div class="artigos">${APRENDA.artigos.filter(a => a.secao === s.id).map(a => `<button class="card artigo-card ${L.has(a.id) ? 'lido' : ''}" data-acao="ler" data-id="${a.id}"><span class="art-ic" aria-hidden="true">${ic(ICONE_ARTIGO[a.id] || 'aprenda', 20)}</span><strong>${a.titulo}</strong><small>${a.resumo}</small><span class="art-pe">${L.has(a.id) ? `<span class="selo verde">${ic('ok', 14)}Lido</span>` : '<span></span>'}<span class="abrir">Ler ${ic('seta', 14)}</span></span></button>`).join('')}</div>
-  </section>`).join('')}
-  <section class="card" style="margin-top:28px" aria-labelledby="hGlo"><div class="card-cab"><div><h2 id="hGlo">Glossário</h2><p class="muted pequeno">${APRENDA.glossario.length} palavras que aparecem no app</p></div>
-    <div class="campo busca-glo"><label for="c-glossario" class="sr-only">Procurar no glossário</label><input type="text" id="c-glossario" placeholder="Procurar uma palavra" autocomplete="off"></div></div>
-    <dl class="glossario">${APRENDA.glossario.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl>
-    <p class="muted" id="gloVazio" hidden>Nenhuma palavra encontrada.</p></section>
-  <section class="card" style="margin-top:20px" aria-labelledby="hFon"><div class="card-cab"><div><h2 id="hFon">Fontes oficiais</h2></div></div>
-    <ul class="noticias fontes">${APRENDA.fontes.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer"><strong>${t} ${ic('externo', 14)}</strong><small>${u.replace('https://', '')}</small></a></li>`).join('')}</ul>
-    <p class="muted pequeno" style="margin-top:12px">Conteúdo educativo revisado em dezembro de 2026. Regras de imposto e taxas podem mudar.</p></section>
+  <div class="tr-secoes">${APRENDA.secoes.map((s, i) => `<section class="card tr-sec tr-${s.id}" aria-labelledby="hS-${s.id}" style="--cor:${s.cor}">
+    <h2 id="hS-${s.id}"><span class="passo-n" aria-hidden="true">${i + 1}</span>${s.nome}</h2><ul class="tr-lista">${APRENDA.artigos.filter(a => a.secao === s.id).map(a => `<li><button type="button" class="tr-texto" data-acao="ler" data-id="${a.id}"><span class="art-ic" aria-hidden="true">${ic(ICONE_ARTIGO[a.id] || 'aprenda', 20)}</span><span class="tr-t"><strong>${a.titulo}</strong><small>${a.resumo}</small></span>${L.has(a.id) ? `<span class="tr-lido">${ic('ok', 18)}<span class="sr-only">Lido</span></span>` : ic('seta', 16)}</button></li>`).join('')}</ul></section>`).join('')}</div>
   </div>`;
 }

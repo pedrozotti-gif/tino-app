@@ -17,6 +17,7 @@ export const VIEWS = [
   { id: 'perfil', nome: 'Meu perfil', curto: 'Perfil', icone: 'pessoas', principal: true },
   { id: 'mais', nome: 'Mais', icone: 'pontos', principal: true },
   /* telas que moram dentro de uma aba: não aparecem no menu, abrem pela própria aba */
+  { id: 'mes', nome: 'Meu mês', dentro: 'painel' },
   { id: 'contas', nome: 'Contas a pagar', dentro: 'gastos' },
   { id: 'cartoes', nome: 'Cartão', dentro: 'gastos' },
   { id: 'raiox', nome: 'Gastos por categoria', dentro: 'gastos' },
@@ -48,7 +49,7 @@ export const VIEWS = [
 export const MENU = VIEWS.filter(v => !v.dentro);
 /* no computador, o menu do lado também leva direto às telas mais usadas, com o nome do que fazem */
 /* abas no alto de uma tela. lista: [[id, nome], ...] */
-export const abas = (lista, atual, rotulo) => `<nav class="abas" aria-label="${rotulo}">${lista.map(([id, n]) => `<button type="button" data-ir="${id}" ${id === atual ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
+export const abas = (lista, atual, rotulo) => `<nav class="abas" aria-label="${rotulo}">${lista.map(([id, n]) => `<button type="button" data-ir="${id.split('/')[0]}"${id.includes('/') ? ` data-arg="${id.split('/')[1]}"` : ''} ${id === atual ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>`;
 
 export const minhaCarteira = () => carteira(S.D, precoDe);
 

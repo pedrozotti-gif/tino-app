@@ -3,7 +3,7 @@
 import { $, $$, ic, esc, fmt0, nomeMes, cap, plural, novoId, parseValor, valorInput, campo, mostrarErros, toast, MESES } from '../util.js';
 import { S, salvar } from '../estado.js';
 import { hojeISO, mesDe, addMes } from '../calculos.js';
-import { app, topo, vazio, abrirDialogo, mudou, mascote } from '../nucleo.js';
+import { app, topo, vazio, abrirDialogo, fecharDialogo, mudou, mascote } from '../nucleo.js';
 import { retrospectiva, resumoSemana, situacaoMetas, metasSugeridas, TIPOS_META, estiloDoAno, conquistas } from '../dia.js';
 import { story } from '../story.js';
 import { tenho } from './bolsos.js';
@@ -154,9 +154,8 @@ export function pausarStory() { RT.pausa = !RT.pausa; mostrar(RT.i); }
 /* a imagem para o story (1080x1920): o estilo e os destaques, sem valores em reais */
 export async function imagemRetro(p) {
   const r = retrospectiva(S.D, p, hojeISO()); if (!r) return;
-  const est = estiloDoAno(r), cq = conquistasDe(r).filter(c => c.id !== 'marco')[0], amigos = r.amigos.contas + r.amigos.roles;
-  return story({ arquivo: `tino-retrospectiva-${p}.png`, mundo: r.ano ? 'ouro' : 'noite', cara: 'uau', aderece: 'festa', fita: r.ano ? `Minha retrospectiva ${r.periodo}` : `Meu ${nomeMes(r.periodo)}`, sobre: r.ano ? 'Meu estilo do ano' : 'Meu estilo do mês', titulo: est.nome, frase: est.frase, ...(cq ? { selo: cq.t } : {}),
-    destaques: [['Mais em', r.grupos[0].nome], ['Dias sem gastar', String(r.semGastar)], r.lugar && ['Lugar favorito', r.lugar.nome], amigos ? ['Contas divididas', String(amigos)] : r.desejos.length ? ['Desejos realizados', String(r.desejos.length)] : null].filter(Boolean) });
+  const est = estiloDoAno(r);
+  return story({ arquivo: `tino-retrospectiva-${p}.png`, fita: r.ano ? `Minha retrospectiva ${r.periodo}` : `Meu ${nomeMes(r.periodo)}`, titulo: est.nome, frase: est.frase, nivel: .7, feliz: true });
 }
 export function textoRetro(p) {
   const r = retrospectiva(S.D, p, hojeISO()); if (!r) return '';
@@ -166,24 +165,31 @@ export function textoRetro(p) {
 
 /* ---------- metas do ano ---------- */
 let editando = false;   // "Mudar": mostra a escolha de novo, sem apagar as metas até salvar. Volta a falso ao sair da tela
+let RASC = null;        // { ano, L, meus }: a escolha ainda não salva. Ao sair da tela, só as metas que a pessoa criou continuam aqui
+let ANO = 0;            // o ano que está na tela
 let OPC = [];           // as opções da tela de escolha, na ordem dos campos (o salvar usa as mesmas)
 const anoAlvo = h => h.slice(5, 7) === '12' && +h.slice(8) >= 10 ? +h.slice(0, 4) + 1 : +h.slice(0, 4);
 const descreve = m => ({
   reserva: `${M(m.valor)}${m.ate ? ` até ${nomeMes(m.ate)}` : ''}`, guardar: `${M(m.valor)} por mês, todo mês`,
   limite: `gastar até ${M(m.valor)} em ${m.minimo || 10} meses do ano`, juntar: `chegar a ${M(m.valor)}${m.ate ? ` até ${nomeMes(m.ate)}` : ''}`,
+  propria: [m.valor > 0 && `chegar a ${M(m.valor)}`, m.ate && `até ${nomeMes(m.ate)}`].filter(Boolean).join(' ') || 'criada por você',
 }[m.tipo]);
-const ESTADO = { feita: ['ok', 'Feita!'], ritmo: ['tendencia', 'No ritmo'], atrasada: ['aviso', 'Atrasada'], falhou: ['info', 'Não deu este ano'], antes: ['bandeira', 'Começa em janeiro'] };
+const criar = `<button type="button" class="btn ma-criar" data-acao="minha-meta">${ic('mais', 20)}Criar minha meta</button>`;
+const ESTADO = { feita: ['ok', 'Feita!'], ritmo: ['tendencia', 'No ritmo'], atrasada: ['aviso', 'Atrasada'], falhou: ['info', 'Não deu este ano'], antes: ['bandeira', 'Começa em janeiro'], andando: ['bandeira', 'Em andamento'], passou: ['aviso', 'Passou do prazo'] };
 export function vMetasAno() {
   const D = S.D, h = hojeISO(), alvo = anoAlvo(h), T = tenho(), M0 = D.metasAno;
   const novoAno = M0 && M0.ano < alvo && D.vistos.metasDepois !== String(alvo);
+  ANO = !M0 || novoAno ? alvo : M0.ano;
   if (!M0 || novoAno || editando) return escolher(editando && M0 ? M0.ano : alvo, T, M0);
   const L = situacaoMetas(D, T, h), feitas = L.filter(m => m.estado === 'feita').length;
   const item = (m, g) => { const [i, t] = ESTADO[m.estado];
     return `<li class="ma ma-${m.estado}"><div class="ma-cab"><span class="ma-ic">${ic(i, 20)}</span><div><strong>${esc(m.nome)}</strong><small>${descreve(g)}</small></div><span class="selo">${t}</span></div>
-      <div class="barra" role="img" aria-label="${esc(m.nome)}: ${m.curto}"><i style="width:${Math.round(m.f * 100)}%"></i></div><p class="ma-pe"><span>${m.tipo === 'reserva' || m.tipo === 'juntar' ? `${M(m.tem)} de ${M(m.alvo)}${m.porMes > 0 && m.estado !== 'feita' ? ` · ${M(m.porMes)} por mês até lá` : ''}` : `${m.curto} meses${m.agora != null ? ` · este mês: ${M(m.agora)}` : ''}`}</span></p></li>`; };
+      ${m.tipo === 'propria' ? minha(m) : `<div class="barra" role="img" aria-label="${esc(m.nome)}: ${m.curto}"><i style="width:${Math.round(m.f * 100)}%"></i></div><p class="ma-pe"><span>${m.tipo === 'reserva' || m.tipo === 'juntar' ? `${M(m.tem)} de ${M(m.alvo)}${m.porMes > 0 && m.estado !== 'feita' ? ` · ${M(m.porMes)} por mês até lá` : ''}` : `${m.curto} meses${m.agora != null ? ` · este mês: ${M(m.agora)}` : ''}`}</span></p>`}</li>`; };
+  const minha = m => `${m.alvo ? `<div class="barra" role="img" aria-label="${esc(m.nome)}: ${m.curto}"><i style="width:${Math.round(m.f * 100)}%"></i></div><p class="ma-pe"><span>${M(m.tem)} de ${M(m.alvo)}${m.porMes > 0 && m.estado === 'andando' ? ` · ${M(m.porMes)} por mês até lá` : ''}</span></p>` : ''}
+      <div class="ma-acoes">${m.alvo ? `<button type="button" class="btn" data-acao="minha-tem" data-id="${m.id}">Atualizar quanto tenho</button>` : `<button type="button" class="btn" data-acao="minha-fiz" data-id="${m.id}">${m.estado === 'feita' ? 'Ainda não fiz' : ic('ok', 18) + 'Já fiz'}</button>`}<button type="button" class="btn btn-fantasma" data-acao="minha-meta" data-id="${m.id}" aria-label="Editar ${esc(m.nome)}">Editar</button></div>`;
   return `${topo(`Metas de ${M0.ano}`, feitas ? `${feitas} de ${L.length} já ${feitas === 1 ? 'feita' : 'feitas'}` : 'O Tino confere sozinho, com o que você anota', M0.ano < alvo ? `<button type="button" class="btn btn-primario" data-acao="metas-novo">${ic('bandeira', 18)}Metas de ${alvo}</button>` : `<button type="button" class="btn" data-acao="metas-mudar">${ic('editar', 18)}Mudar</button>`)}
-    <div class="tela-pilha entrar"><ul class="metas-ano">${L.map((m, i) => item(m, M0.metas[i])).join('')}</ul>
-    <p class="muted nota-metas">${ic('info', 16)}As metas de cada mês são conferidas quando o mês fecha.</p></div>`;
+    <div class="tela-pilha entrar"><ul class="metas-ano">${L.map((m, i) => item(m, M0.metas[i])).join('')}</ul><div class="ma-rodape">${criar}</div>
+    <p class="muted nota-metas">${ic('info', 16)}As metas de cada mês são conferidas quando o mês fecha. As que você criou, você mesmo atualiza.</p></div>`;
 }
 /* as sugestões do ano; ao mudar metas do mesmo ano, começa pelas que a pessoa já tem, com os valores dela */
 function opcoes(ano, T, antigas) {
@@ -194,31 +200,73 @@ function opcoes(ano, T, antigas) {
   return L;
 }
 function escolher(ano, T, antigas) {
-  const S0 = OPC = opcoes(ano, T, antigas);
-  if (!S0.length) return `${topo(`Metas de ${ano}`, '')}<section class="card">${vazio('bandeira', 'Primeiro, o plano', 'Com o plano montado, o Tino sugere metas que cabem no seu bolso.', `<button type="button" class="btn btn-primario" data-ir="plano">${ic('bandeira', 18)}Montar meu plano</button>`)}</section>`;
-  const linha = (m, i) => `<li><label class="ma-esc"><input type="checkbox" name="ma" value="${i}"${m.on ? ' checked' : ''}><span><strong>${TIPOS_META[m.tipo]}</strong><small>${descreve(m)}</small></span></label>
-    ${campo({ id: `ma-v${i}`, rotulo: m.tipo === 'limite' ? 'Limite por mês' : m.tipo === 'guardar' ? 'Por mês' : 'Valor', tipo: 'dinheiro', valor: valorInput(m.valor), classe: 'ma-campo' })}</li>`;
-  return `${topo(`Metas de ${ano}`, 'Sugestões a partir do seu plano. Fique com as que fizerem sentido.')}
+  const S0 = OPC = RASC?.ano === ano ? RASC.L || [...opcoes(ano, T, antigas), ...RASC.meus] : opcoes(ano, T, antigas);
+  if (!S0.length) return `${topo(`Metas de ${ano}`, '')}<section class="card">${vazio('bandeira', 'Primeiro, o plano', 'Com o plano montado, o Tino sugere metas que cabem no seu bolso. Se preferir, comece pela sua.', `<button type="button" class="btn btn-primario" data-ir="plano">${ic('bandeira', 18)}Montar meu plano</button>`)}</section>${criar}`;
+  const linha = (m, i) => `<li><label class="ma-esc"><input type="checkbox" name="ma" value="${i}"${m.on ? ' checked' : ''}><span><strong>${m.tipo === 'propria' ? esc(m.nome) : TIPOS_META[m.tipo]}</strong><small>${descreve(m)}</small></span></label>
+    ${m.tipo === 'propria' && !m.valor ? '' : campo({ id: `ma-v${i}`, rotulo: m.tipo === 'limite' ? 'Limite por mês' : m.tipo === 'guardar' ? 'Por mês' : 'Valor', tipo: 'dinheiro', valor: valorInput(m.valor), classe: 'ma-campo' })}</li>`;
+  return `${topo(`Metas de ${ano}`, 'Fique com as sugestões que fizerem sentido e crie as suas.')}
     <form data-form="metasano" data-ano="${ano}" class="tela-pilha entrar" novalidate><section class="card"><ul class="ma-lista">${S0.map(linha).join('')}</ul></section>
-    <div class="dlg-rodape">${antigas ? `<button type="button" class="btn" data-acao="metas-cancelar">Agora não</button>` : ''}<button type="submit" class="btn btn-primario">${ic('ok', 18)}Começar ${ano}</button></div></form>`;
+    <div class="dlg-rodape ma-rodape">${criar}${antigas ? `<button type="button" class="btn" data-acao="metas-cancelar">Agora não</button>` : ''}<button type="submit" class="btn btn-primario">${ic('ok', 18)}Começar ${ano}</button></div></form>`;
 }
 function salvarMetas(f) {
   const ano = +f.dataset.ano, S0 = OPC, e = {}, L = [], h = hojeISO(), velhas = S.D.metasAno?.ano === ano ? S.D.metasAno : null;
   const desde = velhas ? velhas.desde || null : String(ano) === h.slice(0, 4) && mesDe(h) > `${ano}-01` ? mesDe(h) : null;
-  $$('input[name="ma"]:checked', f).forEach(c => { const i = +c.value, v = parseValor($(`#ma-v${i}`).value); if (!(v > 0) || v > 1e9) e[`ma-v${i}`] = 'Coloque um valor.'; else L.push({ id: S0[i].id || novoId(), tipo: S0[i].tipo, valor: v, ate: S0[i].ate || null, minimo: S0[i].minimo || null }); });
+  $$('input[name="ma"]:checked', f).forEach(c => { const i = +c.value, m = S0[i]; if (m.tipo === 'propria' && !m.valor) return L.push(limpa(m)); const v = parseValor($(`#ma-v${i}`).value); if (!(v > 0) || v > 1e9) e[`ma-v${i}`] = 'Coloque um valor.'; else if (m.tipo === 'propria') L.push({ ...limpa(m), valor: v }); else L.push({ id: S0[i].id || novoId(), tipo: S0[i].tipo, valor: v, ate: S0[i].ate || null, minimo: S0[i].minimo || null }); });
   if (mostrarErros(f, e)) return;
   if (!L.length) { toast('Marque pelo menos uma meta.', 'erro'); return $('input[name="ma"]', f)?.focus(); }
-  editando = false;
+  editando = false; RASC = null;
   mudou(`${plural(L.length, 'meta', 'metas')} para ${ano}. Boa!`, () => { S.D.metasAno = { ano, desde, metas: L }; delete S.D.vistos.metasDepois; });
 }
 export const mudarMetas = (sim = true) => {
-  editando = sim;
+  editando = sim; RASC = null;
   /* "Agora não" na escolha do ano novo: continua mostrando as metas de agora, e o lembrete some até a pessoa pedir */
   if (!sim && S.D.metasAno && S.D.metasAno.ano < anoAlvo(hojeISO())) { S.D.vistos.metasDepois = String(anoAlvo(hojeISO())); salvar(); }
   app.redesenhar();
 };
 export const metasNovoAno = () => { delete S.D.vistos.metasDepois; editando = false; salvar(); app.redesenhar(); };
-export const sairMetas = () => { editando = false; };
+export const sairMetas = () => { editando = false; if (RASC?.L) { const meus = RASC.L.filter(m => m.tipo === 'propria' && !m.id); RASC = meus.length ? { ano: RASC.ano, L: null, meus } : null; } };
+
+/* ---------- a meta que a pessoa cria: com valor ou só o nome ---------- */
+const limpa = m => ({ id: m.id || novoId(), tipo: 'propria', nome: m.nome, valor: m.valor || null, ate: m.ate || null, minimo: null, tem: m.tem || 0, feita: !!m.feita });
+const achar = id => S.D.metasAno?.metas.find(m => m.id === id && m.tipo === 'propria');
+export function abrirMinha(id = null) {
+  const m = id && achar(id), h = mesDe(hojeISO()), ini = `${ANO}-01`;
+  abrirDialogo(m ? 'Editar meta' : 'Criar minha meta', 'Pode ser de dinheiro ou não. Só o nome já basta.', `<form data-form="minhameta" data-id="${m ? m.id : ''}" novalidate>
+    ${campo({ id: 'mm-nome', rotulo: 'Qual é a sua meta?', valor: m?.nome || '', ph: 'Ex.: Viajar em julho, sair do cheque especial', attrs: 'maxlength="60" data-foco' })}
+    <div class="campos c2">${campo({ id: 'mm-valor', rotulo: 'Valor (se tiver)', tipo: 'dinheiro', valor: m?.valor ? valorInput(m.valor) : '', ph: '0' })}
+    ${campo({ id: 'mm-ate', rotulo: 'Até quando (se tiver)', tipo: 'month', valor: m?.ate || '', attrs: `min="${h > ini ? h : ini}" max="${ANO}-12"` })}</div>
+    <div class="dlg-rodape">${m ? `<button type="button" class="btn btn-perigo" data-acao="minha-apagar" data-id="${m.id}">${ic('lixo', 16)}Apagar</button>` : ''}<button type="submit" class="btn btn-primario">${m ? 'Salvar' : 'Criar meta'}</button></div></form>`);
+}
+function salvarMinha(f) {
+  const D = S.D, e = {}, nome = $('#mm-nome').value.trim(), tv = $('#mm-valor').value.trim(), valor = tv ? parseValor(tv) : null, ate = $('#mm-ate').value || null, m = f.dataset.id && achar(f.dataset.id), h = mesDe(hojeISO());
+  if (!nome) e['mm-nome'] = 'Escreva a sua meta.';
+  if (tv && (!(valor > 0) || valor > 1e9)) e['mm-valor'] = 'Coloque um valor, como 500, ou deixe em branco.';
+  if (ate && ate !== m?.ate && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ate) || ate < h || ate.slice(0, 4) !== String(ANO))) e['mm-ate'] = `Escolha um mês de ${ANO} que ainda não passou.`;
+  const esc_ = $('form[data-form="metasano"]'), qtd = esc_ ? OPC.length : D.metasAno?.metas.length || 0;
+  if (!m && qtd >= 30) e['mm-nome'] = 'Você já tem 30 metas. Apague uma antes.';
+  if (mostrarErros(f, e)) return;
+  if (m) return mudou('Meta atualizada.', () => Object.assign(m, { nome, valor, ate, ...(valor ? { feita: false } : {}) }));
+  const nova = { tipo: 'propria', nome, valor, ate };
+  if (esc_) {   /* ainda escolhendo: entra na lista, sem perder o que já foi marcado ou digitado */
+    OPC.forEach((x, i) => { x.on = !!$(`input[name="ma"][value="${i}"]`, esc_)?.checked; const v = parseValor($(`#ma-v${i}`)?.value || ''); if (v > 0) x.valor = v; });
+    RASC = { ano: ANO, L: [...OPC, { ...nova, on: true }] }; fecharDialogo(); app.redesenhar();
+    return toast(`Entrou na lista. Agora toque em "${$('form[data-form="metasano"] [type=submit]').textContent.trim()}".`);
+  }
+  const ano = ANO, igual = D.metasAno?.ano === ano;
+  mudou('Meta criada. Boa!', () => { if (igual) S.D.metasAno.metas.push(limpa(nova)); else { S.D.metasAno = { ano, desde: String(ano) === h.slice(0, 4) && h > `${ano}-01` ? h : null, metas: [limpa(nova)] }; delete S.D.vistos.metasDepois; } });
+}
+export function abrirTem(id) {
+  const m = achar(id); if (!m) return;
+  abrirDialogo(esc(m.nome), `A meta é ${M(m.valor)}.`, `<form data-form="minhatem" data-id="${m.id}" novalidate>${campo({ id: 'mt-tem', rotulo: 'Quanto você já tem', tipo: 'dinheiro', valor: valorInput(m.tem || 0), attrs: 'data-foco' })}
+    <div class="dlg-rodape"><button type="submit" class="btn btn-primario">Salvar</button></div></form>`);
+}
+function salvarTem(f) {
+  const m = achar(f.dataset.id), t = $('#mt-tem').value.trim(), v = parseValor(t); if (!m) return;
+  if (mostrarErros(f, !t || !(v >= 0) || v > 1e9 ? { 'mt-tem': 'Coloque um valor, como 150.' } : {})) return;
+  mudou(v >= m.valor ? 'Meta feita. Parabéns!' : 'Atualizado.', () => { m.tem = v; m.feita = false; });
+}
+export const fizMinha = id => { const m = achar(id); if (m) mudou(m.feita ? 'Voltou para a lista.' : 'Meta feita. Parabéns!', () => { m.feita = !m.feita; }); };
+export const apagarMinha = id => mudou('Meta apagada.', () => { const A = S.D.metasAno; A.metas = A.metas.filter(m => m.id !== id); if (!A.metas.length) S.D.metasAno = null; });
 
 /* ---------- resumo da semana ---------- */
 export function abrirSemana() {
@@ -236,4 +284,4 @@ export function abrirSemana() {
   abrirDialogo('Sua semana', `De ${dm(r.ini)} a ${dm(r.fim)}`, `<ul class="semana-lista">${L.map(([i, t, x]) => `<li><span class="lemb-ic">${ic(i, 20)}</span><div><strong>${t}</strong>${x ? `<small>${x}</small>` : ''}</div></li>`).join('')}</ul><div class="dlg-rodape"><button type="button" class="btn btn-primario" data-acao="fechar-dialogo">Fechou!</button></div>`);
 }
 
-export const ENVIOS = { metasano: salvarMetas };
+export const ENVIOS = { metasano: salvarMetas, minhameta: salvarMinha, minhatem: salvarTem };

@@ -1,4 +1,4 @@
-/* Cartão: aba de Meus gastos. A fatura de cada cartão, o limite, as compras parceladas e quanto dos próximos meses já está comprometido. As contas ficam em cartoes.js. */
+/* Cartão: fica em Meus gastos, na aba Cartão. A fatura de cada cartão, o limite, as compras parceladas e quanto dos próximos meses já está comprometido. As contas ficam em cartoes.js. */
 import { $, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, cap, nomeMes, plural, novoId, fmtData, toast } from '../util.js';
 import { S, CORES_DESEJO } from '../estado.js';
 import { hojeISO, mesDe, addMes } from '../calculos.js';
@@ -65,10 +65,10 @@ function parceladas() {
 
 export function vCartoes() {
   const D = S.D, h = hojeISO(), bt = `<button type="button" class="btn btn-primario" data-acao="cartao-novo">${ic('mais', 18)}Cadastrar cartão</button>`, parc = `<button type="button" class="btn" data-acao="compra-nova">${ic('mais', 18)}Compra parcelada</button>`;
-  const cab = topo('Meus gastos', 'A fatura, o limite e o que ainda falta pagar', D.cartoes.length ? parc : '') + abas(ABAS_GASTOS, 'cartoes', 'Meus gastos'), resto = proximos(h) + parceladas();
+  const cab = topo('Meus gastos', 'A fatura e o que falta pagar', D.cartoes.length ? parc : '') + abas(ABAS_GASTOS, 'cartoes', 'Meus gastos'), prox = proximos(h), resto = prox + parceladas();
   if (!D.cartoes.length) return `${cab}<div class="grid entrar cartoes-tela"><section class="card s12">${vazio('cartao', 'Quanto vem na próxima fatura?', 'Toque no seu banco e pronto: o Tino mostra o que você gasta em cada cartão. Com o dia em que vence, ele também avisa antes. Não pedimos o número do cartão.', `<div class="vazio-ac">${bt}${parc}</div>`)}</section>${resto}</div>`;
   if (!D.cartoes.some(c => c.id === SEL)) SEL = D.cartoes[0].id; const X = D.cartoes.map(c => K.situacaoCartao(D, c, h));
-  return `${cab}<div class="grid entrar cartoes-tela">${carteira(X)}${cartao(X.find(x => x.c.id === SEL), h, !!proximos(h))}${resto}</div>`;
+  return `${cab}<div class="grid entrar cartoes-tela">${carteira(X)}${cartao(X.find(x => x.c.id === SEL), h, !!prox)}${resto}</div>`;
 }
 
 /* ---------- cadastrar e editar o cartão ---------- */

@@ -10,31 +10,38 @@ import { professor, darAula, escolherLugar, assentarProf, alturaProf, calar } fr
 const PASSOS = {
   painel: [
     { t: 'Oi, eu sou o Tino', x: 'Eu te ajudo a guardar dinheiro e a saber quanto dá para gastar. O dinheiro continua no seu banco: aqui a gente só anota e faz as contas.', f: 'Vá tocando em "Próximo". Em cada parte eu digo o que é e o que fazer.' },
-    { s: '.hj-acao', t: 'Guardar dinheiro', x: 'Este botão anota que você guardou, e a sua meta logo acima anda. Ele não tira dinheiro da sua conta.', f: 'Toque em "Guardar" e depois passe o mesmo valor para a reserva, no app do seu banco. Outro valor? Toque em "Mudar".' },
+    { s: '.hj-acao', t: 'Guardar dinheiro', x: 'Este botão anota que você guardou, e a sua meta logo acima anda. Ele não tira dinheiro da sua conta.', f: 'Toque em "Guardar" e passe o mesmo valor para a reserva, no app do seu banco.' },
     { s: '.hj-dia', t: 'O seu gasto de hoje', x: 'Quanto cabe gastar hoje sem atrapalhar as contas nem a sua meta.', f: 'Olhe antes de comprar. Toque no bloco para ver de onde sai a conta.' },
     { s: '#fab', t: 'O botão de registrar', x: 'Serve para anotar qualquer coisa: um gasto, uma conta dividida, um dinheiro emprestado.', f: 'Aconteceu algo com o seu dinheiro? Toque aqui e escolha o que foi. Ele aparece em todas as telas principais.' },
-    { s: '.c-proximo', t: 'O próximo passo', x: 'A coisa mais importante para fazer agora.', f: 'Não sabe por onde começar? Faça só o que está escrito aqui.' },
+    { s: '.hj-av', t: 'O aviso do momento', x: 'A coisa mais importante para fazer agora.', f: 'Não sabe por onde começar? Toque aqui.' },
+    { s: '.hj-ver', t: 'Ver meu mês', x: 'Aqui ficam quanto entrou e saiu, os lembretes e as missões.', f: 'Toque quando quiser ver tudo com calma.' },
     { s: '#nav', t: 'As partes do app', x: 'Hoje é o resumo. Gastos mostra o que saiu. Dividir é o dinheiro com os amigos. Guardar tem reserva e desejos. Mais tem todo o resto.', f: 'Abra uma por vez: eu explico cada uma. Ficou com dúvida depois? Toque no "?" no alto da tela.' },
+  ],
+  mes: [
+    { s: '.mes-abas', t: 'Uma coisa por vez', x: 'Resumo mostra o mês. Lembretes tem o que pede atenção. Fogo e missões é um jogo para manter o costume.', f: 'Toque numa aba para trocar.' },
+    { s: '.mes4', t: 'O mês numa barra', x: 'Quanto você gastou, quanto guardou e quanto ainda tem.', f: 'Abra "De onde vem esse número" para ver a conta.' },
   ],
   guardar: [
     { s: '.guardar-heroi', t: 'O que você já guardou', x: 'O total e a sua reserva, que é o dinheiro para imprevistos. Barra cheia quer dizer reserva completa.', f: 'Guardou no banco? Toque em "Guardei dinheiro" para somar aqui.' },
     { s: '.c-passo', t: 'O que fazer neste mês', x: 'Quanto guardar em cada objetivo este mês, pelo seu plano.', f: 'Passe o valor no app do banco e toque em "Guardei". Precisou usar a reserva? Toque em "Usei a reserva".' },
-    { s: '[aria-labelledby="hDes"]', t: 'Desejos', x: 'Coisas que você quer comprar, como um tênis, e quanto falta para cada uma.', f: 'Toque em "Novo", diga o que é e o preço. Quando juntar um pouco, toque em "Separei dinheiro".' },
+    { s: '.abas', t: 'Desejos e metas', x: 'Do outro lado fica o que você quer alcançar: desejos, metas do ano, desafios e onde guardar.', f: 'Quer juntar para um tênis? Abra "Desejos e metas" e toque em "Novo desejo".' },
   ],
   racha: [
     { s: '.amigos-heroi', t: 'O dinheiro com os amigos', x: 'De um lado, quanto te devem. Do outro, quanto você deve.' },
     { s: '.acoes-grade', t: 'O que aconteceu?', x: 'Cada botão é uma situação: dividir uma conta, emprestar, ficar devendo, uma viagem, uma vaquinha.', f: 'Toque na que combina, diga o valor e as pessoas. O Tino faz a divisão.' },
-    { s: '.rc-ac a', t: 'Cobrar sem climão', x: 'Uma mensagem de cobrança já escrita.', f: 'Toque em "Cobrar no WhatsApp", escolha a pessoa e envie. O Tino não manda nada sozinho.' },
+    { s: '.am-lista [data-lado="me"].btn', t: 'Cobrar sem climão', x: 'Uma mensagem de cobrança já escrita e o QR do Pix com o valor.', f: 'Toque em "Cobrar" e escolha. O Tino não manda nada sozinho.' },
+    { s: '#conteudo .abas', t: 'O que mais tem aqui', x: 'Viagens, vaquinhas e assinaturas ficam na segunda aba.' },
   ],
   dois: [
     { s: '.dois-inicio, .dois-heroi', t: 'A casa de vocês', x: 'Casal ou família vê junto só o que é da casa. Renda, saldo e os outros gastos continuam só seus.', f: 'Escolha casal, família ou apê, toque em "Começar" e mande o link para a outra pessoa.' },
-    { s: '.dois-passa', t: 'Quem passa para quem', x: 'O Tino soma o que cada um pagou e faz o acerto.', f: 'Quando passarem o dinheiro, toque em "Acertado".' },
+    { s: '.dois-tela .hj-guardar', t: 'Encher junto', x: 'Cada um anota o que guardou, e a barra mostra a parte de cada pessoa.' },
+    { s: '#conteudo .abas', t: 'O dia a dia da casa', x: '"Contas da casa" mostra quem passa quanto, as contas de todo mês e o combinado. "Lista" é a lista de compras de vocês.', f: 'Abra "Lista" e anote algo que está faltando em casa.' },
   ],
   mais: [
-    { s: '.atalhos', t: 'Todo o resto fica aqui', x: 'Contas a pagar, ajustes, cópia dos dados, fechar o mês, textos para aprender e mais.', f: 'Procure pelo nome e toque para abrir. Comece por "Contas e saldo", para o Tino avisar o que vence.' },
+    { s: '.dc-grupos', t: 'Tudo o que o Tino faz', x: 'As funções ficam juntas pelo que você quer fazer: guardar, controlar os gastos, dividir, anotar ou aprender.', f: 'Toque num grupo para abrir. Sabe o que procura? Escreva no campo do alto.' },
   ],
   metasano: [
-    { s: '#conteudo .card, .metas-ano', t: 'Metas do ano', x: 'Desafios para o ano todo, sugeridos pelo seu plano. O Tino confere sozinho, com o que você anota.', f: 'Escolha as que você quer e mude o valor se achar muito ou pouco.' },
+    { s: '#conteudo .card, .metas-ano', t: 'Metas do ano', x: 'O Tino sugere algumas pelo seu plano e confere sozinho. Você também pode criar as suas.', f: 'Escolha as que você quer. Para fazer uma sua, toque em "Criar minha meta".' },
   ],
   retro: [
     { s: '#stories, .vazio', t: 'Sua retrospectiva', x: 'O resumo do seu ano com dinheiro, em telas curtas.', f: 'Passe para o lado para ver a próxima. No final dá para copiar o resumo.' },
@@ -44,7 +51,8 @@ const PASSOS = {
     { s: '.c-anotar', t: 'Anotar um gasto', x: 'É assim que o Tino descobre para onde vai o seu dinheiro. Ele escolhe a categoria e aprende quando você corrige.', f: 'Escreva "30 mercado" e toque em "Anotar". Se repetir muito, use os botões em "Os de sempre".' },
     { s: '#fab', t: 'O botão de registrar', x: 'Serve para anotar qualquer coisa: um gasto, uma conta dividida, um dinheiro emprestado.', f: 'Toque aqui e escolha o que aconteceu.' },
     { s: '.topo .arq', t: 'Trazer do banco', x: 'O extrato é a lista de tudo que entrou e saiu da sua conta. Com ele, você não precisa anotar um por um.', f: 'No app do banco, baixe o extrato em OFX, CSV, Excel ou PDF. Depois toque aqui e escolha o arquivo. Ele não sai do seu aparelho.' },
-    { s: '#conteudo .abas', t: 'Outras formas de ver', x: '"Contas a pagar" mostra o que vence. "Por categoria" mostra em que você mais gasta.', f: 'Depois de anotar por uns dias, abra "Por categoria".' },
+    { s: '[aria-labelledby="h-limites"]', t: 'Para onde foi', x: 'Cada categoria, com quanto já saiu e o limite dela.', f: 'Toque numa categoria para ver os gastos que estão nela.' },
+    { s: '#conteudo .abas', t: 'O que mais tem aqui', x: '"Contas" mostra o que vence. "Cartão" mostra a fatura. "Economizar" mostra onde dá para cortar.', f: 'Depois de anotar por uns dias, abra "Economizar".' },
   ],
   raiox: [
     { s: '[aria-labelledby="h-rx"], .vazio', t: 'O seu mês em três partes', x: 'O essencial, que não dá para parar. O que dá para ajustar. E o que fica com você para guardar.', f: 'Quer guardar mais? Comece pelo que "dá para ajustar".' },
@@ -52,7 +60,7 @@ const PASSOS = {
     { s: '.c-se', t: 'E se gastasse menos?', x: 'Um teste: mostra quanto um corte pequeno vira com o tempo.', f: 'Escolha um gasto e arraste a barra. É só simulação, nada muda no seu plano.' },
   ],
   cartoes: [
-    { s: '.carteira-c, .vazio', t: 'Os seus cartões', x: 'Cada cartão fica aqui, com o que você já gastou nele.', f: 'Arraste para o lado para trocar de cartão. Toque no do meio para ver o verso. Para cadastrar outro, é só tocar no banco.' },
+    { s: '.carteira-c, .cartoes-tela .vazio', t: 'Os seus cartões', x: 'Cada cartão fica aqui, com o que você já gastou nele.', f: 'Arraste para o lado para trocar de cartão. Toque no do meio para ver o verso. Para cadastrar outro, é só tocar no banco.' },
     { s: '.cc', t: 'A fatura aberta', x: 'É o que você já gastou e ainda vai pagar. O dia em que fecha separa uma fatura da outra.', f: 'Troque de cartão e veja a fatura mudar.' },
     { s: '[data-acao="compra-nova"]', t: 'Comprou parcelado?', x: 'O Tino divide a compra e coloca cada parcela no mês certo.', f: 'Toque aqui ou anote do seu jeito: "tênis 300 em 6x".' },
     { s: '.pm', t: 'Os próximos meses', x: 'Quanto do dinheiro que ainda nem caiu já está comprometido com parcelas.', f: 'Olhe antes de parcelar mais uma. Toque num mês para ver o que cai nele.' },
@@ -77,9 +85,9 @@ const PASSOS = {
   plano: [
     { s: '#plHeroi .plano-num', t: 'Quanto guardar por mês', x: 'O valor que cabe na sua vida, pelo que você ganha e gasta.', f: 'Veja se parece possível para você. Se não, mude o ritmo logo abaixo.' },
     { s: '.opc-ritmo', t: 'O seu ritmo', x: 'Leve pesa menos no mês. Forte chega mais rápido.', f: 'Toque em um. Na dúvida, comece pelo Leve: dá para trocar quando quiser.' },
-    { s: '#plOrigem', t: 'De onde sai o dinheiro', x: 'Quanto o Tino sugere diminuir em cada gasto para sobrar o valor do plano.', f: 'Não concorda com algum? Mude o valor e o plano se refaz na hora.' },
     { s: '#plEtapas', t: 'O caminho, em ordem', x: 'Primeiro a reserva para imprevistos, depois os seus objetivos.', f: 'Olhe só a etapa com "Você está aqui". As outras vêm depois.' },
     { s: '.onde', t: 'Onde deixar o dinheiro', x: 'Dois lugares simples e seguros para a reserva, em que dá para tirar quando precisar.', f: 'Toque em "Como funciona" para entender. Depois procure no app do seu banco.' },
+    { s: '#plOrigem', t: 'De onde sai o dinheiro', x: 'Quanto o Tino sugere diminuir em cada gasto para sobrar o valor do plano.', f: 'Não concorda com algum? Mude o valor e o plano se refaz na hora.' },
     { s: '#plResp', t: 'Mudou algo na sua vida?', x: 'As respostas que o plano usa: renda, gastos, dívidas e objetivo.', f: 'Toque em "Mudar" na resposta que ficou velha. O plano se refaz.' },
   ],
   /* a aba Investir de quem ainda está no passo a passo */
@@ -200,7 +208,7 @@ function arrumar() {
   else if (y1 >= bh + m + 12) por(meio, y1 - bh - 12);
   else if (W - x2 >= bw + m + 12) por(x2 + 12, y1 + 24);
   else if (x1 >= bw + m + 12) por(x1 - bw - 12, y1 + 24);
-  else por(meio, H - bh - m);   // alvo maior que a tela: o balão fica por cima, embaixo
+  else por(meio, y1 > H - y2 ? m : H - bh - m);   // alvo maior que a tela: o balão fica do lado que tem mais espaço
 }
 function sair(pulou) {
   const v = tela; tela = null; if (v) marcar(v);

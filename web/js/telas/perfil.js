@@ -3,11 +3,12 @@
 import { $, ic, esc, campo, mostrarErros, plural, toast, fmtData } from '../util.js';
 import { S, salvar } from '../estado.js';
 import { hojeISO, diasEntre } from '../calculos.js';
-import { app, abrirDialogo, fecharDialogo, topo } from '../nucleo.js';
-import { nuvem, estadoBot } from '../bot.js';
+import { app, abrirDialogo, fecharDialogo, topo, abas } from '../nucleo.js';
+import { nuvem, estadoBot, avisosBot, canal } from '../bot.js';
 import { minhaChave } from '../desafio.js';
 import { svgChama, svgMisterio } from '../fogo.js';
 import { svgEmblema } from '../emblema.js';
+import { cartaoPix } from './amigos.js';
 import { ofensiva, notaDoMes, nivelFogo, faixaNota } from '../ofensiva.js';
 import { AVATARES, CAPAS, MOLDURAS, SELOS, ARROBA_OK, COD_OK, MAX_FOTO, limparArroba, selosDe, conquistasDe, fraseConquista, paraEnviar, avatar, linkPerfil, lerConvite, molduraAberta } from '../perfil.js';
 
@@ -29,7 +30,8 @@ function conferir() { if (EST.tem === null) { EST.tem = false; nuvem().then(n =>
 export async function enviarPerfil(forcar = false) {
   if (S.D.exemplo || (!publicado() && !forcar)) return;
   const x = paraEnviar(S.D, hojeISO()), b = estadoBot(), bot = b.ligado && b.chave || '', marca = JSON.stringify(x) + bot; if (!forcar && marca === EST.enviado) return;
-  const r = await pedir('salvar', { perfil: x, bot }); EST.enviado = marca; if (r.cod !== p().cod) { p().cod = r.cod; salvar(); }
+  const r = await pedir('salvar', { perfil: x, ...(bot ? { bot } : {}) });   /* sem bot aqui não quer dizer sem bot no outro aparelho */
+  EST.enviado = marca; if (r.cod !== p().cod) { p().cod = r.cod; salvar(); }
 }
 export async function sincronizarAmigos(forcar = false) {
   if (S.D.exemplo || !S.D.pronto || !publicado() || !conferir()) return;
@@ -48,18 +50,18 @@ const icConquista = c => c.t === 'fogo' ? svgChama(nivelFogo(c.n).id, 34) : c.t 
 const desenhoSelo = s => s.fogo ? svgChama(s.fogo, 46) : s.emblema ? svgEmblema(s.emblema, 46) : `<span class="pf-selo-ic t-${s.cor}">${ic(s.ic, 24)}</span>`;
 function heroi(x, acoes, eu) {
   const n = x.pontos || {}, num = [n.fogo != null ? [n.fogo, n.fogo === 1 ? 'dia seguido' : 'dias seguidos'] : null, n.nota != null ? [n.nota, 'Nota do mês'] : null, [x.selos?.length || 0, x.selos?.length === 1 ? 'selo' : 'selos'], x.seguindo != null ? [x.seguindo, x.seguindo === 1 ? 'amigo' : 'amigos'] : null].filter(Boolean);
-  return `<section class="card pf-heroi" aria-labelledby="hPf"><div class="pf-capa capa-${x.capa}">${eu ? `<button type="button" class="pf-mudar" data-acao="pf-visual">${ic('editar', 16)}Mudar a capa</button>` : ''}</div>
+  return `<section class="card s12 pf-heroi" aria-labelledby="hPf"><div class="pf-capa capa-${x.capa}">${eu ? `<button type="button" class="pf-mudar" data-acao="pf-visual">${ic('editar', 16)}Mudar a capa</button>` : ''}</div>
     <div class="pf-topo"><div class="pf-foto">${avatar(x, 112, eu ? '' : `Foto de ${x.nome}`)}${eu ? `<label class="pf-cam">${ic('camera', 18)}<span class="sr-only">Trocar a foto</span><input type="file" id="pf-arquivo" accept="image/*"></label>` : ''}</div>
       <div class="pf-quem"><h2 id="hPf">${esc(x.nome || 'Seu nome')}</h2>${x.arroba ? `<p class="pf-arroba">@${esc(x.arroba)}</p>` : ''}</div></div>
     ${x.frase ? `<p class="pf-frase">${esc(x.frase)}</p>` : eu ? '<p class="pf-frase muted">Escreva uma frase. Ex.: juntando para conhecer o mar.</p>' : ''}
     <dl class="pf-num">${num.map(([v, t]) => `<div><dd class="m">${v}</dd><dt>${t}</dt></div>`).join('')}</dl>
     <div class="pf-acoes">${acoes}</div></section>`;
 }
-const selosHtml = (ids, eu) => {
-  const L = eu ? [...SELOS.filter(s => ids.includes(s.id)), ...SELOS.filter(s => !ids.includes(s.id))] : SELOS.filter(s => ids.includes(s.id)); if (!L.length) return '';
-  const item = s => { const ok = ids.includes(s.id); return `<li class="${ok ? '' : 'falta'}">${s.fogo && !ok ? svgMisterio(46) : desenhoSelo(s)}<strong>${s.nome}</strong>${ok ? '' : `<small>${s.como}</small>`}</li>`; };
-  return `<section class="card" aria-labelledby="hSe"><div class="card-cab"><h2 id="hSe">Selos</h2><span class="muted">${eu ? `${ids.length} de ${SELOS.length}` : ids.length}</span></div><ul class="pf-selos">${L.slice(0, 6).map(item).join('')}</ul>${L.length > 6 ? `<details class="mais"><summary>Ver todos</summary><ul class="pf-selos">${L.slice(6).map(item).join('')}</ul></details>` : ''}</section>`;
+const selosLista = (ids, eu) => {
+  const L = [...SELOS.filter(s => ids.includes(s.id)), ...(eu ? SELOS.filter(s => !ids.includes(s.id)) : [])];
+  return `<ul class="pf-selos">${L.map(s => { const ok = ids.includes(s.id); return `<li class="${ok ? '' : 'falta'}">${s.fogo && !ok ? svgMisterio(46) : desenhoSelo(s)}<strong>${s.nome}</strong>${ok ? '' : `<small>${s.como}</small>`}</li>`; }).join('')}</ul>`;
 };
+const selosHtml = ids => ids.length ? `<section class="card" aria-labelledby="hSe"><div class="card-cab"><h2 id="hSe">Selos</h2><span class="muted">${ids.length}</span></div>${selosLista(ids, false)}</section>` : '';
 const reacoes = (a, c) => { const minha = (a.reagi || []).includes(c.id); return minha ? `<p class="pf-reagiu">${ic('ok', 16)}Você reagiu <button type="button" class="link" data-acao="pf-reagir" data-cod="${a.cod}" data-id="${c.id}" data-tipo="">Tirar</button></p>` : `<div class="pf-reacoes">${REACOES.map(([t, n, i]) => `<button type="button" class="btn btn-p" data-acao="pf-reagir" data-cod="${a.cod}" data-id="${c.id}" data-tipo="${t}">${ic(i, 16)}${n}</button>`).join('')}</div>`; };
 const conquista = (c, a, eu) => `<li>${a && !eu ? `<button type="button" class="pf-de" data-ir="perfil" data-arg="${a.cod}" aria-label="Ver o perfil de ${esc(a.nome)}">${mini(a, 40)}</button>` : icConquista(c)}<div><strong>${a && !eu ? `${esc(a.nome)}: ` : ''}${fraseConquista(c)}</strong><small>${quando(c.dia)}</small>${a ? reacoes(a, c) : recebidas(c)}</div>${a && !eu ? icConquista(c) : ''}</li>`;
 const recebidas = c => { const L = (EST.dados?.recebi || []).filter(r => r.conquista === c.id); return L.length ? `<p class="pf-reagiu">${ic('coracao', 16)}${esc(L.slice(0, 2).map(r => `${r.de}: ${REACOES.find(x => x[0] === r.tipo)?.[1] || ''}`).join(' · '))}${L.length > 2 ? ` e mais ${L.length - 2}` : ''}</p>` : ''; };
@@ -70,33 +72,66 @@ export function vPerfil(arg) {
   conferir(); const D = S.D, h = hojeISO(), o = ofensiva(D, h), n = notaDoMes(D, h.slice(0, 7), h), ids = selosDe(D, h), C = conquistasDe(D, h), A = EST.dados?.amigos || [];
   if (publicado()) setTimeout(() => sincronizarAmigos(), 0);
   const x = { ...p(), moldura: molduraAberta(p().moldura, o.recorde) ? p().moldura : 'nenhuma', pontos: { fogo: o.dias, ...(n ? { nota: n.nota, mes: n.mes } : {}) }, selos: ids, ...(publicado() && EST.dados ? { seguindo: A.length } : {}) };
-  return `${topo('Meu perfil', 'Do seu jeito, e sem nenhum valor em reais')}<div class="tela-pilha entrar perfil">
+  const P = EST.dados?.pedidos || [], am = arg === 'amigos', cab = `${topo('Meu perfil', am ? 'Quem você acompanha' : 'Do seu jeito, e sem nenhum valor em reais')}${abas([['perfil', 'Meu perfil'], ['perfil/amigos', `Amigos${P.length ? '<i class="tem-novo"></i><span class="sr-only"> (pedido novo)</span>' : ''}`]], am ? 'perfil/amigos' : 'perfil', 'Meu perfil')}`;
+  if (am) return `${cab}<div class="grid entrar perfil perfil-tela">${blocoAmigos(A)}</div>`;
+  return `${cab}<div class="grid entrar perfil perfil-tela">
     ${heroi(x, `<button type="button" class="btn btn-primario" data-acao="pf-editar">${ic('editar', 18)}Editar perfil</button><button type="button" class="btn" data-acao="pf-visual">${ic('estrela', 18)}Personalizar</button>`, true)}
-    ${blocoAmigos(A)}
-    ${selosHtml(ids, true)}
-    <section class="card" aria-labelledby="hCo"><div class="card-cab"><h2 id="hCo">Suas conquistas</h2></div>${C.length ? `<ul class="pf-conq">${C.slice(0, 6).map(c => conquista(c, null, true)).join('')}</ul>` : '<p class="muted">Com 3 dias seguidos anotando, a primeira aparece aqui.</p>'}</section>
+    ${conquistasCard(ids, C, o)}${cartaoPix()}
   </div>`;
 }
+/* três em destaque: o maior fogo, o maior emblema e o resto do mais raro para o mais comum */
+function destaques(ids) {
+  const L = SELOS.filter(s => ids.includes(s.id)).reverse(), um = [L.find(s => s.fogo), L.find(s => s.emblema)].filter(Boolean);
+  return [...um, ...L.filter(s => !um.includes(s) && !s.fogo), ...L.filter(s => !um.includes(s) && s.fogo)].slice(0, 3);
+}
+function conquistasCard(ids, C, o) {
+  const L = destaques(ids), R = EST.dados?.recebi || [], c = C.find(x => R.some(r => r.conquista === x.id)), falta = o.proximoMarco ? o.proximoMarco - o.dias : 0;
+  return `<section class="card s7 pf-cq" aria-labelledby="hCo"><div class="card-cab"><h2 id="hCo">Conquistas</h2><button type="button" class="link" data-acao="pf-conquistas">Ver todas</button></div>
+    ${L.length ? `<ul class="pf-tres">${L.map(s => `<li>${desenhoSelo(s)}<strong>${s.nome}</strong></li>`).join('')}</ul>` : '<p class="muted">Com 3 dias seguidos anotando, a primeira aparece aqui.</p>'}
+    ${c ? `<div class="pf-recado">${recebidas(c)}<small class="muted">${fraseConquista(c)}</small></div>` : ''}
+    ${falta ? `<p class="pf-prox"><span>Próxima: <strong>${o.proximoMarco} dias seguidos</strong></span><span class="muted">${falta === 1 ? 'falta 1 dia' : `faltam ${falta} dias`}</span></p><div class="barra" role="img" aria-label="${o.dias} de ${o.proximoMarco} dias"><i style="width:${Math.round(o.dias / o.proximoMarco * 100)}%"></i></div>` : ''}</section>`;
+}
+export function abrirConquistas() {
+  const D = S.D, h = hojeISO(), ids = selosDe(D, h), C = conquistasDe(D, h);
+  abrirDialogo('Conquistas', `${ids.length} de ${SELOS.length} selos`, `${selosLista(ids, true)}${C.length ? `<h3 class="pf-quando">Quando foi</h3><ul class="pf-conq">${C.map(c => conquista(c, null, true)).join('')}</ul>` : ''}`);
+}
+/* ---------- os avisos de amigos e do desafio ---------- */
+const AVISOS = { reacao: 'Quando alguém reage a uma conquista sua', passou: 'Quando alguém passa você no desafio', campeao: 'Quem ganhou o mês no desafio' };
+let CANAL = 'WhatsApp'; nuvem().then(n => { if (n) CANAL = canal(n); }).catch(() => {});
+const canalBot = () => estadoBot().ligado && estadoBot().canal || CANAL;
+export const linkAvisos = () => `<button type="button" class="link av-link" data-acao="av-amigos">Avisos no ${canalBot()}</button>`;
+async function abrirAvisos(b) {
+  const c = canalBot();
+  if (!estadoBot().ligado) return abrirDialogo(`Avisos no ${c}`, 'Uma reação, alguém que passou você, quem ganhou o mês: o Tino te avisa na conversa.', `<p>Para receber, ligue o Tino no ${c}.</p><div class="dlg-rodape"><button type="button" class="btn btn-primario" data-acao="dois-ligar-bot">Ligar no ${c}</button></div>`);
+  b.disabled = true; let nao; try { nao = await avisosBot(); } catch { return toast('Não consegui falar com a nuvem agora. Tente de novo.', 'erro'); } finally { b.disabled = false; }
+  abrirDialogo(`Avisos no ${c}`, 'O que você quer saber dos amigos.', `<form data-form="av-amigos" novalidate><div class="dz-avisos">${Object.entries(AVISOS).map(([id, t]) => `<label class="caixa-check"><input type="checkbox" name="av-am" value="${id}"${nao.includes(id) ? '' : ' checked'}><span>${t}</span></label>`).join('')}</div>
+    <p class="muted pequeno">${ic('cadeado', 14)} O aviso diz só quem foi e o que aconteceu, sem valores. "Passou você" vem no máximo uma vez por dia. Das 22h às 9h ele espera.</p>${pe('Salvar')}`);
+}
+async function salvarAvisos(f) {
+  const b = f.querySelector('[type=submit]'); b.disabled = true;
+  try { await avisosBot([...f.querySelectorAll('[name=av-am]:not(:checked)')].map(x => x.value)); fecharDialogo(); toast('Salvo.', 'ok'); }
+  catch { b.disabled = false; toast('Não consegui salvar agora. Tente de novo.', 'erro'); }
+}
 function blocoAmigos(A) {
-  if (S.D.exemplo) return '<section class="card"><h2>Amigos</h2><p class="muted">No exemplo não dá para seguir ninguém. Comece com os seus dados para criar o seu perfil.</p></section>';
+  if (S.D.exemplo) return '<section class="card s12"><h2>Amigos</h2><p class="muted">No exemplo não dá para seguir ninguém. Comece com os seus dados para criar o seu perfil.</p></section>';
   if (!EST.tem) return '';
-  if (!publicado()) return `<section class="card pf-convida" aria-labelledby="hAm"><h2 id="hAm">Siga os seus amigos</h2><p>Escolha um @ e chame quem você quer acompanhar. Vocês veem os dias seguidos, os selos e as conquistas um do outro. <strong>Dinheiro, nunca.</strong></p><button type="button" class="btn btn-primario" data-acao="pf-publicar">${ic('pessoas', 18)}Escolher o meu @</button></section>`;
+  if (!publicado()) return `<section class="card s12 pf-convida" aria-labelledby="hAm"><h2 id="hAm">Siga os seus amigos</h2><p>Escolha um @ e chame quem você quer acompanhar. Vocês veem os dias seguidos, os selos e as conquistas um do outro. <strong>Dinheiro, nunca.</strong></p><button type="button" class="btn btn-primario" data-acao="pf-publicar">${ic('pessoas', 18)}Escolher o meu @</button></section>`;
   const P = EST.dados?.pedidos || [], nov = A.flatMap(a => a.conquistas.map(c => ({ a, c }))).sort((x, y) => y.c.dia.localeCompare(x.c.dia)).slice(0, 8);
-  return `${P.length ? `<section class="card" aria-labelledby="hPe"><h2 id="hPe">${plural(P.length, 'pessoa quer', 'pessoas querem')} seguir você</h2><ul class="pf-pedidos">${P.map(a => `<li><span class="pf-letra" aria-hidden="true">${esc((a.nome || '?').charAt(0).toUpperCase())}</span><div><strong>${esc(a.nome)}</strong><small>@${esc(a.arroba)}</small></div><span class="pf-bts"><button type="button" class="btn btn-p btn-primario" data-acao="pf-aceitar" data-cod="${a.cod}">Aceitar</button><button type="button" class="btn btn-p" data-acao="pf-recusar" data-cod="${a.cod}" aria-label="Recusar ${esc(a.nome)}">Recusar</button></span></li>`).join('')}</ul><p class="muted">Quem você aceita vê o seu perfil, e você vê o dessa pessoa.</p></section>` : ''}
+  return `<div class="pf-col ${nov.length ? 's5' : 's12'}">${P.length ? `<section class="card" aria-labelledby="hPe"><h2 id="hPe">${plural(P.length, 'pessoa quer', 'pessoas querem')} seguir você</h2><ul class="pf-pedidos">${P.map(a => `<li><span class="pf-letra" aria-hidden="true">${esc((a.nome || '?').charAt(0).toUpperCase())}</span><div><strong>${esc(a.nome)}</strong><small>@${esc(a.arroba)}</small></div><span class="pf-bts"><button type="button" class="btn btn-p btn-primario" data-acao="pf-aceitar" data-cod="${a.cod}">Aceitar</button><button type="button" class="btn btn-p" data-acao="pf-recusar" data-cod="${a.cod}" aria-label="Recusar ${esc(a.nome)}">Recusar</button></span></li>`).join('')}</ul><p class="muted">Quem você aceita vê o seu perfil, e você vê o dessa pessoa.</p></section>` : ''}
     <section class="card" aria-labelledby="hAm"><div class="card-cab"><h2 id="hAm">Amigos</h2><button type="button" class="btn btn-p" data-acao="pf-achar">${ic('mais', 16)}Seguir</button></div>
       ${EST.erro ? `<p class="muted">${esc(EST.erro)} <button type="button" class="link" data-acao="pf-atualizar">Tentar de novo</button></p>` : !EST.dados ? '<p class="muted" role="status">Buscando os seus amigos…</p>' : A.length ? `<ul class="pf-fila">${A.map(a => `<li><button type="button" data-ir="perfil" data-arg="${a.cod}">${mini(a, 60)}<span>${esc(a.nome.split(' ')[0])}</span></button></li>`).join('')}</ul>` : '<p class="muted">Ninguém por aqui ainda. Mande o seu link para um amigo.</p>'}
-      <button type="button" class="btn btn-primario" data-acao="pf-convidar">${ic('compartilhar', 18)}Mandar o meu link</button></section>
-    ${nov.length ? `<section class="card" aria-labelledby="hNo"><h2 id="hNo">Novidades dos amigos</h2><ul class="pf-conq">${nov.map(({ a, c }) => conquista(c, a)).join('')}</ul></section>` : ''}`;
+      <div class="pf-chama"><button type="button" class="btn btn-primario" data-acao="pf-convidar">${ic('compartilhar', 18)}Mandar o meu link</button>${linkAvisos()}</div></section></div>
+    ${nov.length ? `<section class="card s7" aria-labelledby="hNo"><h2 id="hNo">Novidades dos amigos</h2><ul class="pf-conq">${nov.map(({ a, c }) => conquista(c, a)).join('')}</ul></section>` : ''}`;
 }
 function vAmigo(cod) {
-  conferir(); const a = EST.dados?.amigos.find(x => x.cod === cod), voltar = `<button type="button" class="btn" data-ir="perfil">${ic('voltar', 18)}Voltar</button>`;
+  conferir(); const a = EST.dados?.amigos.find(x => x.cod === cod), voltar = `<button type="button" class="btn" data-ir="perfil" data-arg="amigos">${ic('voltar', 18)}Voltar</button>`;
   if (!a) {
     if (publicado() && !EST.dados && !EST.erro) { setTimeout(() => sincronizarAmigos(), 0); return `${topo('Perfil', '', voltar)}<p class="muted" role="status">Buscando…</p>`; }
     if (EST.tem) setTimeout(() => location.hash === '#perfil/' + cod && !$('#dialogo').open && abrirConvite({ cod }), 0);
     return `${topo('Perfil', '', voltar)}<section class="card"><h2>Vocês ainda não se seguem</h2><p class="muted">O perfil aparece depois que a pessoa aceita o seu pedido.</p><button type="button" class="btn btn-primario" data-acao="pf-abrir-convite" data-cod="${cod}">${ic('pessoas', 18)}Ver o convite</button></section>`;
   }
   return `${topo(esc(a.nome), 'Vocês se seguem', voltar)}<div class="tela-pilha entrar perfil">${heroi(a, `<button type="button" class="btn" data-acao="pf-opcoes" data-cod="${cod}">${ic('pontos', 18)}Opções</button>`, false)}
-    ${selosHtml(a.selos, false)}
+    ${selosHtml(a.selos)}
     <section class="card" aria-labelledby="hCo"><h2 id="hCo">Conquistas</h2>${a.conquistas.length ? `<ul class="pf-conq">${a.conquistas.map(c => conquista(c, a, true)).join('')}</ul>` : '<p class="muted">Ainda sem conquistas para mostrar.</p>'}</section></div>`;
 }
 /* a foto no menu */
@@ -217,9 +252,10 @@ export function guardarConvite() { const c = /^#perfil\/([a-z2-9]{10})$/.exec(lo
 export function talvezSeguir() { if (!S.D.pronto || S.D.exemplo || $('#dialogo').open || !conferir()) return; let tem = false; try { tem = !!sessionStorage.getItem(CONVITE); } catch { /* sem */ } if (tem && !location.hash.startsWith('#perfil')) seguirPendente(); }
 
 export const ACOES = {
-  'pf-editar': abrirEditar, 'pf-publicar': abrirPublicar, 'pf-visual': abrirVisual, 'pf-sem-foto': semFoto, 'pf-convidar': convidar, 'pf-copiar': copiar, 'pf-achar': abrirAchar, 'pf-atualizar': () => sincronizarAmigos(true),
+  'av-amigos': abrirAvisos,
+  'pf-conquistas': abrirConquistas, 'pf-editar': abrirEditar, 'pf-publicar': abrirPublicar, 'pf-visual': abrirVisual, 'pf-sem-foto': semFoto, 'pf-convidar': convidar, 'pf-copiar': copiar, 'pf-achar': abrirAchar, 'pf-atualizar': () => sincronizarAmigos(true),
   'pf-abrir-convite': b => abrirConvite({ cod: b.dataset.cod }), 'pf-opcoes': b => opcoes(b.dataset.cod), 'pf-reagir': reagir, 'pf-sair': sair,
   'pf-pedir': b => fazer(b, 'pedir', r => r.amigo ? 'Agora vocês se seguem!' : 'Pedido enviado.'), 'pf-aceitar': b => fazer(b, 'aceitar', 'Agora vocês se seguem!'), 'pf-recusar': b => fazer(b, 'recusar', 'Pedido recusado.'),
-  'pf-tirar': async b => { if (await fazer(b, 'tirar', 'Vocês não se seguem mais.')) app.irPara('perfil'); }, 'pf-bloquear': async b => { if (await fazer(b, 'bloquear', 'Pessoa bloqueada.')) app.irPara('perfil'); },
+  'pf-tirar': async b => { if (await fazer(b, 'tirar', 'Vocês não se seguem mais.')) app.irPara('perfil', 'amigos'); }, 'pf-bloquear': async b => { if (await fazer(b, 'bloquear', 'Pessoa bloqueada.')) app.irPara('perfil', 'amigos'); },
 };
-export const ENVIOS = { 'pf-editar': f => salvarForm(f, false), 'pf-publicar': f => salvarForm(f, true), 'pf-foto': salvarFoto, 'pf-achar': achar };
+export const ENVIOS = { 'av-amigos': salvarAvisos, 'pf-editar': f => salvarForm(f, false), 'pf-publicar': f => salvarForm(f, true), 'pf-foto': salvarFoto, 'pf-achar': achar };

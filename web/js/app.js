@@ -48,24 +48,28 @@ import { CONFIG } from './config.js';
 import * as BK from './telas/backup.js';
 import * as CF from './cofre.js';
 import * as CC from './telas/cartoes.js';
+import * as TN from './tino.js';
 import * as DO from './telas/dois.js';
-import { sincronizarDois } from './dois.js';
+import * as DC from './telas/descobrir.js';
+import { sincronizarDois, ouvintes as ouvintesDois } from './dois.js';
 
-const TELAS = { perfil: PF.vPerfil, onde: OG.vOnde, painel: vHoje, guardar: B.vGuardar, mais: B.vMais, racha: A.vAmigos, role: A.vRole, dois: DO.vDois, auto: AU.vAuto, vazamentos: VZ.vVazamentos, salario: VI.vSalario, futuro: VI.vFuturo, desafios: VI.vDesafios, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, cartoes: CC.vCartoes, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, planogastos: PG.vPlanoGastos, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
+const TELAS = { perfil: PF.vPerfil, onde: OG.vOnde, painel: vHoje, mes: H.vMes, guardar: B.vGuardar, mais: DC.vMais, racha: A.vAmigos, role: A.vRole, dois: DO.vDois, auto: AU.vAuto, vazamentos: VZ.vVazamentos, salario: VI.vSalario, futuro: VI.vFuturo, desafios: VI.vDesafios, retro: R.vRetro, metasano: R.vMetasAno, contas: Q.vContas, cartoes: CC.vCartoes, dividas: V.vDividas, gastos: E.vGastos, raiox: E.vRaioX, planogastos: PG.vPlanoGastos, fechar: M.vFechar, concluido: M.vConcluido, historico: M.vHistorico, plano: P.vPlano, carteira: vCarteira, aporte: vAporte, movimentos: vMovimentos, metas: vMetas, radar: vRadar, comparar: vComparar, aprenda: vAprenda, ajustes: vAjustes };
 let atual = 'painel', arg = null;
 
 /* ---------- marca ---------- */
-const simbolo = () => '<img class="simbolo" src="marca/app/simbolo-128.png?v=2" alt="" width="36" height="36">';
-const palavra = '<svg class="palavra" viewBox="-6 -50 132 56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 -38V-11C9 -4 12.5 0 19 0H22"/><path d="M1.5 -27H20"/><path d="M34 -27V0"/><path d="M50 0V-27M50 -15.5C50 -23.5 55 -28 62 -28C69 -28 74 -23.5 74 -15.5V0"/><circle cx="101" cy="-13.5" r="13.5"/></g><circle cx="34" cy="-39.5" r="4.8" fill="var(--accent-text)"/></svg>';
+const simbolo = () => '<img class="simbolo" src="marca/app/simbolo-128.png?v=3" alt="" width="36" height="36">';
+const palavra = '<svg class="palavra" viewBox="2 2 136 56" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 40C16 35 23 21 25 7C20 21 16 37 19.5 46C23 54 34 45 41 29C38 38 36.5 47 41 50C46 53 54 42 58 29C58 37 56 45 54 52C58 40 66 28 73 29C80 30.5 72 44 76 50C80 54 88 47 93 38C97 29 108 25.5 113.5 32C119 40 113 52 103 52C93 52 91 41 98 34.5C105 29 118 38 133 28"/><path d="M8 23.5C20 23 32 20.5 41.5 15.5"/></g><g transform="translate(52 12.2) scale(1)"><circle cy=".8" r="6.2" fill="#C27C0E"/><circle r="5.6" fill="#FFC64F"/><circle r="3.47" fill="none" stroke="#C27C0E" stroke-width="1.3"/></g></svg>';
 const logo = id => `<span class="marca" role="img" aria-label="${CONFIG.nome}">${simbolo(id)}${palavra}</span>`;
 
 /* ---------- navegação ---------- */
 function renderNav() {
   const curto = innerWidth <= 760, fechado = document.body.classList.contains('menu-fechado') && !curto;
-  const aqui = VIEWS.find(v => v.id === atual)?.dentro || atual;
-  document.body.dataset.area = aqui;
-  const b = v => `<button type="button" data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${v.id === 'perfil' ? PF.fotoMenu() : ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}</span></button>`;
-  $('#nav').innerHTML = MENU.map(b).join('');   /* só as 6 áreas: o resto mora dentro delas e em Mais */
+  let aqui = VIEWS.find(v => v.id === atual)?.dentro || atual;
+  document.body.dataset.area = aqui; document.body.dataset.tela = atual;
+  if (atual === 'dois' && !curto) aqui = 'dois';
+  const novoDois = atual !== 'dois' && S.D.pronto && DO.temNovidade() ? curto ? 'racha' : 'dois' : '';
+  const b = v => `<button type="button"${v.classe ? ` class="${v.classe}"` : ''} data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${v.id === 'perfil' ? PF.fotoMenu() : ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}${novoDois === v.id ? DO.PONTO : ''}</span></button>`;
+  $('#nav').innerHTML = MENU.map(v => b(v) + (v.id === 'racha' && !curto ? b({ id: 'dois', nome: 'Tino a dois', icone: 'coracao', classe: 'nav-atalho' }) : '')).join('');   /* só as 6 áreas: o resto mora dentro delas e em Mais */
   const m = $('#btnMenu'), t = fechado ? 'Abrir o menu' : 'Recolher o menu';
   m.innerHTML = ic('recolher', 22) + `<span>${t}</span>`; m.setAttribute('aria-label', t); m.setAttribute('aria-expanded', String(!fechado));
   /* o rodapé só fala quando há algo a avisar sobre o mercado */
@@ -76,15 +80,16 @@ function renderNav() {
 const chaveTut = () => atual === 'aporte' && mostraPrimeiros() ? 'comecar' : atual;
 const endereco = () => '#' + atual + (arg ? '/' + arg : '');
 /* o aviso da CVM fica só onde se fala de plano e de onde guardar, sempre no rodapé */
-const COM_AVISO = new Set(['painel', 'guardar', 'plano', 'onde', 'futuro', 'aporte', 'carteira', 'comparar', 'metas', 'metasano', 'radar', 'aprenda', 'fechar', 'dividas', 'salario']);
+const COM_AVISO = new Set(['mes', 'guardar', 'plano', 'onde', 'futuro', 'aporte', 'carteira', 'comparar', 'metas', 'metasano', 'radar', 'aprenda', 'fechar', 'dividas', 'salario']);
 function desenhar(animar) {
+  if (animar && S.D.pronto) DC.usou('ir', atual);
   const comeco = !S.D.pronto, y = scrollY;
   document.body.classList.toggle('no-comeco', comeco);
   $('#conteudo').innerHTML = comeco ? K.vComeco(logo('c')) : TELAS[atual](arg) + (COM_AVISO.has(atual) ? avisoLegal() : '');
   if (!animar) $$('.entrar, .anima-rosca, .etapa').forEach(e => e.classList.remove('entrar', 'anima-rosca', 'etapa-anima'));
   if (comeco) document.title = CONFIG.nome;
-  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') { H.depoisHoje(animar); OF.depoisHoje(); } setTimeout(DS.talvezConvite, 0); setTimeout(PF.talvezSeguir, 0); setTimeout(DO.talvezConviteDois, 0); if (atual === 'guardar') B.depoisGuardar(animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
-  const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg);
+  else { renderNav(); if (atual === 'retro') R.depoisRetro(arg); if (atual === 'painel') { H.depoisHoje(animar); OF.depoisHoje(); DC.depoisDica(); } if (atual === 'mes') { OF.depoisHoje(); DC.depoisDica(); } setTimeout(DS.talvezConvite, 0); setTimeout(PF.talvezSeguir, 0); setTimeout(DO.talvezConviteDois, 0); if (atual === 'guardar') B.depoisGuardar(animar); TN.montarVivo(atual, animar); if (atual !== 'metasano') R.sairMetas(); if (atual === 'metas') simular(); document.title = `${VIEWS.find(v => v.id === atual).nome} · ${CONFIG.nome}`; }
+  const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg && arg !== 'palavras');
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
   if (!comeco && atual !== 'retro') window.Movimento.tela($('#conteudo'), { abriu: !!animar });
@@ -162,13 +167,13 @@ function respondeu(id, v) {
 }
 /* respondeu tudo: salva o plano. No primeiro acesso a pessoa cai no painel; em "Meu plano", vê o plano ali mesmo */
 function entrarNoTino() {
-  const novo = !S.D.pronto; P.usarPlano(novo); if (novo) limparPasso();
+  const novo = !S.D.pronto; P.usarPlano(novo); if (novo) { limparPasso(); DC.comecouHoje(); }
   app.irPara(novo ? 'painel' : 'plano'); if (novo) app.atualizarMercado(); else toast('Plano salvo.');
 }
 
 /* ---------- cliques ---------- */
 const ACOES = {
-  ...PF.ACOES, ...ST.ACOES,
+  ...PF.ACOES, ...ST.ACOES, ...DC.ACOES,
   'fechar-dialogo': fecharDialogo,
   'tema': () => { const n = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro'; document.documentElement.dataset.tema = n; pref('tema', n); app.redesenhar(); },
   'tutorial': () => T.abrirTutorial(chaveTut()), 'tutorial-de-novo': () => { T.recomecarTutorial(); toast('Pronto. Cada tela vai se explicar de novo.'); T.talvezTutorial(chaveTut()); },
@@ -190,9 +195,9 @@ const ACOES = {
   'tirar-codigo': b => mudou(`${b.dataset.id} saiu da lista.`, () => { S.D.acompanhar = S.D.acompanhar.filter(c => c !== b.dataset.id); }),
   'exportar': exportar, 'exportar-csv': exportarCsv,
   /* com o backup ligado, apagar deste aparelho também esquece o código: senão o backup traria tudo de volta */
-  'apagar-tudo': b => pedirDeNovo(b, 'tudo', CF.cofreLigado() ? 'Apagar deste aparelho? O backup fica' : 'Apagar tudo mesmo?') && (CF.desligarCofre(), T.recomecarTutorial(), trocarTudo(modelo(), 'Tudo apagado deste aparelho.')),
+  'apagar-tudo': b => pedirDeNovo(b, 'tudo', CF.cofreLigado() ? 'Apagar deste aparelho? O backup fica' : 'Apagar tudo mesmo?') && (CF.desligarCofre(), T.recomecarTutorial(), DC.esquecerDescobertas(), trocarTudo(modelo(), 'Tudo apagado deste aparelho.')),
   'sair-exemplo': () => trocarTudo(modelo(), ''), 'ver-exemplo': () => trocarTudo(exemplo(), ''),
-  'comeco-pular': () => { S.D.pronto = true; salvar(); P.largarPlano(); limparPasso(); app.irPara('painel'); app.atualizarMercado(); },
+  'comeco-pular': () => { S.D.pronto = true; salvar(); P.largarPlano(); limparPasso(); DC.comecouHoje(); app.irPara('painel'); app.atualizarMercado(); },
   'g-grupo': b => P.gastosPergunta.grupo(b.dataset.id), 'g-novo': b => P.gastosPergunta.novo(b.dataset.grupo), 'g-tira': b => P.gastosPergunta.tira(b.dataset.id), 'g-media': () => P.gastosPergunta.media(), 'g-sugestao': () => P.voltarSugestao(),
   'usar-sugestao': b => { const c = document.getElementById('p-aporte'); if (c) { c.value = String(b.dataset.v).replace('.', ','); c.focus(); toast('Valor colocado. Toque em Salvar para confirmar.'); } },
   'organizar': () => E.abrirOrganizar(), 'extrato-guia': () => X.abrirGuia(), 'extrato-depois': () => X.lembrarDepois(),
@@ -208,24 +213,24 @@ const ACOES = {
   'abrir-orcamento': () => F.abrirOrcamento(), 'orc-novo': () => F.mexerOrcamento('novo'), 'orc-tira': b => F.mexerOrcamento('tira', +b.dataset.i),
   'guardei': b => guardei(b.dataset.para, +b.dataset.valor) || toast('Não achei onde registrar. Abra Meu plano e salve de novo.', 'erro'),
   'ext-somar': () => H.extSomar(), 'ext-parte': () => H.extParte(), 'ext-nao': () => H.extNao(), 'ext-tem': () => H.extTem(),
-  'guardar-tino': () => H.guardarTino(), 'tino-toque': () => H.guardarTino(), 'guardar-mudar': b => H.guardarMudar(b), 'guardar-valor': b => H.guardarValor(b), 'guardar-passei': () => H.guardarPassei(), 'guardar-desfazer': () => H.guardarDesfazer(),
+  'guardar-tino': () => H.guardarTino(), 'tino-toque': () => H.guardarTino(), 'tino-brinca': b => TN.brincar(b), 'guardar-mudar': b => H.guardarMudar(b), 'guardar-valor': b => H.guardarValor(b), 'guardar-passei': () => H.guardarPassei(), 'guardar-desfazer': () => H.guardarDesfazer(),
   'quitei': b => pedirDeNovo(b, 'quitei', 'Quitou mesmo?') && mudou('Parabéns! Agora o plano segue para a reserva.', () => { S.D.guia.divida = 'nao'; S.D.guia.ritmo ||= 'forte'; S.D.dividas.forEach(d => { d.quitada ||= hojeISO(); }); }),
   'boleto-novo': () => Q.abrirBoleto(), 'boleto-copiar': b => Q.copiarCodigo(b.dataset.id), 'conta-nova': () => Q.abrirConta(), 'conta-editar': b => Q.abrirConta(b.dataset.id), 'conta-apagar': b => Q.apagarConta(b.dataset.id), 'contas-achadas': () => Q.abrirAchadas(), 'saldo-conta': () => Q.abrirSaldo(),
   'conta-paguei': b => Q.paguei(b.dataset.id, b.dataset.mes), 'conta-desfaz': b => Q.desfazerPago(b.dataset.id, b.dataset.mes),
   'divida-nova': () => V.abrirDivida(), 'divida-editar': b => V.abrirDivida(b.dataset.id), 'divida-apagar': b => V.apagarDivida(b.dataset.id), 'divida-quitei': b => pedirDeNovo(b, 'dv' + b.dataset.id, 'Quitou mesmo?') && V.quiteiDivida(b.dataset.id),
   'sug-depois': b => esconderSugestao(b.dataset.id),
-  'desejo-novo': () => B.abrirDesejo(), 'desejo-editar': b => B.abrirDesejo(b.dataset.id), 'desejo-por': b => B.abrirPorNoDesejo(b.dataset.id), 'desejo-comprei': b => B.comprei(b.dataset.id), 'desejo-apagar': b => B.apagarDesejo(b.dataset.id),
-  'racha-novo': () => A.abrirRacha(), 'racha-pagou': b => A.pagou(b.dataset.pessoa, b.dataset.lado), 'racha-desfaz': b => A.desfazerPago(b.dataset.id), 'racha-pix': () => A.abrirPix(), 'pix-qr': b => A.abrirQr(+b.dataset.valor, b.dataset.de), 'pix-copiar': b => A.copiarPix(b), 'racha-apagar': b => A.apagarRacha(b.dataset.id),
+  'desejo-ver': b => B.verDesejo(b.dataset.id), 'desejo-novo': () => B.abrirDesejo(), 'desejo-editar': b => B.abrirDesejo(b.dataset.id), 'desejo-por': b => B.abrirPorNoDesejo(b.dataset.id), 'desejo-comprei': b => B.comprei(b.dataset.id), 'desejo-apagar': b => B.apagarDesejo(b.dataset.id),
+  'racha-novo': () => A.abrirRacha(), 'pessoa-ver': b => A.abrirPessoa(b.dataset.pessoa, b.dataset.lado), 'racha-pagou': b => A.pagou(b.dataset.pessoa, b.dataset.lado), 'racha-desfaz': b => A.desfazerPago(b.dataset.id), 'racha-pix': () => A.abrirPix(), 'pix-meu': () => A.abrirMeuQr(), 'pix-qr': b => A.abrirQr(+b.dataset.valor, b.dataset.de), 'pix-copiar': b => A.copiarPix(b), 'racha-apagar': b => A.apagarRacha(b.dataset.id),
   'emprestei-novo': () => A.abrirEmprestei(), 'devo-novo': () => A.abrirDevo(), 'role-novo': () => A.abrirRole('role'), 'vaquinha-novo': () => A.abrirRole('vaquinha'),
   'role-conta': b => A.abrirConta(b.dataset.id), 'role-conta-apagar': b => A.apagarConta(b.dataset.id, b.dataset.conta), 'role-fechar': b => A.abrirFecharRole(b.dataset.id),
   'role-apagar': b => A.apagarRole(b.dataset.id), 'role-concluir': b => A.concluirRole(b.dataset.id), 'vaquinha-pagou': b => A.vaquinhaPagou(b.dataset.id, b.dataset.pessoa),
   'partilha-nova': () => A.abrirPartilha(), 'partilha-editar': b => A.abrirPartilha(b.dataset.id), 'partilha-apagar': b => A.apagarPartilha(b.dataset.id), 'partilha-pagou': b => A.partilhaPagou(b.dataset.id, b.dataset.pessoa),
   'colar': () => AU.abrirColar(), 'colar-area': () => AU.colarArea(), 'auto-ok': b => AU.autoOk(b.dataset.id), 'auto-tudo': () => AU.autoTudo(), 'auto-mudou': b => AU.autoMudou(b.dataset.id), 'auto-nao': b => AU.autoNao(b.dataset.id),
   'onde-nivel': b => OG.escolherNivel(b), 'onde-comparar': () => { compararValor(OG.valorOferta()); app.irPara('comparar'); }, 'oferta-ex': b => OG.exemploOferta(b), 'postar-comeco': () => OG.postarComeco(), 'postar-desejo': b => PO.postarDesejo(b.dataset.id), 'postar-desafio': b => PO.postarDesafio(b.dataset.id), 'postar-mes': () => PO.postarMes(), 'entrada-nova': b => VI.abrirEntrada('', b?.dataset?.tipo || ''), 'salario-mudar': () => VI.abrirMudarSalario(), 'salario-desligar': () => VI.desligarSalario(), 'futuro-compartilhar': () => VI.compartilharFuturo(), 'desafio-novo': b => VI.abrirNovoDesafio(b.dataset.tipo), 'desafio-sem': b => VI.abrirNovoDesafio('sem', b.dataset.cat), 'dsf-semana': b => VI.semanaFeita(b.dataset.id), 'dsf-troco': b => VI.trocoSeparado(b.dataset.id), 'dsf-fim': b => VI.encerrarDesafio(b.dataset.id), 'sal-nao': () => H.salarioDepois(), 'conectar': b => AU.conectar(b.dataset.v), 'conectar-nao': () => AU.conectarDepois(), 'vz-cancelei': b => VZ.vzCancelei(b.dataset.k), 'vz-uso': b => VZ.vzUso(b.dataset.k), 'vz-apagar': b => VZ.vzApagar(b.dataset.k), 'lac-estimar': () => H.lacEstimar(), 'lac-nada': () => H.lacNada(), 'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'at-ligar': () => AU.atLigar(), 'at-trocar': () => AU.atLigar(true), 'at-instalar': () => AU.atInstalar(), 'at-copiar': () => AU.atCopiar(), 'at-sync': () => AU.atSync(), 'at-desligar': () => AU.atDesligar(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
-  'au-video': b => AU.auVideo(b.dataset.v), 'au-flutuar': () => AU.auFlutuar(), 'av-link': () => AU.avLink(), 'av-fechou': () => AU.avLink(true), 'av-ligar': () => AU.atLigar(), 'ver-ofensiva': () => OF.abrirOfensiva(), 'ver-nota': () => OF.abrirNota(), 'nao-gastei': b => OF.naoGastei(b.dataset.dia), 'of-visto': () => OF.marcoVisto(), 'missao-escolher': b => OF.missaoEscolher(b.dataset.sab, b.dataset.t), 'dsf-criar': () => DS.abrirCriar(), 'dsf-convidar': b => DS.abrirConvite(b.dataset.id), 'dsf-copiar': b => DS.copiar(b.dataset.id), 'dsf-compartilhar': b => DS.compartilhar(b.dataset.id), 'dsf-atualizar': () => DS.sincronizar(true), 'dsf-gerenciar': b => DS.abrirGerenciar(b.dataset.id), 'dsf-sair': b => DS.sair(b.dataset.id, b), 'dsf-tirar': b => DS.tirar(b.dataset.id, b.dataset.membro, b),
+  'au-video': b => AU.auVideo(b.dataset.v), 'au-flutuar': () => AU.auFlutuar(), 'av-link': () => AU.avLink(), 'av-fechou': () => AU.avLink(true), 'av-ligar': () => AU.atLigar(), 'ver-ofensiva': () => OF.abrirOfensiva(), 'ver-nota': () => OF.abrirNota(), 'nao-gastei': b => OF.naoGastei(b.dataset.dia), 'of-visto': () => OF.marcoVisto(), 'ver-missao': () => OF.abrirMissao(), 'missao-escolher': b => OF.missaoEscolher(b.dataset.sab, b.dataset.t), 'dsf-criar': () => DS.abrirCriar(), 'dsf-convidar': b => DS.abrirConvite(b.dataset.id), 'dsf-copiar': b => DS.copiar(b.dataset.id), 'dsf-compartilhar': b => DS.compartilhar(b.dataset.id), 'dsf-atualizar': () => DS.sincronizar(true), 'dsf-gerenciar': b => DS.abrirGerenciar(b.dataset.id), 'dsf-sair': b => DS.sair(b.dataset.id, b), 'dsf-tirar': b => DS.tirar(b.dataset.id, b.dataset.membro, b),
   'postar-ofensiva': () => OF.postarOfensiva(), 'postar-nota': () => OF.postarNota(),
   'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
-  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(),
+  'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(), 'minha-meta': b => R.abrirMinha(b.dataset.id), 'minha-tem': b => R.abrirTem(b.dataset.id), 'minha-fiz': b => R.fizMinha(b.dataset.id), 'minha-apagar': b => R.apagarMinha(b.dataset.id),
   'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
 };
 let apertou = null; // só fecha se o clique começou E terminou fora da caixa (selecionar texto não fecha)
@@ -236,6 +241,7 @@ document.addEventListener('click', ev => {
   if (ev.target.id === 'dialogo') return apertou === ev.target && fecharDialogo();
   if (!b) return;
   if (b.dataset.ir) { ev.preventDefault(); return app.irPara(b.dataset.ir, b.dataset.arg || null); }
+  DC.usou('acao', b.dataset.acao);
   (ACOES[b.dataset.acao] || MP.ACOES[b.dataset.acao] || CC.ACOES[b.dataset.acao] || DO.ACOES[b.dataset.acao] || BK.ACOES[b.dataset.acao])?.(b);
 });
 function fecharMais() { const f = $('#folhaMais'); if (f && !f.hidden) { f.hidden = true; $('[data-acao="nav-mais"]').setAttribute('aria-expanded', 'false'); return true; } return false; }
@@ -269,7 +275,7 @@ document.addEventListener('input', ev => {
   if (t.id === 'pc-preco') A.mexeuPosso();
   if (t.id === 'pc-horas') A.mudouHoras(t);
   if (t.id === 'cl-txt') AU.mexeuColar();
-  if (t.id === 'mais-busca') B.buscarMais(t.value);
+  if (t.id === 'mais-busca') DC.buscarMais(t.value);
   if (t.id === 'of-txt' || t.id === 'of-valor') OG.mexeuOferta();
   if (t.dataset?.novo) P.mexeuNovo(t);
   if (t.id === 'an-txt') E.mexeuAnotar(t);
@@ -352,6 +358,7 @@ CF.quandoMudarDeFora(() => { if (document.querySelector('dialog[open]') || ['INP
 CF.ouvintes.add(() => { if (S.D.pronto) renderNav(); });
 syncCofre(); setInterval(syncCofre, 60e3);
 /* Tino a dois: o mesmo ritmo do backup */
+ouvintesDois.add(m => { if (m === 'mudou' && S.D.pronto) renderNav(); });
 const syncDois = () => { if (S.D.dois && document.visibilityState === 'visible') sincronizarDois(); };
 PF.sincronizarAmigos(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') PF.sincronizarAmigos(); });
 syncDois(); setInterval(syncDois, 60e3); document.addEventListener('visibilitychange', syncDois);
@@ -360,7 +367,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* instalar como app: Chrome e Edge avisam que dá; o botão fica na tela Atalho e mensagens */
 function instalar() { const p = app.instalar; if (!p) return; app.instalar = null; p.prompt(); p.userChoice.finally(() => app.redesenhar()); }
 addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); app.instalar = ev; if (atual === 'auto') app.redesenhar(); });
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.port !== '47995' /* a demonstração nunca abre de uma cópia velha */ && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (S.erroDados) listarCopias().then(L => L.some(c => c.motivo !== 'erro') ? abrirCopias('Não consegui ler o que estava salvo. Escolha a cópia mais recente para voltar.') : toast('Não consegui ler o que estava salvo. Se tiver uma cópia, abra em Ajustes.', 'erro'));
 app.atualizarMercado();
 /* desafio entre amigos: manda os pontos e busca o placar a cada 10 minutos com o app aberto (só quem está em algum grupo) */

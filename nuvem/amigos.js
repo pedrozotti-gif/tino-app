@@ -9,6 +9,7 @@
      pe:<para>:<de>   pedido esperando     pb:<id>:<outro>  bloqueado
      rc:<para>:<de>:<conquista>  a reação, uma por pessoa em cada conquista
      ab:<id> <bot>    a conta do bot da mesma pessoa, para o pedido chegar no chat; bp:<bot> <id> é o caminho de volta (os botões)
+     rn:<para>:<de>:<conquista>  já avisou dessa reação (some em 7 dias: tirar e pôr de novo não avisa outra vez)
      pn:<para>:<de>   já avisou desse pedido (some em 7 dias: pedir de novo não vira spam) */
 export const MAX_AMIGOS = 100, MAX_PEDIDOS = 50, MAX_FOTO = 40_000;
 const TTL = 400 * 86400, TTL_PEDIDO = 60 * 86400, TTL_REACAO = 45 * 86400;
@@ -90,7 +91,7 @@ export async function doAmigos(rota, id, corpo, env, json, { idBot = null, avisa
   const amigo = await env.KV.get(`am:${id}:${outro}`);
   const juntar = async () => { const v = { desde: Date.now() }; await gravar(`am:${id}:${outro}`, v); await gravar(`am:${outro}:${id}`, v); await apagar(`pe:${id}:${outro}`); await apagar(`pe:${outro}:${id}`); };
   /* o aviso no chat nunca derruba o pedido: se falhar, a pessoa vê no app */
-  const contar = async tipo => { const bt = await env.KV.get('ab:' + outro); if (bt) await avisar(bt, tipo, cartao(eu)).catch(e => console.log('aviso de amigo', e?.message)); };
+  const contar = async (tipo, q) => { const bt = await env.KV.get('ab:' + outro); if (bt) await avisar(bt, tipo, cartao(eu), q).catch(e => console.log('aviso de amigo', e?.message)); };
   const cheio = async x => (await lista(`am:${x}:`, MAX_AMIGOS + 1)).length >= MAX_AMIGOS;
   if (rota === 'ver') return json({ ...cartao(dele), amigo: !!amigo, pedi: !!await env.KV.get(`pe:${outro}:${id}`), pediu: !!await env.KV.get(`pe:${id}:${outro}`) });
   if (rota === 'pedir') {
@@ -118,9 +119,11 @@ export async function doAmigos(rota, id, corpo, env, json, { idBot = null, avisa
   if (rota === 'reagir') {
     if (!amigo) return json({ erro: 'Vocês ainda não são amigos no Tino.' }, 403);
     const q = String(corpo.conquista || ''); if (!dele.conquistas.some(x => x.id === q)) return json({ erro: 'Essa conquista não aparece mais.' }, 404);
-    const k = `rc:${outro}:${id}:${q}`; if (!corpo.tipo) { await apagar(k); return json({ ok: true }); }
+    const k = `rc:${outro}:${id}:${q}`; if (!corpo.tipo) { await apagar(k); await contar('desreagiu', q); return json({ ok: true }); }
     if (!REACOES.has(corpo.tipo)) return json({ erro: 'Não conheço essa reação.' }, 400);
-    await gravar(k, { tipo: corpo.tipo, em: Date.now() }, TTL_REACAO); return json({ ok: true });
+    await gravar(k, { tipo: corpo.tipo, em: Date.now() }, TTL_REACAO);
+    const rn = `rn:${outro}:${id}:${q}`; if (!await env.KV.get(rn)) { await gravar(rn, 1, 7 * 86400); await contar('reagiu', q); }
+    return json({ ok: true });
   }
   return json({ erro: 'Não conheço esse pedido.' }, 404);
 }

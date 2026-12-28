@@ -67,17 +67,21 @@ export function vAporte() {
 
 /* ===================================================================== MOVIMENTAÇÕES */
 let filtro = '';
-export const filtrarMov = f => { filtro = f; };
+export const filtrarMov = f => { filtro = f; abertos = null; };
+/* um mês aberto por vez no começo; os que a pessoa abriu continuam abertos depois de editar */
+let abertos = null;
+document.addEventListener('toggle', e => { const m = e.target.dataset?.mes; if (m && e.target.matches('.mv-mes') && abertos) abertos[e.target.open ? 'add' : 'delete'](m); }, true);
 export function vMovimentos() {
   const D = S.D, acoes = `<button type="button" class="btn btn-primario" data-acao="mov">${ic('mais', 18)}Registrar</button>`;
   if (filtro && !ativoDe(filtro)) filtro = '';
   if (!D.movimentos.length) return topo('Histórico', 'Tudo que entrou, saiu e rendeu') + abas(ABAS_HIST, 'movimentos', 'Histórico') + `<section class="card">${vazio('lista', 'Nenhuma movimentação ainda', 'Depósitos, saques, saldos e dividendos aparecem aqui, por mês.', `<button type="button" class="btn btn-primario" data-acao="mov">${ic('mais', 18)}Registrar a primeira</button>`)}</section>`;
   const l = emOrdem(D.movimentos).reverse().filter(m => !filtro || m.ativo === filtro), meses = [...new Set(l.map(m => mesDe(m.data)))];
+  abertos ||= new Set(meses.slice(0, 1));
   const item = m => { const a = ativoDe(m.ativo), t = CONFIG.movimentos[m.tipo], sin = m.tipo === 'venda' ? '−' : m.tipo === 'saldo' ? '=' : '+';
     return `<li><button type="button" class="mov" data-acao="editar-mov" data-id="${m.id}"><span class="mov-ic ${m.tipo}">${ic(t.icone, 18)}</span><span class="mov-nome"><strong>${esc(a.nome)}</strong><small>${m.inicial ? 'Saldo ao começar' : t.nome}${m.qtd ? ` · ${fmtN(m.qtd, 8)}` : ''}${m.nota ? ` · ${esc(m.nota)}` : ''}</small></span><span class="mov-val"><strong class="m">${sin} ${fmt(m.valor)}</strong><small>${fmtData(m.data).slice(0, 5)}</small></span></button></li>`; };
   return `${topo('Histórico', plural(D.movimentos.length, 'movimentação', 'movimentações'), acoes)}${abas(ABAS_HIST, 'movimentos', 'Histórico')}<div class="entrar">
     <div class="filtro"><label for="f-ativo">Mostrar</label><select id="f-ativo"><option value="">Todos os investimentos</option>${D.ativos.map(a => `<option value="${a.id}" ${a.id === filtro ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></div>
-    ${meses.map(me => { const ms = l.filter(m => mesDe(m.data) === me), ap = soma(ms.filter(m => !m.inicial).map(m => m.tipo === 'compra' ? m.valor : m.tipo === 'venda' ? -m.valor : 0)); return `<section class="card mes-mov" aria-labelledby="mm-${me}"><div class="card-cab"><h2 id="mm-${me}">${mesLabel(me)}</h2><span class="muted pequeno">Aporte do mês: <strong class="m">${fmt(ap)}</strong></span></div><ul class="lista-mov">${ms.map(item).join('')}</ul></section>`; }).join('') || '<p class="muted">Nada registrado nesse investimento.</p>'}</div>`;
+    ${meses.length ? `<section class="card mv-card" aria-label="Movimentações por mês">${meses.map(me => { const ms = l.filter(m => mesDe(m.data) === me), ap = soma(ms.filter(m => !m.inicial).map(m => m.tipo === 'compra' ? m.valor : m.tipo === 'venda' ? -m.valor : 0)); return `<details class="mv-mes" data-mes="${me}" ${abertos.has(me) ? 'open' : ''}><summary><h2>${mesLabel(me)}</h2><small>${plural(ms.length, 'movimentação', 'movimentações')}</small><span class="mv-ap"><small>${ap < 0 ? 'Tirou' : 'Guardou'}</small> <strong class="m">${fmt(Math.abs(ap))}</strong></span>${ic('seta', 16)}</summary><ul class="lista-mov">${ms.map(item).join('')}</ul></details>`; }).join('')}</section>` : '<p class="muted">Nada registrado nesse investimento.</p>'}</div>`;
 }
 
 /* ===================================================================== METAS E SIMULADOR */

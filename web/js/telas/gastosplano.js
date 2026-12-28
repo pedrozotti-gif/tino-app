@@ -10,7 +10,7 @@ import { guiaBancos, ACEITA } from './extrato.js';
 import { lerArquivo, fecharRevisao } from './importacao.js';
 
 const DICA = Object.fromEntries([...CONFIG.gastos, CONFIG.gastoPessoas].map(c => [c.id, c.dica])), M = v => `<span class="m">${fmt0(v)}</span>`;
-const ICONE = { moradia: 'casa', contas: 'raio', comida: 'carrinho', transporte: 'carro', saude: 'coracao', familia: 'pessoas', parcelas: 'cartao', lazer: 'musica', delivery: 'garfo', compras: 'sacola', assinaturas: 'tv', pessoas: 'enviar', outros: 'pontos' };
+export const ICONE = { moradia: 'casa', contas: 'raio', comida: 'carrinho', transporte: 'carro', saude: 'coracao', familia: 'pessoas', parcelas: 'cartao', lazer: 'musica', delivery: 'garfo', compras: 'sacola', assinaturas: 'tv', pessoas: 'enviar', outros: 'pontos' };
 export const PAGS = [
   { t: 'Quanto custa manter a casa?', s: 'O que você paga todo mês. Um valor aproximado já serve.', ids: ['moradia', 'contas', 'familia', 'parcelas'] },
   { t: 'E o dia a dia?', s: 'Pense em uma semana comum e multiplique por quatro.', ids: ['comida', 'transporte', 'saude'] },

@@ -5,7 +5,7 @@ import { S, salvar } from '../estado.js';
 import { hojeISO, mesDe } from '../calculos.js';
 import { abrirDialogo, mudou } from '../nucleo.js';
 import { story } from '../story.js';
-import { svgChama, svgMisterio, PALETA } from '../fogo.js';
+import { svgChama, svgMisterio } from '../fogo.js';
 import { svgEmblema } from '../emblema.js';
 import { linhaNoHoje } from './desafio.js';
 import { diaMais } from '../dia.js';
@@ -33,22 +33,19 @@ export function seloOfensiva(o) {
 }
 
 /* ---------- o cartão do dia: comemoração de marco, ou "não gastei nada" ---------- */
+export const temMarco = o => !!o.marco && S.D.vistos.ofensiva !== chaveMarco(o);
+const ontemVazio = (o, h) => { const d = diaMais(h, -1), ini = S.D.vistos?.inicio; return !o.hojeFeito && !o.presentes.has(d) && (!ini || d >= ini) && !(S.D.semGasto || []).includes(d); };
 export function cartaoOfensiva(o, h) {
-  if (o.marco && S.D.vistos.ofensiva !== chaveMarco(o)) {
+  if (temMarco(o)) {
     const prox = NIVEIS.find(n => n.de > o.dias);
     return `<section class="card of-marco fogo-${o.nivel.id}" aria-labelledby="hMarco">${fogo(o.nivel, 30)}
       <div class="of-txt"><h2 id="hMarco">${plural(o.marco, 'dia', 'dias')} de ofensiva!</h2><p>Seu fogo agora é <strong>${o.nivel.nome}</strong>.${prox ? ` A próxima cor chega com ${prox.de} dias, e é surpresa.` : ' A cor mais alta de todas.'}</p></div>
       <div class="of-acoes"><button type="button" class="btn btn-p btn-primario" data-acao="postar-ofensiva">${ic('compartilhar', 16)}Postar</button><button type="button" class="btn btn-p btn-fantasma" data-acao="of-visto">Fechar</button></div></section>`;
   }
-  if (o.hojeFeito) return '';
-  const ontem = diaMais(h, -1), ini = S.D.vistos?.inicio;
-  const ontemVazio = !o.presentes.has(ontem) && (!ini || ontem >= ini) && !(S.D.semGasto || []).includes(ontem);
-  const tit = o.dias ? (o.dias === 1 ? 'Mantenha o fogo aceso' : `Mantenha seus ${o.dias} dias`) : 'Comece uma ofensiva hoje';
-  const txt = o.dias ? 'Anote um gasto ou diga que não gastou nada, e o fogo continua.' : 'Cada dia em que você anota um gasto ou diz que não gastou conta um dia.';
-  return `<section class="card of-hoje" aria-labelledby="hOfHoje">${fogo(o.nivel, 26)}
-    <div class="of-txt"><h2 id="hOfHoje">${tit}</h2><p>${txt}</p></div>
-    <div class="of-acoes"><button type="button" class="btn btn-p" data-acao="nao-gastei" data-dia="${h}">${ic('ok', 16)}Não gastei nada hoje</button>${ontemVazio ? `<button type="button" class="btn btn-p btn-fantasma" data-acao="nao-gastei" data-dia="${ontem}">Ontem também não</button>` : ''}</div></section>`;
+  return '';
 }
+/* o mesmo botão no detalhe do fogo e no do dia, enquanto hoje não contou */
+export const botaoNaoGastei = (h = hojeISO()) => minhaOfensiva(h).hojeFeito ? '' : `<button type="button" class="btn" data-acao="nao-gastei" data-dia="${h}">${ic('ok', 18)}Não gastei nada hoje</button>`;
 export function naoGastei(dia) {
   const h = hojeISO();
   if (dia !== h && dia !== diaMais(h, -1)) return;
@@ -61,26 +58,19 @@ export function marcoVisto() {
   mudou('', () => { S.D.vistos.ofensiva = chaveMarco(o); });
 }
 
-/* ---------- o detalhe da ofensiva: calendário do mês, recorde, escudos e a escada de cores ---------- */
+/* ---------- o detalhe da ofensiva: o fogo grande, o escudo do lado e a escada de cores ---------- */
 export function abrirOfensiva() {
-  const h = hojeISO(), o = minhaOfensiva(h), mes = mesDe(h), ini = mes + '-01';
-  const vazios = new Date(ini + 'T12:00').getDay(), dias = [];
-  for (let d = ini; mesDe(d) === mes; d = diaMais(d, 1)) dias.push(d);
-  const ROT = { presente: 'contou', escudo: 'salvo pelo escudo', vazio: 'ficou sem nada', hoje: 'hoje, ainda falta', futuro: '', antes: '' };
-  const cel = d => { const e = estadoDoDia(o, d, h); return `<li class="ofc ofc-${e}${d === h ? ' ofc-agora' : ''}" aria-label="Dia ${+d.slice(8)}${ROT[e] ? ': ' + ROT[e] : ''}">${e === 'escudo' ? ic('escudo', 14) : `<span>${+d.slice(8)}</span>`}</li>`; };
-  const cal = `<ol class="of-cal" aria-label="Dias de ${nomeMes(mes)}">${'<li class="ofc ofc-nada" aria-hidden="true"></li>'.repeat(vazios)}${dias.map(cel).join('')}</ol>`;
-  const sem = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(l => `<span aria-hidden="true">${l}</span>`).join('');
+  const h = hojeISO(), o = minhaOfensiva(h);
   const prox = NIVEIS.find(n => n.de > o.dias);
   /* só aparece a cor que a pessoa já teve. As outras ficam em segredo, com os dias que faltam */
   const visto = Math.max(o.dias, o.recorde), escada = NIVEIS.slice(1).map(n => n.de > visto ? `<li class="segredo"><span class="fogo" aria-hidden="true">${svgMisterio(32)}</span><span class="of-nome">Cor surpresa</span><small>${n.de} dias</small></li>` : `<li class="${o.nivel.id === n.id ? 'agora' : o.dias >= n.de ? 'feito' : ''}">${fogo(n, 20)}<span class="of-nome">${n.nome}</span><small>${n.de === 1 ? '1 dia' : `${n.de} dias`}</small>${o.nivel.id === n.id ? '<strong class="of-voce">você</strong>' : ''}</li>`).join('');
   abrirDialogo('Sua ofensiva', o.dias ? `${plural(o.dias, 'dia seguido', 'dias seguidos')} · ${o.nivel.nome}` : 'Comece hoje: anote um gasto ou diga que não gastou',
-    `<div class="of-numeros"><div>${fogo(o.nivel, 28)}<strong class="m">${o.dias}</strong><small>dias agora</small></div><div><strong class="m">${o.recorde}</strong><small>seu recorde</small></div><div>${ic('escudo', 22)}<strong class="m">${o.escudos}</strong><small>${o.escudos === 1 ? 'escudo' : 'escudos'}</small></div></div>
-    <h3 class="of-sub">${cap(nomeMes(mes))}</h3><div class="of-semana">${sem}</div>${cal}
-    <p class="of-legenda"><span class="ofc ofc-presente mini" aria-hidden="true"></span>contou <span class="ofc ofc-escudo mini" aria-hidden="true">${ic('escudo', 10)}</span>escudo <span class="ofc ofc-vazio mini" aria-hidden="true"></span>sem nada</p>
+    `<div class="of-topo"><div class="of-fogo">${fogo(o.nivel, 44)}<div><strong class="m">${o.dias}</strong><span>${o.dias === 1 ? 'dia seguido' : 'dias seguidos'}</span><small>Recorde: <span class="m">${o.recorde}</span></small></div></div>
+      <div class="of-escudo">${ic('escudo', 26)}<strong><span class="m">${o.escudos}</span> ${o.escudos === 1 ? 'escudo' : 'escudos'}</strong><small>Salva um dia esquecido</small></div></div>
     <h3 class="of-sub">Como funciona</h3>
     <ul class="of-regras"><li>Conta o dia em que você anota um gasto (aqui, por mensagem ou no atalho) ou toca em "Não gastei nada".</li><li>A cada 7 dias seguidos você ganha 1 escudo (guarda até 2). Esqueceu um dia? O escudo salva a ofensiva.</li><li>Anotou depois um gasto de ontem? Conta para ontem.</li></ul>
     <h3 class="of-sub">As cores do fogo</h3><p class="muted pequeno">${prox ? `Faltam ${plural(prox.de - o.dias, 'dia', 'dias')} para o seu fogo mudar de cor. ${prox.de > visto ? 'Qual vem agora? Só chegando lá.' : ''}` : 'Você chegou na cor mais alta.'}</p><ol class="of-escada">${escada}</ol>
-    <div class="dlg-rodape">${o.dias ? `<button type="button" class="btn btn-primario" data-acao="postar-ofensiva">${ic('compartilhar', 18)}Postar minha ofensiva</button>` : ''}</div>`);
+    <div class="dlg-rodape">${botaoNaoGastei(h)}${ontemVazio(o, h) ? `<button type="button" class="btn btn-fantasma" data-acao="nao-gastei" data-dia="${diaMais(h, -1)}">Ontem também não</button>` : ''}${o.dias ? `<button type="button" class="btn btn-primario" data-acao="postar-ofensiva">${ic('compartilhar', 18)}Postar minha ofensiva</button>` : ''}</div>`);
 }
 
 /* ---------- a Nota do mês ---------- */
@@ -122,6 +112,17 @@ export function missaoEscolher(sab, t) {
 }
 /* na Hoje, o fogo e a nota são dois blocos pequenos. O resto abre ao tocar */
 export const blocoFogo = o => `<button type="button" class="hj-bl hj-fogo" data-acao="ver-ofensiva"><span class="hj-t">Seu fogo</span><span class="hj-n"><span class="hj-chama fogo-${o.nivel.id}" aria-hidden="true">${svgChama(o.nivel.id, 34)}</span><span class="m">${o.dias}</span><small>${o.dias === 1 ? 'dia' : 'dias'}</small></span><span class="hj-x">${o.hojeFeito ? 'Hoje já contou' : o.dias ? 'Anote pra manter' : 'Comece hoje'}</span></button>`;
+/* a missão num bloco do tamanho do fogo: o que falta fazer, e o resto ao tocar */
+export function blocoMissaoMini(h = hojeISO()) {
+  if (!minhaNota(h)) return '';
+  const w = semanaDeMissoes(S.D, sabadoDe(h), h); if (!w.ofertas.length) return '';
+  const m = w.valendo, esc_ = w.podeEscolher, n = esc_ ? 'Escolha' : m.feito ? 'Feita' : m.reais ? 'Valendo' : `<span class="m">${m.progresso.n}</span><small>de ${m.progresso.de}</small>`;
+  return `<button type="button" class="hj-bl hj-mis" data-acao="ver-missao"><span class="hj-t">Missão da semana</span><span class="hj-n">${ic(m?.feito && !esc_ ? 'ok' : 'bandeira', 22)}${n}</span><span class="hj-x">${esc_ ? 'Uma de 3, até quarta' : m.titulo}</span></button>`;
+}
+export function abrirMissao() {
+  const h = hojeISO(), n = minhaNota(h); if (!n) return;
+  abrirDialogo('Missão da semana', 'Cumprir sobe a sua nota do mês.', `<div class="mis-dlg">${cartaoMissao(n, h)}${cartaoNota(n)}</div>`);
+}
 export const cartaoNota = n => n ? `<button type="button" class="hj-bl nota-mes" data-acao="ver-nota" aria-label="Nota de ${nomeMes(n.mes)}: ${n.nota} de 1000, ${n.faixa.nome}. Ver como subir"><span class="hj-t">Nota de ${nomeMes(n.mes)}</span><span class="hj-n"><span class="nota-num m">${n.nota}</span><small>de 1000</small></span><span class="hj-x">${n.faixa.nome}</span><span class="nota-emb">${svgEmblema(n.faixa.id, 40)}</span></button>` : '';
 export function cartaoMissao(n, h) {
   const m = n ? blocoMissao(h) + linhaNoHoje() : ''; return m ? `<section class="hj-missao" aria-label="Missão da semana">${m}</section>` : '';
@@ -148,20 +149,15 @@ export function abrirNota() {
 }
 
 /* ---------- imagens para postar: dias e pontos, nunca reais ---------- */
-const MUNDO_FOGO = { apagado: 'noite', faisca: 'ouro', chama: 'sol', rosa: 'sol', roxo: 'noite', azul: 'mar', verde: 'jardim', ouro: 'ouro', lenda: 'noite' };
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 export function postarOfensiva() {
-  const h = hojeISO(), o = minhaOfensiva(h), n = notaDoMes(S.D, mesDe(h), h), prox = NIVEIS.find(x => x.de > o.dias);
+  const h = hojeISO(), o = minhaOfensiva(h);
   const semana = Array.from({ length: 7 }, (_, i) => { const d = diaMais(h, i - 6); return { letra: LETRAS[new Date(d + 'T12:00').getDay()], estado: estadoDoDia(o, d, h) }; });
-  const ant = [...NIVEIS].reverse().find(x => x.de <= o.dias);
-  return story({ arquivo: 'tino-ofensiva.png', mundo: MUNDO_FOGO[o.nivel.id] || 'noite', cara: 'forca', aderece: 'faixa', fita: 'Minha ofensiva', chama: PALETA[o.nivel.id]?.chama, grande: String(o.dias), unidade: o.dias === 1 ? 'dia seguido' : 'dias seguidos', semana, selo: o.nivel.nome,
-    destaques: [['Recorde', plural(o.recorde, 'dia', 'dias')], prox ? [`Pra ${prox.nome.toLowerCase()}`, `${prox.de - o.dias === 1 ? 'falta' : 'faltam'} ${plural(prox.de - o.dias, 'dia', 'dias')}`] : ['Chegou na', 'cor mais alta'], n ? ['Nota do mês', `${n.nota} de 1000`] : null, o.escudos ? ['Escudos', String(o.escudos)] : null].filter(Boolean) });
+  return story({ arquivo: 'tino-ofensiva.png', fita: `Minha ofensiva: ${o.nivel.nome}`, grande: String(o.dias), unidade: o.dias === 1 ? 'dia seguido' : 'dias seguidos', semana, nivel: Math.min(1, .2 + o.dias / 60) });
 }
 export function postarNota() {
-  const h = hojeISO(), n = minhaNota(h), o = minhaOfensiva(h); if (!n) return;
-  const P = n.partes;
-  return story({ arquivo: 'tino-nota-do-mes.png', mundo: { comecando: 'sol', caminho: 'mar', bem: 'noite', craque: 'jardim', lenda: 'ouro' }[n.faixa.id] || 'noite', cara: n.nota >= 600 ? 'uau' : 'feliz', aderece: n.nota >= 800 ? 'coroa' : 'estrela', fita: `Minha nota de ${nomeMes(n.mes)}`, grande: String(n.nota), unidade: 'de 1000', partes: PARTES.map(([k, nome]) => [nome, P[k] ? P[k].pts : null, P[k] ? P[k].max : 0]),
-    destaques: [['Minha faixa', n.faixa.nome], ['Ofensiva', plural(o.dias, 'dia', 'dias')], ['Missões', `${P.missoes.lista.filter(w => w.pts > 0).length} de ${P.missoes.lista.length}`], n.parcial ? ['Ainda rolando', `até ${+h.slice(8)} de ${nomeMes(h.slice(0, 7))}`] : null].filter(Boolean) });
+  const n = minhaNota(hojeISO()); if (!n) return;
+  return story({ arquivo: 'tino-nota-do-mes.png', fita: `Minha nota de ${nomeMes(n.mes)}${n.parcial ? ', até agora' : ''}`, grande: String(n.nota), unidade: 'de 1000', selo: n.faixa.nome, nivel: n.nota / 1000, feliz: n.nota >= 800 });
 }
 
 /* ---------- a animação quando a ofensiva sobe ---------- */

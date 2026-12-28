@@ -8,7 +8,7 @@ import { chaveDe, catDe, reconhecer } from '../gastos.js';
 import { lerBoleto } from '../boleto.js';
 import { aplicar } from '../acoes.js';
 
-export const ABAS_GASTOS = [['gastos', 'Este mês'], ['contas', 'Contas a pagar'], ['cartoes', 'Cartão'], ['raiox', 'Por categoria']];
+export const ABAS_GASTOS = [['gastos', 'Gastos'], ['contas', 'Contas'], ['cartoes', 'Cartão'], ['raiox', 'Economizar']];
 const MAX_CONTAS = 60;
 const M = v => `<span class="m">${fmt0(v)}</span>`, dm = d => fmtData(d).slice(0, 5);
 const ESTADO = { paga: ['verde', 'Paga'], atrasada: ['vermelho', 'Venceu'], hoje: ['amarelo', 'Vence hoje'], perto: ['amarelo', ''], depois: ['cinza', ''] };
@@ -42,12 +42,12 @@ const btnSaldo = (classe = 'btn') => `<button type="button" class="${classe}" da
 export function vContas() {
   const D = S.D, h = hojeISO(), L = B.contasDoMes(D, mesDe(h), h), r = resumoContas(h), A = r.A, achadas = B.acharContas(D, h);
   const nova = `<button type="button" class="btn" data-acao="conta-nova">${ic('mais', 18)}Nova conta</button>`;
-  const cab = topo('Meus gastos', 'O que vence e quanto sobra até o salário', D.contas.length || D.cartoes.length ? nova : '') + abas(ABAS_GASTOS, 'contas', 'Meus gastos');
+  const cab = topo('Meus gastos', 'O que vence até o salário', D.contas.length || D.cartoes.length ? nova : '') + abas(ABAS_GASTOS, 'contas', 'Meus gastos');
   const faixa = achadas.length ? `<div class="lembrete">${ic('lista', 20)}<div><strong>${achadas.length === 1 ? '1 conta se repete' : `${achadas.length} contas se repetem`} nos seus gastos</strong><p>Confira e o Tino passa a avisar antes de vencer.</p></div><div class="lembrete-ac"><button type="button" class="btn" data-acao="contas-achadas">Conferir</button></div></div>` : '';
   if (!D.contas.length && !L.length && !A.abertas.length) return `${cab}${faixa}<section class="card">${vazio('fechar', 'Nenhuma conta cadastrada', 'Coloque aluguel, luz, internet e o que mais vence todo mês. O Tino avisa antes e mostra quanto sobra até o salário.', `<button type="button" class="btn btn-primario" data-acao="conta-nova">${ic('mais', 18)}Cadastrar a primeira</button><button type="button" class="btn" data-acao="boleto-novo">Colar um boleto</button>`)}</section>`;
   const st = (t, x) => `<div><dt>${t}</dt><dd class="m">${x}</dd></div>`, prox = A.abertas.filter(x => mesDe(x.data) > mesDe(h)), pagas = L.filter(x => x.paga), ab = L.filter(x => !x.paga);
   return `${cab}${faixa}<div class="grid entrar contas-tela">
-    <section class="card cartao-roxo s7 vivo-heroi" aria-labelledby="h-ct"><h2 id="h-ct" class="rotulo">${r.rot}</h2><div class="valor-heroi"><span class="m">${fmt0(r.v)}</span></div><p class="heroi-frase">${r.x}</p>
+    <section class="card cartao-roxo s7 vivo-heroi g-heroi g-heroi-so" aria-labelledby="h-ct"><h2 id="h-ct" class="rotulo">${r.rot}</h2><div class="valor-heroi" style="--n:${fmt0(r.v).length}"><span class="m">${fmt0(r.v)}</span></div><p class="heroi-frase">${r.x}</p>
       <div class="ct-saldo">${btnSaldo('btn btn-branco')}${A.saldo ? `<small>${A.saldo.em === h ? 'informado hoje' : `informado em ${dm(A.saldo.em)}, menos o que você anotou depois`}</small>` : ''}</div>
       <dl class="heroi-stats">${st('Na conta', A.saldo ? fmt0(A.saldo.valor) : '—')}${st('Contas até lá', fmt0(A.falta))}${st('Por dia', A.porDia == null ? '—' : fmt0(A.porDia))}</dl></section>
     <section class="card s5" aria-labelledby="h-cal"><div class="card-cab"><h2 id="h-cal">${cap(nomeMes(h))}</h2><span class="muted">${M(soma(L.map(x => x.valor)))} em contas</span></div>${calendario(L, h)}</section>

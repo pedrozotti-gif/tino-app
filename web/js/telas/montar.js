@@ -84,7 +84,7 @@ function salvarPlano(f) {
   mudou(`Plano salvo: ${fmt0(o.porMes)} por mês até ${P.mesTxt(o.ate, h)}.`, () => {
     const novo = { alvo: r.alvo, ate: o.ate, porMes: o.porMes, ini: { em: h, tem: p.tem || 0 }, ...(p.moeda ? { moeda: p.moeda } : {}) }, d = p.id && S.D.desejos.find(x => x.id === p.id);
     if (d) Object.assign(d, novo); else S.D.desejos.push({ id: novoId(), nome: p.nome.slice(0, 40), guardado: 0, criado: h, comprado: null, ic: p.viagem ? 'aviao' : 'coracao', cor: p.viagem ? 'azul' : 'roxo', ...novo });
-  }, { ir: ['guardar'] });
+  }, { ir: ['guardar', 'desejos'] });
 }
 /* a linha do plano dentro do cartão do desejo */
 export function linhaPlano(d) {

@@ -4,12 +4,13 @@
 import { $, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtData, nomeMes, plural, novoId, toast } from '../util.js';
 import { S, MAX_LANC } from '../estado.js';
 import { hojeISO, mesDe, diasEntre } from '../calculos.js';
-import { app, topo, abrirDialogo, mudou } from '../nucleo.js';
+import { app, topo, abas, vazio, abrirDialogo, mudou } from '../nucleo.js';
 import { chave, abertos, acertoRole, vaquinha, partilhaDoMes, diaDaPartilha } from '../amigos.js';
 import { possoComprar } from '../dia.js';
 import { horasDeVida } from '../dores.js';
 import { salvar } from '../estado.js';
-import { cartaoDesafio } from './desafio.js';
+import { telaDesafio, temDesafio } from './desafio.js';
+import { tinoVivo } from '../tino.js';
 import { oQueAcerta, baixar, mesQueVem } from '../acoes.js';
 import { cartaoDois } from './dois.js';
 import { lerChave, copiaECola, qrSvg } from '../qrpix.js';
@@ -58,38 +59,58 @@ const ACOES = [
   ['vaquinha-novo', 'presente', 'Vaquinha', 'presente, festa'],
   ['partilha-nova', 'calendario', 'Assinatura dividida', 'todo mês'],
 ];
-export function vAmigos() {
-  const D = S.D, h = hojeISO(), mes = mesDe(h), A = abertos(D.racha), pagos = D.racha.filter(r => r.pago).slice(-20).reverse();
-  const roles = D.roles.filter(r => !r.fechado), fechados = D.roles.filter(r => r.fechado).slice(-10).reverse();
-  const heroi = `<section class="card heroi-area amigos-heroi" aria-labelledby="hAm"><h2 class="sr-only" id="hAm">Resumo com amigos</h2>
-    <div class="am-stats"><div><span class="rotulo">Te devem</span><strong class="m am-v">${fmt0(A.aReceber)}</strong><small>${A.meDevem.length ? plural(A.meDevem.length, 'pessoa', 'pessoas') : 'ninguém'}</small></div>
-    <div><span class="rotulo">Você deve</span><strong class="m am-v">${fmt0(A.aPagar)}</strong><small>${A.devo.length ? plural(A.devo.length, 'pessoa', 'pessoas') : 'ninguém'}</small></div></div>
-    ${A.aReceber + A.aPagar < .01 && !roles.length ? '<p class="am-ok">Tudo acertado com a galera.</p>' : ''}</section>`;
-  const acoes = `<section aria-labelledby="hAmAc"><h2 class="mais-grupo" id="hAmAc">O que aconteceu?</h2><ul class="acoes-grade">${ACOES.map(([a, i, t, x]) => `<li><button type="button" class="acao-tile" data-acao="${a}"><span class="acao-ic">${ic(i, 22)}</span><strong>${t}</strong><small>${x}</small></button></li>`).join('')}</ul></section>`;
-
+const tiles = L => `<ul class="acoes-grade am-tiles s12" aria-label="O que aconteceu?">${L.map(([a, i, t, x]) => `<li><button type="button" class="acao-tile" data-acao="${a}"><span class="acao-ic">${ic(i, 24)}</span><strong>${t}</strong><small>${x}</small></button></li>`).join('')}</ul>`;
+/* cada pessoa, com as peças que a lista e a janela dela usam */
+function partesDaPessoa() {
+  const h = hojeISO();
   const itens = (n, L) => `<details class="rc-det"><summary>Ver ou corrigir</summary><ul>${L.map(r => `<li><span>${esc(r.tipo === 'emprestei' ? 'Empréstimo' : r.motivo || (r.tipo === 'devo' ? 'Dívida' : 'Racha'))} · ${dm(r.data)}${r.n ? ` · ${r.feitas || 0} de ${r.n} parcelas pagas` : ''}${r.prazo ? ` · ${r.n ? 'próxima' : 'até'} ${dm(r.prazo)}` : ''}</span><span class="m">${fmt(r.valor)}</span><button type="button" class="link" data-acao="racha-apagar" data-id="${r.id}" aria-label="Apagar ${esc(r.motivo || 'item')} de ${esc(n)}">Apagar</button></li>`).join('')}</ul></details>`;
   const quando = L => { const velho = Math.max(...L.map(r => diasEntre(r.data, h))), prazo = L.map(r => r.prazo).filter(Boolean).sort()[0];
     return prazo ? (prazo < h ? `<span class="tag t-coral">venceu em ${dm(prazo)}</span>` : `${L.some(r => r.n) ? 'próxima em' : 'combinado até'} ${dm(prazo)}`) : velho === 0 ? 'hoje' : `há ${plural(velho, 'dia', 'dias')}`; };
   const parcelas = L => { const p = L.find(r => r.parcela); return p ? ` · ${plural(p.n - (p.feitas || 0), 'parcela', 'parcelas')} de ${fmt(p.parcela)}` : ''; };
-  const meDeve = ({ pessoa: n, itens: L, total }) => `<li><div class="rc-cab">${ini(n)}<div><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].tipo === 'emprestei' ? 'empréstimo' : L[0].motivo || 'racha') : plural(L.length, 'item', 'itens')} · ${quando(L)}${parcelas(L)}</small></div><strong class="m rc-v">${fmt(total)}</strong></div>
-      ${itens(n, L)}<div class="rc-ac"><a class="btn btn-primario" href="${wa(textoCobranca(n, L))}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar no WhatsApp</a>${botaoQr(daVez(L), n)}<button type="button" class="btn" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="me">${ic('ok', 18)}${L.some(r => r.parcela) ? 'Pagou uma parcela' : 'Pagou'}</button></div></li>`;
-  const devo = ({ pessoa: n, itens: L, total }) => `<li><div class="rc-cab">${ini(n)}<div><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].motivo || 'conta') : plural(L.length, 'item', 'itens')} · ${quando(L)}${parcelas(L)}</small></div><strong class="m rc-v">${fmt(total)}</strong></div>
-      ${itens(n, L)}<div class="rc-ac"><button type="button" class="btn btn-primario" data-acao="racha-pagou" data-pessoa="${esc(n)}" data-lado="devo">${ic('ok', 18)}${L.some(r => r.parcela) ? 'Paguei uma parcela' : 'Já paguei'}</button></div></li>`;
-  const cardRole = r => { const v = r.tipo === 'vaquinha' ? vaquinha(r) : null, t = v ? `${fmt0(v.juntou)} de ${fmt0(v.alvo)}` : `${fmt0(acertoRole(r).total)} em ${plural(r.contas.length, 'conta', 'contas')}`;
-    return `<li><button type="button" class="atalho" data-ir="role" data-arg="${r.id}"><span class="atalho-ic">${ic(r.tipo === 'vaquinha' ? 'presente' : 'festa', 22)}</span><span class="atalho-txt"><strong>${esc(r.nome)}</strong><small>${r.tipo === 'vaquinha' ? 'Vaquinha' : 'Rolê'} · ${t} · ${plural(r.pessoas.length + 1, 'pessoa', 'pessoas')}</small></span>${ic('seta', 18)}</button></li>`; };
+  const linha = ({ pessoa: n, itens: L, total }) => `${ini(n)}<span class="am-txt"><strong>${esc(n)}</strong><small>${L.length === 1 ? esc(L[0].tipo === 'emprestei' ? 'empréstimo' : L[0].motivo || (L[0].tipo === 'devo' ? 'conta' : 'racha')) : plural(L.length, 'item', 'itens')} · ${quando(L)}${parcelas(L)}</small></span><strong class="m rc-v">${fmt(total)}</strong>`;
+  return { itens, linha };
+}
+const btParcela = x => `<button type="button" class="btn" data-acao="racha-pagou" data-pessoa="${esc(x.pessoa)}" data-lado="devo" aria-label="Paguei: ${esc(x.pessoa)}">${x.itens.some(r => r.parcela) ? 'Pagar parcela' : 'Já paguei'}</button>`;
+const btPagou = (x, lado, cl) => `<button type="button" class="btn${cl}" data-acao="racha-pagou" data-pessoa="${esc(x.pessoa)}" data-lado="${lado}">${ic('ok', 18)}${x.itens.some(r => r.parcela) ? (lado === 'me' ? 'Pagou uma parcela' : 'Paguei uma parcela') : lado === 'me' ? 'Pagou' : 'Já paguei'}</button>`;
+/* tocar na pessoa: cobrar, mostrar o QR, dar baixa e corrigir, tudo num lugar só */
+export function abrirPessoa(nome, lado) {
+  const x = abertos(S.D.racha)[lado === 'me' ? 'meDevem' : 'devo'].find(p => chave(p.pessoa) === chave(nome)); if (!x) return; const { itens } = partesDaPessoa(), n = x.pessoa;
+  abrirDialogo(esc(n), `${lado === 'me' ? 'Te deve' : 'Você deve'} <strong class="m">${fmt(x.total)}</strong>`, `<div class="rc-ac">${lado === 'me' ? `<a class="btn btn-primario" href="${wa(textoCobranca(n, x.itens))}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar no WhatsApp</a>${botaoQr(daVez(x.itens), n)}${btPagou(x, lado, '')}` : btPagou(x, lado, ' btn-primario')}</div>${itens(n, x.itens).replace('<details class="rc-det"><summary>Ver ou corrigir</summary>', '<div class="rc-det">').replace('</details>', '</div>')}`);
+}
+const ABA_NOMES = { contas: 'Racha, empréstimos e quem deve quanto', roles: 'Viagens, presentes e o que se paga junto', desafio: 'Quem cuida melhor do dinheiro no mês' };
+export function vAmigos(aba = null) {
+  const tem = temDesafio(), qual = aba === 'roles' || aba === 'desafio' ? aba : 'contas';
+  const L = [['racha', 'Contas'], ['racha/roles', 'Rolês e assinaturas'], ...(tem || qual === 'desafio' ? [['racha/desafio', 'Desafio']] : [])];
+  return `${topo('Dividir com amigos', ABA_NOMES[qual])}${abas(L, qual === 'contas' ? 'racha' : `racha/${qual}`, 'Dividir com amigos')}<div class="grid entrar amigos-tela">${qual === 'roles' ? abaRoles() : qual === 'desafio' ? telaDesafio() : abaContas()}</div>`;
+}
+function abaContas() {
+  const D = S.D, A = abertos(D.racha), pagos = D.racha.filter(r => r.pago).slice(-20).reverse(), { linha } = partesDaPessoa(), nada = A.aReceber + A.aPagar < .01;
+  const num = (t, v, n) => `<div><h2 class="rotulo">${t}</h2><strong class="m am-v" style="--n:${fmt0(v).length}">${fmt0(v)}</strong><small>${n ? plural(n, 'pessoa', 'pessoas') : 'ninguém'}</small></div>`;
+  const heroi = `<section class="card cartao-roxo s12 g-heroi g-azul amigos-heroi" aria-label="Resumo com amigos"><div class="gh-txt"><div class="am-stats">${num('Te devem', A.aReceber, A.meDevem.length)}${num('Você deve', A.aPagar, A.devo.length)}</div>
+    <p class="heroi-frase">${nada ? 'Tudo acertado com a galera.' : Math.abs(A.aReceber - A.aPagar) < .5 ? 'Dá no mesmo: uma coisa paga a outra.' : A.aReceber > A.aPagar ? `Quando todo mundo acertar, entram ${M(A.aReceber - A.aPagar)}.` : `Quando todo mundo acertar, saem ${M(A.aPagar - A.aReceber)}.`}</p></div>${tinoVivo(nada ? 1 : A.aReceber / (A.aReceber + A.aPagar), nada && pagos.length > 0)}</section>`;
+  const lista = (id, t, P, lado, s, vaz) => `<section class="card ${s}" aria-labelledby="${id}"><div class="card-cab"><h2 id="${id}">${t}</h2></div>${P.length ? `<ul class="am-lista">${P.map(x => `<li><button type="button" class="am-linha" data-acao="pessoa-ver" data-pessoa="${esc(x.pessoa)}" data-lado="${lado}" aria-label="Abrir: ${esc(x.pessoa)}, ${fmt(x.total)}">${linha(x)}</button>${lado === 'me' ? `<button type="button" class="btn btn-primario" data-acao="pessoa-ver" data-pessoa="${esc(x.pessoa)}" data-lado="me" aria-label="Cobrar ${esc(x.pessoa)}">Cobrar</button>` : btParcela(x)}</li>`).join('')}</ul>` : `<p class="muted">${vaz}</p>`}</section>`;
+  return `${heroi}${tiles(ACOES.slice(0, 3))}${lista('hRcL', 'Te devem', A.meDevem, 'me', 's6', 'Ninguém te deve nada. Dividiu uma pizza? Coloque aqui, e o Tino faz a conta.')}${lista('hDevo', 'Você deve', A.devo, 'devo', 's6', 'Você não deve nada para ninguém.')}
+    <div class="s12 so-pequeno">${cartaoDois()}</div>
+    ${pagos.length ? `<details class="mais card s12"><summary>Já acertados (${pagos.length})</summary><ul class="racha-pagos">${pagos.map(r => `<li><span>${esc(r.pessoa)}${r.tipo === 'devo' ? ' (você pagou)' : ''}${r.motivo ? ` · ${esc(r.motivo)}` : ''}</span><span class="m">${fmt(r.valor)}</span><button type="button" class="link" data-acao="racha-desfaz" data-id="${r.id}" aria-label="Desfazer: ${esc(r.pessoa)}">Desfazer</button></li>`).join('')}</ul></details>` : ''}
+    <p class="muted pix-nota s12">${ic('cadeado', 14)}${D.perfil.pix ? `Chave Pix na cobrança: ${esc(D.perfil.pix)} · <button type="button" class="link" data-acao="racha-pix">Mudar</button>` : `<button type="button" class="link" data-acao="racha-pix">Colocar sua chave Pix e receber por QR</button>`}</p>`;
+}
+function abaRoles() {
+  const D = S.D, h = hojeISO(), mes = mesDe(h), roles = D.roles.filter(r => !r.fechado), fechados = D.roles.filter(r => r.fechado).slice(-10).reverse();
   const cardPartilha = p => { const m = partilhaDoMes(p, mes), cedo = +h.slice(8) < diaDaPartilha(p, mes);
-    return `<li class="pt"><div class="rc-cab"><span class="acao-ic">${ic('calendario', 20)}</span><div><strong>${esc(p.nome)}</strong><small>${fmt(p.valor)} por mês, dia ${p.dia} · ${fmt(m.parte)} de cada</small></div><button type="button" class="btn btn-icone" data-acao="partilha-editar" data-id="${p.id}" aria-label="Editar ${esc(p.nome)}">${ic('editar', 18)}</button></div>
+    return `<li class="card s6 pt"><div class="rc-cab"><span class="acao-ic">${ic('calendario', 20)}</span><div><strong>${esc(p.nome)}</strong><small>${fmt(p.valor)} por mês, dia ${p.dia} · ${fmt(m.parte)} de cada</small></div><button type="button" class="btn btn-icone" data-acao="partilha-editar" data-id="${p.id}" aria-label="Editar ${esc(p.nome)}">${ic('editar', 18)}</button></div>
       <p class="pt-rot">Em ${nomeMes(mes)}${cedo ? ` (cobra a partir do dia ${diaDaPartilha(p, mes)})` : ''}:</p>
       <ul class="chips">${p.pessoas.map(n => { const ok = m.pagos.includes(n); return `<li><button type="button" class="chip${ok ? ' on' : ''}" aria-pressed="${ok}" data-acao="partilha-pagou" data-id="${p.id}" data-pessoa="${esc(n)}">${ic(ok ? 'ok' : 'relogio', 16)}${esc(n)}<span class="sr-only">${ok ? ': já pagou' : ': ainda não pagou'}</span></button></li>`; }).join('')}</ul>
-      ${m.faltam.length ? `<a class="btn" href="${wa(`Oi! Já caiu ${esc(p.nome)} de ${nomeMes(mes)}: ${fmt(m.parte)} a sua parte.${pix(m.parte)}`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar ${m.faltam.length === 1 ? esc(m.faltam[0]) : plural(m.faltam.length, 'pessoa', 'pessoas')}</a>${botaoQr(m.parte, p.nome)}` : `<p class="pt-ok">${ic('ok', 16)}Todo mundo pagou este mês.</p>`}</li>`; };
-
-  return `${topo('Dividir com amigos', 'Racha, empréstimos, rolê e assinaturas divididas')}<div class="tela-pilha entrar">${heroi}${cartaoDois()}${cartaoDesafio()}${acoes}
-    ${A.meDevem.length ? `<section class="card" aria-labelledby="hRcL"><h2 id="hRcL">Te devem</h2><ul class="racha">${A.meDevem.map(meDeve).join('')}</ul></section>` : ''}
-    ${A.devo.length ? `<section class="card" aria-labelledby="hDevo"><h2 id="hDevo">Você deve</h2><ul class="racha">${A.devo.map(devo).join('')}</ul></section>` : ''}
-    ${roles.length ? `<section class="card" aria-labelledby="hRoles"><h2 id="hRoles">Rolês e vaquinhas</h2><ul class="atalhos">${roles.map(cardRole).join('')}</ul></section>` : ''}
-    ${D.partilhas.length ? `<section class="card" aria-labelledby="hPt"><h2 id="hPt">Assinaturas divididas</h2><ul class="partilhas">${D.partilhas.map(cardPartilha).join('')}</ul></section>` : ''}
-    ${pagos.length || fechados.length ? `<details class="mais card"><summary>Já acertados (${pagos.length + fechados.length})</summary><ul class="racha-pagos">${pagos.map(r => `<li><span>${esc(r.pessoa)}${r.tipo === 'devo' ? ' (você pagou)' : ''}${r.motivo ? ` · ${esc(r.motivo)}` : ''}</span><span class="m">${fmt(r.valor)}</span><button type="button" class="link" data-acao="racha-desfaz" data-id="${r.id}" aria-label="Desfazer: ${esc(r.pessoa)}">Desfazer</button></li>`).join('')}${fechados.map(r => `<li><span>${esc(r.nome)} · ${r.tipo === 'vaquinha' ? 'vaquinha' : 'rolê'}</span><span>${dm(r.fechado)}</span><button type="button" class="link" data-ir="role" data-arg="${r.id}">Ver</button></li>`).join('')}</ul></details>` : ''}
-    <p class="muted pix-nota">${ic('cadeado', 14)}${D.perfil.pix ? `Chave Pix na cobrança: ${esc(D.perfil.pix)} · <button type="button" class="link" data-acao="racha-pix">Mudar</button>` : `<button type="button" class="link" data-acao="racha-pix">Colocar sua chave Pix e receber por QR</button>`}</p></div>`;
+      ${m.faltam.length ? `<div class="pt-ac"><a class="btn" href="${wa(`Oi! Já caiu ${esc(p.nome)} de ${nomeMes(mes)}: ${fmt(m.parte)} a sua parte.${pix(m.parte)}`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Cobrar ${m.faltam.length === 1 ? esc(m.faltam[0]) : plural(m.faltam.length, 'pessoa', 'pessoas')}</a>${botaoQr(m.parte, p.nome)}</div>` : `<p class="pt-ok">${ic('ok', 16)}Todo mundo pagou este mês.</p>`}</li>`; };
+  const cardRole = r => { const v = r.tipo === 'vaquinha' && vaquinha(r), a = !v && acertoRole(r), n = r.pessoas.length + 1, cada = v ? v.cota : a.total / n;
+    return `<li class="card s6 am-role"><div class="rc-cab"><span class="acao-ic">${ic(v ? 'presente' : 'festa', 24)}</span><div><strong>${esc(r.nome)}</strong><small>${v ? 'Vaquinha' : 'Rolê'} · ${plural(n, 'pessoa', 'pessoas')}</small></div></div>
+      <p class="dz-num"><strong class="m">${fmt0(v ? v.juntou : a.total)}</strong><span>${v ? `de ${M(v.alvo)}` : `em ${plural(r.contas.length, 'conta', 'contas')}`}</span></p>${v ? `<div class="barra" role="img" aria-label="${Math.round(v.juntou / (v.alvo || 1) * 100)}% da vaquinha"><i style="width:${Math.min(100, v.juntou / (v.alvo || 1) * 100).toFixed(1)}%"></i></div>` : ''}<p class="muted">${M(cada)} para cada um${v && v.faltam.length ? `. Falta ${v.faltam.length === 1 ? esc(v.faltam[0]) : plural(v.faltam.length, 'pessoa', 'pessoas')}` : ''}.</p>
+      <button type="button" class="btn" data-ir="role" data-arg="${r.id}" aria-label="Abrir: ${esc(r.nome)}">Abrir</button></li>`; };
+  const junto = roles.reduce((t, r) => t + (r.tipo === 'vaquinha' ? r.alvo || 0 : acertoRole(r).total), 0), falta = D.partilhas.reduce((t, p) => t + partilhaDoMes(p, mes).aReceber, 0), tudo = roles.length + D.partilhas.length;
+  const st = (t, x) => `<div><dt>${t}</dt><dd class="m">${x}</dd></div>`;
+  const heroi = `<section class="card cartao-roxo s12 g-heroi g-azul" aria-labelledby="hRo"><div class="gh-txt">${tudo ? `<h2 id="hRo" class="rotulo">Rolês e vaquinhas abertos</h2><div class="valor-heroi" style="--n:${fmt0(junto).length}"><span class="m">${fmt0(junto)}</span></div><p class="heroi-frase">Todo mundo paga a sua parte, e ninguém fica no prejuízo.</p>
+      <dl class="heroi-stats">${st('Rolês', roles.filter(r => r.tipo !== 'vaquinha').length)}${st('Vaquinhas', roles.filter(r => r.tipo === 'vaquinha').length)}${st('Falta receber', fmt0(falta))}</dl>` : `<h2 id="hRo" class="dz-perg">Vai ter rolê?</h2><p class="heroi-frase">Cada um paga uma coisa, e o Tino diz quem passa quanto para quem no final.</p>`}</div>${tinoVivo(tudo ? .6 : .2)}</section>`;
+  return `${heroi}${tiles(ACOES.slice(3))}${roles.length ? `<h2 class="g-tit s12">Rolês e vaquinhas</h2><ul class="s12 am-cartoes">${roles.map(cardRole).join('')}</ul>` : ''}${D.partilhas.length ? `<h2 class="g-tit s12">Assinaturas divididas</h2><ul class="s12 am-cartoes partilhas">${D.partilhas.map(cardPartilha).join('')}</ul>` : ''}
+    ${fechados.length ? `<details class="mais card s12"><summary>Já fechados (${fechados.length})</summary><ul class="racha-pagos">${fechados.map(r => `<li><span>${esc(r.nome)} · ${r.tipo === 'vaquinha' ? 'vaquinha' : 'rolê'}</span><span>${dm(r.fechado)}</span><button type="button" class="link" data-ir="role" data-arg="${r.id}">Ver</button></li>`).join('')}</ul></details>` : ''}`;
 }
 
 /* ---------- racha ---------- */
@@ -140,6 +161,21 @@ export function abrirQr(valor, de, n = 1) {
     <p><strong>Aponte a câmera pelo app do banco</strong><span class="muted">Pix, depois Ler QR Code. O valor já vem pronto: é só conferir o nome e confirmar.</span></p>
     <div class="qrp-ac"><a class="btn btn-primario" href="${wa(`Oi! ${n > 1 ? 'A parte de cada um' : 'Ficou'} de ${de}: ${fmt(valor)}.${pix(valor)}`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar no WhatsApp</a><button type="button" class="btn" data-acao="pix-copiar" data-codigo="${esc(cod)}">${ic('copiar', 18)}Copia e cola</button></div>
     <p class="muted pequeno">Vai para ${esc(lerChave(S.D.perfil.pix).mostra)}. <button type="button" class="link" data-acao="racha-pix">Mudar</button> Quando o Pix cair no seu banco, marque "Pagou" aqui.</p></div>`);
+}
+/* o cartão do Perfil: só a própria pessoa vê, a chave não vai para os amigos (ver paraEnviar em ../perfil.js) */
+export function cartaoPix() {
+  const c = lerChave(S.D.perfil.pix), tem = !!S.D.perfil.pix, cod = c.chave && copiaECola(c.chave, null, S.D.perfil.nome);
+  return `<section class="card s5 pf-pix" aria-labelledby="hPx"><div class="card-cab"><h2 id="hPx">Meu Pix</h2>${tem ? '<button type="button" class="link" data-acao="racha-pix">Mudar</button>' : ''}</div>
+    <div class="pf-pix-l">${cod ? `<span class="pf-qr" aria-hidden="true">${qrSvg(cod, '')}</span>` : ''}<div>${tem ? `<p class="pf-chave-pix"><strong class="m">${esc(c.mostra || S.D.perfil.pix)}</strong></p>` : '<p>Cadastre a sua chave uma vez. Na hora de cobrar, o QR já sai com o valor certo.</p>'}
+      <p class="muted pf-so">${ic('cadeado', 16)}<span>Só você vê aqui. A chave aparece para quem você cobrar.</span></p></div></div>
+    <button type="button" class="btn btn-largo" data-acao="${tem ? 'pix-meu' : 'racha-pix'}">${ic('celular', 18)}${tem ? 'Mostrar o meu QR' : 'Cadastrar o meu Pix'}</button></section>`;
+}
+export function abrirMeuQr() {
+  const c = lerChave(S.D.perfil.pix), cod = c.chave && copiaECola(c.chave, null, S.D.perfil.nome); if (!cod) { ESPERA = null; return formPix('Sua chave Pix', 'O Tino não reconheceu a chave que está salva. Confira para montar o QR.'); }
+  abrirDialogo('Meu Pix', 'Quem paga escolhe o valor.', `<div class="qrp"><div class="qrp-q">${qrSvg(cod, 'QR Code do seu Pix, sem valor')}</div>
+    <p><strong>Aponte a câmera pelo app do banco</strong><span class="muted">Para cobrar um valor certo, use Dividir com amigos.</span></p>
+    <div class="qrp-ac"><button type="button" class="btn btn-primario" data-acao="pix-copiar" data-codigo="${esc(cod)}">${ic('copiar', 18)}Copia e cola</button></div>
+    <p class="muted pequeno">Vai para ${esc(c.mostra)}.</p></div>`);
 }
 export const copiarPix = b => navigator.clipboard?.writeText(b.dataset.codigo).then(() => toast('Código copiado. É só colar no app do banco.', 'ok'), () => toast('Não consegui copiar. Mande pelo WhatsApp.', 'erro'));
 
@@ -209,7 +245,7 @@ function salvarRole(f) {
 export function vRole(id) {
   const D = S.D, r = D.roles.find(x => x.id === id);
   if (!r) return `${topo('Rolê', '')}<section class="card"><p>Esse rolê não existe mais.</p><button type="button" class="btn" data-ir="racha">${ic('voltar', 18)}Voltar para Amigos</button></section>`;
-  const volta = `<button type="button" class="btn" data-ir="racha">${ic('voltar', 18)}Amigos</button>`, aberto = !r.fechado;
+  const volta = `<button type="button" class="btn" data-ir="racha" data-arg="roles">${ic('voltar', 18)}Amigos</button>`, aberto = !r.fechado;
   if (r.tipo === 'vaquinha') {
     const v = vaquinha(r), f = v.alvo ? Math.min(1, v.juntou / v.alvo) : 0;
     return `${topo(esc(r.nome), `Vaquinha · ${fmt(v.cota)} de cada · ${plural(v.n, 'pessoa', 'pessoas')}`, volta)}<div class="tela-pilha entrar">
@@ -261,7 +297,7 @@ function fecharRole(f) {
 }
 export const vaquinhaPagou = (id, pessoa) => mudou(null, () => { const r = S.D.roles.find(x => x.id === id); if (!r) return; r.pagos = r.pagos.includes(pessoa) ? r.pagos.filter(n => n !== pessoa) : [...r.pagos, pessoa]; });
 export const concluirRole = id => mudou('Vaquinha concluída.', () => { const r = S.D.roles.find(x => x.id === id); if (r) r.fechado = hojeISO(); });
-export const apagarRole = id => mudou('Apagado.', () => { S.D.roles = S.D.roles.filter(r => r.id !== id); }, { ir: ['racha'] });
+export const apagarRole = id => mudou('Apagado.', () => { S.D.roles = S.D.roles.filter(r => r.id !== id); }, { ir: ['racha', 'roles'] });
 
 /* ---------- assinatura dividida ---------- */
 export function abrirPartilha(id = null) {
