@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#120B24"><meta name="description" content="Entre na lista de espera do Tino e a gente avisa você quando abrir."><title>Tino · lista de espera</title><link rel="icon" href="/marca/tino-simbolo.svg"><link rel="stylesheet" href="fontes/fontes.css"><link rel="stylesheet" href="https://tino-crm.pedrozotticunha22.workers.dev/formulario.css"><link rel="stylesheet" href="https://tino-crm.pedrozotticunha22.workers.dev/assinar.css"><style>
+/* só da lista de espera: título mais baixo, cartões do app em volta do cofre, moedas ao fundo e os três passos */
+.lista .fundo{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.lista .fundo i{position:absolute;width:var(--t);height:var(--t);border-radius:50%;background:radial-gradient(circle at 50% 46%,#FFDD93 0 56%,#E9A02B 58% 66%,#FFC64F 68%);opacity:var(--o);filter:blur(var(--b,0));animation:boia var(--d) ease-in-out infinite alternate}
+.lista .fundo b{position:absolute;border:1.5px solid rgb(255 255 255/.07);border-radius:50%}
+@keyframes boia{to{transform:translateY(-10px)}}
+.lista .mini{position:absolute;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 15px 10px 10px;border-radius:18px;background:#1D1238;border:1px solid rgb(255 255 255/.16);box-shadow:0 14px 30px -10px rgb(5 2 15/.7);color:#fff;font:400 14px/1.25 'DM Sans',sans-serif;white-space:nowrap;animation:boia 4.5s ease-in-out infinite alternate}
+.lista .mini strong{display:block;font:700 19px/1.15 Outfit,sans-serif;letter-spacing:-.02em}
+.lista .mini svg{width:36px;height:36px;padding:8px;box-sizing:border-box;border-radius:12px;flex:none;fill:none;stroke:#120B24;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.lista .m1 svg{background:#5EF2C2}.lista .m2 svg{background:#8FC1FF}.lista .m3 svg{background:#FFC64F}
+.lista .m1{left:-70%;top:34%}.lista .m2{right:-72%;top:2%;animation-delay:-1.6s}.lista .m3{right:-70%;bottom:0;animation-delay:-3s}
+.lista .lado{grid-area:f;align-self:center;min-width:0}
+.lista .passos{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.lista .passos li{padding:14px;border-radius:18px;background:rgb(255 255 255/.06);border:1px solid rgb(255 255 255/.12);color:#E4DCF5;font-size:15px;line-height:1.35}
+.lista .passos strong{display:block;color:#fff;font:600 16.5px/1.25 Outfit,sans-serif;margin-bottom:3px}
+.lista .passos span{display:grid;place-items:center;width:28px;height:28px;margin-bottom:10px;border-radius:50%;background:var(--lt);color:#120B24;font:700 15px/1 Outfit,sans-serif}
+.lista .ex{grid-area:b;margin:0;color:#C9BEE3;font-size:14px;text-align:center}
+.lista .tf-caixa .tf-tit{margin-bottom:8px}
+@media(min-width:901px){.lista.as main{grid-template-rows:auto auto auto;align-content:center;row-gap:0;padding-block:100px 40px}.lista .as-cena{width:min(250px,30svh);padding:44px 0 26px}.lista.as h1{font-size:clamp(44px,4.9vw,72px)}}
+@media(min-width:901px) and (max-width:1180px){.lista .m1,.lista .fundo i{display:none}.lista .m2,.lista .m3{right:-58%}.lista .as-cena{margin-left:-90px}}
+@media(max-width:900px){.lista.as main{min-height:0;padding:104px 16px 32px;row-gap:0}.lista .mini,.lista .fundo i{display:none}.lista .ex{display:none}.lista.as h1{padding-bottom:10px}.lista .passos{grid-template-columns:1fr;gap:10px}.lista .passos li{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;font-size:16px}.lista .passos span{grid-row:1/3;margin:0;width:34px;height:34px}.lista .passos strong{font-size:17.5px;margin:0}}
+</style>
+</head>
+<body class="tf-pagina as lista"><div class="as-luz" aria-hidden="true"></div>
+<div class="fundo" aria-hidden="true"><b style="width:760px;height:760px;left:-8%;top:14%"></b><b style="width:520px;height:520px;left:0;top:32%"></b><b style="width:420px;height:420px;right:-9%;top:-16%"></b><i style="left:4%;top:30%;--t:30px;--o:0.5;--b:1px;--d:5s"></i><i style="left:48%;top:88%;--t:34px;--o:0.35;--b:2px;--d:7s"></i><i style="left:95%;top:14%;--t:40px;--o:0.4;--b:2px;--d:6.5s"></i><i style="left:96%;top:72%;--t:24px;--o:0.5;--b:0px;--d:5s"></i></div>
+<header><a href="/lista" aria-label="Tino"><img src="https://tino-crm.pedrozotticunha22.workers.dev/logo.svg" alt="" width="124" height="51"></a></header>
+<main>
+<h1><span class="so-tf" id="lido" aria-live="polite">Falta pouco para a sua viagem.</span><span aria-hidden="true">Falta pouco para <span class="as-gira"><em id="sonho" data-palavras="a sua viagem.|o fim do aperto.|a sua conquista.|o seu futuro.">a sua viagem.</em></span></span></h1>
+<div class="as-cena" id="cena" aria-hidden="true"><div class="as-tino"><div class="mini m1"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.500V21M3 12h1.500M19.500 12H21M5.600 5.600l1 1M17.400 17.400l1 1M5.600 18.400l1-1M17.400 6.600l1-1"/></svg><span>Dá para gastar hoje<strong>R$ 42</strong></span></div>
+<div class="mini m2"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 4.700a3.500 3.500 0 0 1 0 6.600M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></svg><span>Conta do bar, cada um<strong>R$ 58</strong></span></div>
+<div class="mini m3"><svg viewBox="0 0 24 24"><path d="M12 20V5M5.500 11 12 4.500 18.500 11"/></svg><span>Guardado este mês<strong>R$ 120</strong></span></div>
+
+<svg viewBox="0 0 64 64" aria-hidden="true"><defs>
+        <linearGradient id="gC" x1="8" y1="0" x2="56" y2="64" gradientUnits="userSpaceOnUse"><stop class="g1"/><stop offset=".48" class="g2"/><stop offset="1" class="g3"/></linearGradient>
+        <radialGradient id="gL" cx="32" cy="60" r="40" gradientUnits="userSpaceOnUse"><stop stop-color="#5EF2C2" stop-opacity=".75"/><stop offset="1" stop-color="#5EF2C2" stop-opacity="0"/></radialGradient>
+        <linearGradient id="gM" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#F1EAFF"/><stop offset="1" stop-color="#9C8AC9"/></linearGradient></defs>
+        <g fill="url(#gC)"><rect x="12" y="58" width="12" height="8.6" rx="3.4"/><rect x="40" y="58" width="12" height="8.6" rx="3.4"/></g><path d="M12 62h12M40 62h12" stroke="#0B0618" stroke-opacity=".45" stroke-width="3"/>
+        <rect x="62" y="30.4" width="4" height="5.2" fill="#8E7BBE"/><g transform="translate(14.4 6.9) scale(.79)"><g class="volante"><circle cx="67.5" cy="33" r="5.6" fill="none" stroke="url(#gM)" stroke-width="1.7"/><path d="M67.5 26v14M60.5 33h14" stroke="#D9CCF7" stroke-width="1.5" stroke-linecap="round"/><circle cx="67.5" cy="33" r="1.9" fill="#fff"/></g></g>
+        <rect width="64" height="64" rx="20" fill="url(#gC)"/><rect x=".5" y=".5" width="63" height="63" rx="19.5" fill="none" stroke="#fff" stroke-opacity=".32"/>
+        <g fill="#fff" fill-opacity=".55"><circle cx="7" cy="7.4" r=".75"/><circle cx="57" cy="7.4" r=".75"/><circle cx="7" cy="56.6" r=".75"/><circle cx="57" cy="56.6" r=".75"/></g>
+        <rect x="3.2" y="3.2" width="57.6" height="57.6" rx="17" fill="#130729" fill-opacity=".72"/><rect class="dentro" x="3.2" y="3.2" width="57.6" height="57.6" rx="17" fill="url(#gL)"/>
+        <g stroke="#fff" stroke-opacity=".5" stroke-width=".55" stroke-linecap="round"><path d="M56.6 50h3M57.8 46h1.8M57.8 42h1.8M56.6 38h3M57.8 34h1.8M57.8 30h1.8M56.6 26h3"/></g></svg>
+<svg class="as-moedas" viewBox="0 0 64 64"><defs><g id="moeda"><circle r="5" cy=".5" fill="#9A5F06"/><circle r="5" fill="#FFC64F"/><circle r="3.9" fill="#FFDD93" stroke="#C27C0E" stroke-width=".5"/></g></defs>
+<g class="m p1" style="--x:23.6px;--y:55px;--d:0.00s"><use href="#moeda"/><text y="1.35">10</text></g><g class="m p1" style="--x:33.2px;--y:55px;--d:0.17s"><use href="#moeda"/><text y="1.35">20</text></g><g class="m p2" style="--x:42.8px;--y:55px;--d:0.00s"><use href="#moeda"/><text y="1.35">10</text></g><g class="m p2" style="--x:14.2px;--y:54px;--d:0.17s"><use href="#moeda"/><text y="1.35">50</text></g><g class="m p3" style="--x:51px;--y:53.6px;--d:0.00s"><use href="#moeda"/><text y="1.35">20</text></g><g class="m p3" style="--x:28.4px;--y:46.8px;--d:0.17s"><use href="#moeda"/><text y="1.35">10</text></g><g class="m p4" style="--x:38px;--y:46.8px;--d:0.00s"><use href="#moeda"/><text y="1.35">50</text></g><g class="m p4" style="--x:19px;--y:46.4px;--d:0.17s"><use href="#moeda"/><text y="1.35">10</text></g><g class="m p4" style="--x:47.4px;--y:46.2px;--d:0.34s"><use href="#moeda"/><text y="1.35">20</text></g></svg>
+<svg class="rosto" viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="3.2" y="3.2" width="57.6" height="57.6" rx="17" fill="none" stroke="#0B0618" stroke-opacity=".45" stroke-width=".9"/>
+        <path d="M7 24.5C7 13 12.6 7.4 23 7" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.9" stroke-linecap="round"/><path d="M6.8 30.5v-1.6" stroke="#fff" stroke-opacity=".6" stroke-width="1.9" stroke-linecap="round"/><path d="M57 40C56.6 50.6 51 56.6 41 57" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1.4" stroke-linecap="round"/>
+        <rect x="18.6" y="-.9" width="26.8" height="6.4" rx="3.2" fill="url(#gM)"/><rect x="23" y="1" width="18" height="2.6" rx="1.3" fill="#130729"/><g fill="#6C5A99"><circle cx="20.9" cy="2.3" r=".8"/><circle cx="43.1" cy="2.3" r=".8"/></g>
+        <g transform="translate(6.4 1.6) scale(.8)"><g class="pisca"><ellipse cx="22" cy="29" rx="5.6" ry="7.1" fill="#fff"/><ellipse cx="42" cy="29" rx="5.6" ry="7.1" fill="#fff"/><g class="olho" id="olho"><circle cx="22" cy="30" r="3.4" fill="#1E1433"/><circle cx="42" cy="30" r="3.4" fill="#1E1433"/><circle cx="23.3" cy="28.6" r="1.1" fill="#fff"/><circle cx="43.3" cy="28.6" r="1.1" fill="#fff"/></g></g>
+        <path class="feliz" d="M16.5 31Q22 22 27.5 31M36.5 31Q42 22 47.5 31" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round"/><ellipse cx="14.4" cy="39" rx="3.1" ry="2.1" fill="#5EF2C2" fill-opacity=".85"/><ellipse cx="49.6" cy="39" rx="3.1" ry="2.1" fill="#5EF2C2" fill-opacity=".85"/>
+        <path class="riso" d="M24 39.5Q32 48 40 39.5" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round"/><ellipse class="uau" cx="32" cy="43" rx="4.4" ry="5.2" fill="#130729" stroke="#fff" stroke-width="2.4"/></g></svg>
+</div></div>
+<p class="ex">Os valores são de exemplo.</p>
+<div class="lado"><div class="as-form" data-tino-form data-lista></div>
+<ol class="passos"><li><span aria-hidden="true">1</span><strong>Entre na lista</strong>Leva menos de um minuto.</li><li><span aria-hidden="true">2</span><strong>A gente avisa</strong>No WhatsApp e por e-mail.</li><li><span aria-hidden="true">3</span><strong>Comece a guardar</strong>O Tino mostra por onde.</li></ol></div>
+</main>
+<noscript><p class="tf-nota">Ligue o JavaScript do navegador para abrir o formulário.</p></noscript>
+<script src="https://tino-crm.pedrozotticunha22.workers.dev/assinar.js" defer></script><script src="https://tino-crm.pedrozotticunha22.workers.dev/formulario.js" defer></script></body></html>
