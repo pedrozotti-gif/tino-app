@@ -27,7 +27,7 @@ function fila() {
   const c = V.planoDividas(S.D.dividas, valorExtra()).com, varias = c.ordem.length > 1;
   return c.ordem.map(({ d, fim }, i) => `<li class="${i ? '' : 'agora'}"><span class="c-n" aria-hidden="true">${i + 1}</span><div><strong>${esc(d.nome)}</strong>${!i && varias ? ' <span class="selo roxo">Pague esta primeiro</span>' : ''}
     <p>${M(d.saldo)}, juros de ${taxa(d)}. ${d.parcela > 0 ? `Parcela de ${M(d.parcela)}.` : 'Sem parcela fixa.'}${V.naoCobre(d) ? ' <span class="dv-alerta">A parcela não cobre os juros.</span>' : ''}</p><small class="muted">${fim ? `Acaba em ${mesDaqui(fim)}` : 'Ainda sem data para acabar'}</small></div>
-    <div class="dv-ac"><button type="button" class="btn" data-acao="divida-editar" data-id="${d.id}" aria-label="Atualizar ${esc(d.nome)}">Atualizar</button><button type="button" class="link" data-acao="divida-quitei" data-id="${d.id}" aria-label="Quitei ${esc(d.nome)}">Quitei</button></div></li>`).join('');
+    <div class="dv-ac"><button type="button" class="btn" data-acao="divida-editar" data-id="${d.id}" aria-label="Atualizar ${esc(d.nome)}">Atualizar</button><button type="button" data-segura="Segure para quitar" data-acao="divida-quitei" data-id="${d.id}" aria-label="Quitei ${esc(d.nome)}"><span>Segure para quitar</span></button></div></li>`).join('');
 }
 export function refazerDividas() {
   const el = $('#dv-extra'), t = el.value.trim(), v = parseValor(t), ok = !t || (v >= 0 && v <= 1e8);

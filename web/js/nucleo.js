@@ -98,6 +98,7 @@ export function mudou(msg, fn, { desdeMes = null, fechar = true, ir = null } = {
   /* mexer no passado invalida as fotos guardadas daquele mês em diante */
   if (desdeMes) Object.keys(S.D.fotos).forEach(m => { if (m >= desdeMes) delete S.D.fotos[m]; });
   const ok = salvar();
+  if (ok) app.confirmou?.();
   if (fechar) fecharDialogo();
   if (ir) app.irPara(...ir); else app.redesenhar();
   if (!ok && S.travado) return toast('O Tino foi atualizado em outra aba. Feche e abra de novo: esta mudança não foi salva.', 'erro');

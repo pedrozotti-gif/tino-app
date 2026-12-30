@@ -60,7 +60,16 @@ const ACOES = [
   ['vaquinha-novo', 'presente', 'Vaquinha', 'presente, festa'],
   ['partilha-nova', 'calendario', 'Assinatura dividida', 'todo mês'],
 ];
-const tiles = L => `<ul class="acoes-grade am-tiles s12" aria-label="O que aconteceu?">${L.map(([a, i, t, x]) => `<li><button type="button" class="acao-tile" data-acao="${a}"><span class="acao-ic">${ic(i, 24)}</span><strong>${t}</strong><small>${x}</small></button></li>`).join('')}</ul>`;
+/* o desenho e a cor de cada atalho; as peças .t1 a .t5 se mexem com o mouse ou o toque (css/vivos.css) */
+const TL = {
+  'racha-novo': ['#1D4FD8', '<path class="t1" d="M21 21 7 11a18 18 0 0 1 14-8Z" fill="#FFD173"/><path class="t2" d="M24 21V3a18 18 0 0 1 14 9Z" fill="#FF8FA6"/><path class="t3" d="M22 24 5 15a18 18 0 1 0 34 0Z" fill="#fff"/>'],
+  'emprestei-novo': ['#0B7A58', '<circle class="t4" cx="22" cy="14" r="9" fill="#FFD173"/><path class="t3" d="M5 30c6-5 11-4 15-1h8c4 0 4 5 0 5h-8 9l8-5c4-2 6 2 3 5l-9 7H15L5 38Z" fill="#fff"/>'],
+  'devo-novo': ['#C2306F', '<g class="t4"><path d="M9 4h26v36l-4.300-3-4.400 3-4.300-3-4.300 3-4.400-3L9 40Z" fill="#fff"/><path d="M15 14h9" stroke="#C2306F" stroke-width="3" stroke-linecap="round"/><path d="M15 22h14" stroke="#F3A6C6" stroke-width="3" stroke-linecap="round"/></g>'],
+  'role-novo': ['#7434E6', '<path class="t1" d="M6 8h13l-1.500 12a5 5 0 0 1-10 0Z M11 25h3v10h4v3H7v-3h4Z" fill="#FFD173"/><path class="t2" d="M25 8h13l-1.500 12a5 5 0 0 1-10 0Z M30 25h3v10h4v3H26v-3h4Z" fill="#fff"/>'],
+  'vaquinha-novo': ['#A64B0A', '<path d="M7 21h30v18a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2Z" fill="#fff"/><path d="M19 21h6v20h-6Z" fill="#FF8FA6"/><g class="t4"><path d="M4 13h36v8H4Z" fill="#FFD173"/><path d="M22 13c-9 0-12-9-6-9 4 0 6 5 6 9 0-4 2-9 6-9 6 0 3 9-6 9Z" fill="#FF8FA6"/></g>'],
+  'partilha-nova': ['#0F6E84', '<rect x="5" y="8" width="34" height="32" rx="5" fill="#fff"/><path d="M5 13a5 5 0 0 1 5-5h24a5 5 0 0 1 5 5v4H5Z" fill="#FFD173"/><path d="M14 4v7M30 4v7" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/><circle class="t5" cx="22" cy="28" r="6" fill="#FF8FA6"/>'],
+};
+const tiles = L => `<ul class="acoes-grade am-tiles s12" aria-label="O que aconteceu?">${L.map(([a, , t, x]) => `<li><button type="button" class="acao-tile" data-acao="${a}" style="--tl:${TL[a][0]}"><svg class="tl-des" viewBox="0 0 44 44" aria-hidden="true">${TL[a][1]}</svg><strong>${t}</strong><small>${x}</small></button></li>`).join('')}</ul>`;
 /* cada pessoa, com as peças que a lista e a janela dela usam */
 function partesDaPessoa() {
   const h = hojeISO();

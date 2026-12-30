@@ -7,6 +7,7 @@ import { S } from '../estado.js';
 import { hojeISO, mesDe, addMes, diasEntre, mesParaFechar, registroDe } from '../calculos.js';
 import { topo, minhaCarteira, abrirDialogo, mudou, app, mascote } from '../nucleo.js';
 import { palcoTino, montarTino, soltarMoeda, maisUm, tiraMoeda, festa, diz } from '../tino.js';
+import { cartaoCaminho, cartaoBolhas } from '../vivos.js';
 import { semanaGuardando, metaDeAgora, chegaEm, proximaConta, foraDoTotal, marcaExtrato } from '../juntar.js';
 import { lacuna, previsao, vazamentos } from '../dores.js';
 import { planoVivo, metaDoGuia, guardarNoTino, tirarDoTino, acertarExtrato } from '../guia.js';
@@ -245,7 +246,7 @@ export function vMes(arg) {
   const abas = `<nav class="abas mes-abas" aria-label="Partes de Meu mês">${ABAS_MES.map(([id, t]) => `<button type="button" data-ir="mes"${id ? ` data-arg="${id}"` : ''}${id === aba ? ' aria-current="page"' : ''}>${t}${id === 'lembretes' && n ? ` <span class="mes-n">${n}</span>` : ''}</button>`).join('')}</nav>`;
   const lista = `<section class="lembretes" aria-labelledby="hLemb"><h2 id="hLemb">O que pede atenção</h2>${L.length ? `<ul class="lemb-lista">${L.slice(0, 5).map(linhaLembrete).join('')}</ul>${L.length > 5 ? `<details class="mais"><summary>Ver mais ${plural(L.length - 5, 'lembrete', 'lembretes')}</summary><ul class="lemb-lista">${L.slice(5).map(linhaLembrete).join('')}</ul></details>` : ''}` : `<p class="tudo-ok">${ic('ok', 18)}Tudo em dia por aqui.</p>`}</section>`;
   const corpo = aba === 'lembretes' ? resto.join('') + lista
-    : cartaoMes(mesDoTotal(h, X)) + cartaoNota(minhaNota(h)) + blocoSemana(h) + (passo && passo !== noHoje ? passo : '');
+    : cartaoMes(mesDoTotal(h, X)) + cartaoCaminho(mesDoTotal(h, X)) + cartaoBolhas(mesDe(h)) + cartaoNota(minhaNota(h)) + blocoSemana(h) + (passo && passo !== noHoje ? passo : '');
   return `${topo('Meu mês', 'Uma coisa por vez')}${abas}<div class="hoje mes-tela entrar">${corpo}</div>`;
 }
 

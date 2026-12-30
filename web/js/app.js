@@ -3,6 +3,7 @@ import { $, $$, ic, esc, toast, parseValor, semAcento } from './util.js';
 import { S, carregar, salvar, modelo, exemplo, restaurar, copia, codigoOk } from './estado.js';
 import { carregarMercado } from './mercado.js';
 import { focoRosca } from './graficos.js';
+import * as VV from './vivos.js';
 import { app, VIEWS, MENU, mudou, fecharDialogo, devolverFoco, soltarToast, guardarFoto, avisoLegal } from './nucleo.js';
 import * as F from './formularios.js';
 import * as K from './comeco.js';
@@ -69,7 +70,7 @@ function renderNav() {
   if (atual === 'dois' && !curto) aqui = 'dois';
   const novoDois = atual !== 'dois' && S.D.pronto && DO.temNovidade() ? curto ? 'racha' : 'dois' : '';
   const b = v => `<button type="button"${v.classe ? ` class="${v.classe}"` : ''} data-ir="${v.id}" ${v.id === aqui ? 'aria-current="page"' : ''} ${fechado ? `title="${v.nome}"` : ''}>${v.id === 'perfil' ? PF.fotoMenu() : ic(v.icone, 22)}<span>${curto && v.principal ? v.curto || v.nome : v.nome}${novoDois === v.id ? DO.PONTO : ''}</span></button>`;
-  $('#nav').innerHTML = MENU.map(v => b(v) + (v.id === 'racha' && !curto ? b({ id: 'dois', nome: 'Tino a dois', icone: 'coracao', classe: 'nav-atalho' }) : '')).join('');   /* só as 6 áreas: o resto mora dentro delas e em Mais */
+  $('#nav').innerHTML = MENU.map(v => b(v) + (v.id === 'racha' && !curto ? b({ id: 'dois', nome: 'Tino a dois', icone: 'coracao', classe: 'nav-atalho' }) : '') + (curto && v === MENU[(MENU.length >> 1) - 1] ? '<span class="nav-vao" aria-hidden="true"></span>' : '')).join('');   /* só as 6 áreas: o resto mora dentro delas e em Mais */
   const m = $('#btnMenu'), t = fechado ? 'Abrir o menu' : 'Recolher o menu';
   m.innerHTML = ic('recolher', 22) + `<span>${t}</span>`; m.setAttribute('aria-label', t); m.setAttribute('aria-expanded', String(!fechado));
   /* o rodapé só fala quando há algo a avisar sobre o mercado */
@@ -92,10 +93,13 @@ function desenhar(animar) {
   const tut = !comeco && T.temTutorial(atual) && !(atual === 'plano' && !S.D.guia) && !(atual === 'aprenda' && arg && arg !== 'palavras');
   if (!tut) $('[data-acao="tutorial"]')?.remove();
   if (animar) { T.cancelarTutorial(); if (tut) T.talvezTutorial(chaveTut()); scrollTo(0, 0); ($('.q-form input:not([type=file]):not([type=radio])') || $('.q-dentro #cTit') || $('#tituloView, #cTit'))?.focus({ preventScroll: true }); } else { scrollTo(0, y); T.ajustarTutorial(); }
+  if (!comeco) VV.ligar($('#conteudo'));
   if (!comeco && atual !== 'retro') window.Movimento.tela($('#conteudo'), { abriu: !!animar });
 }
 app.irPara = (v, a = null) => { if (!(v in TELAS)) return; fecharDialogo(); P.largarPlano(); V.largarDividas(); atual = v; arg = a; if (location.hash !== endereco()) history.pushState(null, '', endereco()); desenhar(true); };
 /* redesenha sem perder o foco do teclado (volta para o mesmo botão, se ele ainda existir) */
+/* segurou o botão até encher */
+app.segurou = b => { if (b.dataset.acao === 'divida-quitei') V.quiteiDivida(b.dataset.id); };
 app.anotar = txt => E.abrirAnotar(txt);
 app.editarLanc = id => E.abrirLanc(id);
 app.novoDesejo = preco => B.abrirDesejo(null, preco);
@@ -229,7 +233,7 @@ const ACOES = {
   'onde-nivel': b => OG.escolherNivel(b), 'onde-comparar': () => { compararValor(OG.valorOferta()); app.irPara('comparar'); }, 'oferta-ex': b => OG.exemploOferta(b), 'postar-comeco': () => OG.postarComeco(), 'postar-desejo': b => PO.postarDesejo(b.dataset.id), 'postar-desafio': b => PO.postarDesafio(b.dataset.id), 'postar-mes': () => PO.postarMes(), 'entrada-nova': b => VI.abrirEntrada('', b?.dataset?.tipo || ''), 'salario-mudar': () => VI.abrirMudarSalario(), 'salario-desligar': () => VI.desligarSalario(), 'futuro-compartilhar': () => VI.compartilharFuturo(), 'desafio-novo': b => VI.abrirNovoDesafio(b.dataset.tipo), 'desafio-sem': b => VI.abrirNovoDesafio('sem', b.dataset.cat), 'dsf-semana': b => VI.semanaFeita(b.dataset.id), 'dsf-troco': b => VI.trocoSeparado(b.dataset.id), 'dsf-fim': b => VI.encerrarDesafio(b.dataset.id), 'sal-nao': () => H.salarioDepois(), 'conectar': b => AU.conectar(b.dataset.v), 'conectar-nao': () => AU.conectarDepois(), 'vz-cancelei': b => VZ.vzCancelei(b.dataset.k), 'vz-uso': b => VZ.vzUso(b.dataset.k), 'vz-apagar': b => VZ.vzApagar(b.dataset.k), 'lac-estimar': () => H.lacEstimar(), 'lac-nada': () => H.lacNada(), 'tg-ligar': () => AU.tgLigar(), 'tg-sync': () => AU.tgSync(), 'at-ligar': () => AU.atLigar(), 'at-trocar': () => AU.atLigar(true), 'at-instalar': () => AU.atInstalar(), 'at-copiar': () => AU.atCopiar(), 'at-sync': () => AU.atSync(), 'at-desligar': () => AU.atDesligar(), 'tg-desligar': () => AU.tgDesligar(), 'conta-auto': b => AU.trocarAuto(b.dataset.id), 'agenda-baixar': () => AU.baixarAgenda(), 'copiar-atalho': () => AU.copiarAtalho(), 'instalar': () => instalar(),
   'au-video': b => AU.auVideo(b.dataset.v), 'au-flutuar': () => AU.auFlutuar(), 'av-link': () => AU.avLink(), 'av-fechou': () => AU.avLink(true), 'av-ligar': () => AU.atLigar(), 'ver-ofensiva': () => OF.abrirOfensiva(), 'ver-nota': () => OF.abrirNota(), 'nao-gastei': b => OF.naoGastei(b.dataset.dia), 'of-visto': () => OF.marcoVisto(), 'ver-missao': () => OF.abrirMissao(), 'missao-escolher': b => OF.missaoEscolher(b.dataset.sab, b.dataset.t), 'dsf-criar': () => DS.abrirCriar(), 'dsf-convidar': b => DS.abrirConvite(b.dataset.id), 'dsf-copiar': b => DS.copiar(b.dataset.id), 'dsf-compartilhar': b => DS.compartilhar(b.dataset.id), 'dsf-atualizar': () => DS.sincronizar(true), 'dsf-gerenciar': b => DS.abrirGerenciar(b.dataset.id), 'dsf-sair': b => DS.sair(b.dataset.id, b), 'dsf-tirar': b => DS.tirar(b.dataset.id, b.dataset.membro, b),
   'postar-ofensiva': () => OF.postarOfensiva(), 'postar-nota': () => OF.postarNota(),
-  'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
+  'posso': () => A.abrirPosso(), 'posso-desejo': () => A.possoDesejo(), 'novo': () => A.abrirNovo(), 'leque': () => VV.abrirLeque(), 'guardei-ir': () => app.irPara('aporte'), 'como-dia': () => H.abrirComoDia(),
   'ver-semana': () => R.abrirSemana(), 'st-ant': () => R.passarStory(-1), 'st-prox': () => R.passarStory(1), 'st-pausa': () => R.pausarStory(), 'wr-quiz': b => R.responderQuiz(b), 'retro-imagem': b => R.imagemRetro(b.dataset.p), 'metas-mudar': () => R.mudarMetas(true), 'metas-cancelar': () => R.mudarMetas(false), 'metas-novo': () => R.metasNovoAno(), 'minha-meta': b => R.abrirMinha(b.dataset.id), 'minha-tem': b => R.abrirTem(b.dataset.id), 'minha-fiz': b => R.fizMinha(b.dataset.id), 'minha-apagar': b => R.apagarMinha(b.dataset.id),
   'retro-copiar': async b => { try { await navigator.clipboard.writeText(R.textoRetro(b.dataset.p)); toast('Resumo copiado. É só colar onde quiser.'); } catch { toast('Não deu para copiar neste navegador.', 'erro'); } },
 };
