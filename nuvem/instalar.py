@@ -157,7 +157,7 @@ def main():
         if z: passo = "ligar o WhatsApp"; zap = ligar_zap(z, url, confere)
     except RuntimeError as e:
         sys.exit(f"Não consegui {passo}: {e}")
-    (RAIZ / "web" / "nuvem.json").write_text(json.dumps({"url": url, "bot": bot, **({"zap": zap} if zap else {}), "desafio": 1, "amigos": 1, "amostra": 1, "extratoFoto": 1}, indent=1) + "\n", encoding="utf-8")
+    (RAIZ / "web" / "nuvem.json").write_text(json.dumps({"url": url, "bot": bot, **({"zap": zap} if zap else {}), "desafio": 1, "amigos": 1, "amostra": 1, "extratoFoto": 1, "notinhaFoto": 1}, indent=1) + "\n", encoding="utf-8")
     print(f"Pronto. O bot está em {url}\nO app já sabe onde ele está (web/nuvem.json). Abra o Tino, Mais > Atalho e mensagens > Ligar no {'WhatsApp' if zap else 'Telegram'}.")
     if z and not dono: print("Falta o \"dono\" no segredos.json: sem ele, as amostras de extrato ficam guardadas e não chegam no seu WhatsApp.")
 

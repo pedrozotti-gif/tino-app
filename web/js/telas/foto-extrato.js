@@ -32,29 +32,41 @@ export function juntarPaginas(P, hoje) {
   return { L, cartao, pronto: true, conf: null, total, linhas, naoLi, foto: true, cortou: P.some(p => p.cortou) };
 }
 
-let pode = false;   /* já deixou nesta visita: os próximos prints vão direto */
+const pode = {};   /* já deixou nesta visita: as próximas vão direto (uma permissão para o extrato, outra para a notinha) */
 export async function lerFotos(origem, semNuvem) {
   const n = await nuvem(); if (!n?.extratoFoto) throw new Error(semNuvem || 'O Tino lê o arquivo do banco (OFX, CSV, Excel ou PDF), não foto.');
-  const paginas = Array.isArray(origem) ? origem : [await fotoParaJpeg(origem)], para = new AbortController(); let pronto = null, falha = null;
+  return pedirLeitura(n, 'extrato', Array.isArray(origem) ? origem : [await fotoParaJpeg(origem)], P => juntarPaginas(P, hojeISO()));
+}
+export const leNotinha = async () => !!(await nuvem().catch(() => null))?.notinhaFoto;
+export async function lerFotoNotinha(f) {
+  const n = await nuvem(); if (!n?.notinhaFoto) throw new Error('A leitura de foto está desligada agora. Dá para escrever os itens.');
+  return pedirLeitura(n, 'notinha', [await fotoParaJpeg(f)], P => P[0]);
+}
+const TEXTOS = {
+  extrato: ['Ler essa imagem com IA?', 'Para ler foto, print ou papel escaneado, a imagem vai para a IA da Cloudflare, a empresa que hospeda o Tino. A gente não guarda a imagem.', 'Ela pode mostrar nome e conta. Se preferir, corte antes. O arquivo OFX ou PDF do banco é lido só no seu aparelho.'],
+  notinha: ['Ler a notinha com IA?', 'A foto vai para a IA da Cloudflare, a empresa que hospeda o Tino. A gente não guarda a imagem.', 'Se aparecer nome, CPF ou cartão, cubra ou corte antes.'],
+};
+async function pedirLeitura(n, oque, paginas, juntar) {
+  const [tit, onde, cuidado] = TEXTOS[oque], para = new AbortController(); let pronto = null, falha = null;
   const d = document.createElement('dialog'); d.className = 'expandido'; d.setAttribute('aria-labelledby', 'hFoto');
-  d.innerHTML = `<div class="exp-corpo"><div class="exp-cab"><div><h2 id="hFoto">Ler essa imagem com IA?</h2><p class="muted">Para ler foto, print ou papel escaneado, a imagem vai para a IA da Cloudflare, a empresa que hospeda o Tino. A gente não guarda a imagem.</p><p class="muted">Ela pode mostrar nome e conta. Se preferir, corte antes. O arquivo OFX ou PDF do banco é lido só no seu aparelho.</p></div></div>
+  d.innerHTML = `<div class="exp-corpo"><div class="exp-cab"><div><h2 id="hFoto">${tit}</h2><p class="muted">${onde}</p><p class="muted">${cuidado}</p></div></div>
     <p class="foto-fim status-meta" role="status" hidden></p>
     <div class="dlg-rodape"><button type="button" class="btn btn-ghost">Cancelar</button><button type="button" class="btn btn-primario">${ic('ok', 18)}Pode ler</button></div></div>`;
   const [nao, sim] = d.querySelectorAll('.dlg-rodape .btn'), st = d.querySelector('.foto-fim');
   const ler = async () => {
-    pode = true; sim.hidden = true; st.hidden = false; const P = [];
+    pode[oque] = true; sim.hidden = true; st.hidden = false; const P = [];
     try {
       for (const [i, imagem] of paginas.entries()) {
         st.textContent = paginas.length > 1 ? `Lendo a página ${i + 1} de ${paginas.length}...` : 'Lendo a imagem. Leva até 1 minuto...';
-        const r = await fetch(n.url + '/extrato-foto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imagem }), signal: para.signal }), j = await r.json().catch(() => ({}));
+        const r = await fetch(n.url + '/extrato-foto', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(oque === 'extrato' ? { imagem } : { imagem, oque }), signal: para.signal }), j = await r.json().catch(() => ({}));
         /* uma capa ou página sem lançamento no meio do PDF não estraga o resto */
         if (r.status === 422 && paginas.length > 1) continue;
         if (!r.ok) throw new Error(j.erro || 'Não consegui ler agora. Tente de novo daqui a pouco.'); P.push(j);
       }
-      pronto = juntarPaginas(P, hojeISO());
+      pronto = juntar(P);
     } catch (e) { falha = /fetch|network|load failed/i.test(e.message) ? new Error('Não consegui enviar a imagem. Confira a internet e tente de novo.') : e; }
     d.close();
   };
-  await new Promise(ok => { d.addEventListener('close', () => { para.abort(); d.remove(); ok(); }); nao.onclick = () => d.close(); sim.onclick = ler; document.body.append(d); d.showModal(); if (pode) ler(); else sim.focus(); });
+  await new Promise(ok => { d.addEventListener('close', () => { para.abort(); d.remove(); ok(); }); nao.onclick = () => d.close(); sim.onclick = ler; document.body.append(d); d.showModal(); if (pode[oque]) ler(); else sim.focus(); });
   if (pronto) return pronto; throw falha?.name === 'AbortError' || !falha ? Object.assign(new Error('Tudo bem, a imagem não foi lida.'), { calmo: true }) : falha;
 }

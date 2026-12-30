@@ -1,11 +1,12 @@
 /* Amigos: o dinheiro do dia a dia com outras pessoas. Racha (conta dividida), Emprestei, Fiquei devendo,
    Rolê (várias contas, cada uma paga por alguém), Vaquinha e Assinatura dividida. Tudo fica só neste aparelho.
    As contas ficam em amigos.js; aqui só a tela, os formulários e a cobrança pronta para o WhatsApp. */
-import { $, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtData, nomeMes, plural, novoId, toast } from '../util.js';
+import { $, $$, ic, esc, campo, seletor, mostrarErros, parseValor, valorInput, fmt, fmt0, fmtData, nomeMes, plural, novoId, toast } from '../util.js';
 import { S, MAX_LANC } from '../estado.js';
 import { hojeISO, mesDe, diasEntre } from '../calculos.js';
 import { app, topo, abas, vazio, abrirDialogo, mudou } from '../nucleo.js';
-import { chave, abertos, acertoRole, vaquinha, partilhaDoMes, diaDaPartilha } from '../amigos.js';
+import { leNotinha, lerFotoNotinha } from './foto-extrato.js';
+import { chave, abertos, porConsumo, conferirNotinha, separarItem, acertoRole, vaquinha, partilhaDoMes, diaDaPartilha } from '../amigos.js';
 import { possoComprar } from '../dia.js';
 import { horasDeVida } from '../dores.js';
 import { salvar } from '../estado.js';
@@ -115,19 +116,134 @@ function abaRoles() {
 
 /* ---------- racha ---------- */
 export function abrirRacha() {
-  abrirDialogo('Dividir uma conta', 'O Tino divide em partes iguais e guarda quem deve.', `<form data-form="racha" novalidate><div class="campos c2">
-    ${campo({ id: 'rc-total', rotulo: 'Quanto foi a conta', tipo: 'dinheiro', ph: '0' })}
+  abrirDialogo('Dividir uma conta', 'O Tino faz a conta e guarda quem deve.', `<form data-form="racha" novalidate>
+    <fieldset class="rc-modo"><legend class="sr-only">Como dividir</legend>${[['igual', 'Partes iguais'], ['consumo', 'O que cada um consumiu']].map(([v, t]) => `<label class="chip-radio"><input type="radio" name="rc-modo" value="${v}"${v === 'igual' ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset>
+    <div class="campos c2">
+    ${campo({ id: 'rc-total', rotulo: 'Quanto foi a conta', tipo: 'dinheiro', ph: '0', attrs: 'data-foco' })}
     ${campo({ id: 'rc-motivo', rotulo: 'Do quê', ph: 'Ex.: pizza de sexta', attrs: 'maxlength="60"' })}
     ${campo({ id: 'rc-pessoas', rotulo: 'Com quem você dividiu', ph: 'Ex.: Ana, Bruno', dica: 'separe os nomes por vírgula', attrs: 'maxlength="200"', classe: 'inteiro' })}</div>
+    <div id="rcItens" hidden></div>
+    <div class="muted" id="rcConta" role="status"></div>
     <div class="campos c2 rc-minha"><label class="caixa-check"><input type="checkbox" id="rc-anotar" checked><span>Anotar a minha parte nos gastos</span></label>
     ${campoCat('rc-cat', 'Categoria da minha parte', 'delivery')}</div>
-    <p class="muted" id="rcConta" role="status"></p>${pe('Dividir')}`);
+    ${pe('Dividir')}`);
+}
+/* ---------- pelo que cada um consumiu ----------
+   Um item sem ninguém marcado é de todo mundo. O rascunho fica guardado enquanto o app está aberto: fechar sem querer não perde a conta. */
+let CONTA = null, temFoto = false;
+const novoItem = () => ({ nome: '', valor: '', quem: [] });
+const porItem = () => $('input[name=rc-modo]:checked')?.value === 'consumo';
+const naMesa = () => nomes($('#rc-pessoas')?.value || '');
+const deQuem = (i, P) => ['eu', ...P].filter(p => i.quem.includes(chave(p)));
+const chipsDoItem = (i, n, P) => { const q = deQuem(i, P); return `<button type="button" class="chip${q.length ? '' : ' on'}" aria-pressed="${!q.length}" data-acao="rc-quem" data-i="${n}" data-p="">Todo mundo</button>${['eu', ...P].map(p => `<button type="button" class="chip${q.includes(p) ? ' on' : ''}" aria-pressed="${q.includes(p)}" data-acao="rc-quem" data-i="${n}" data-p="${esc(chave(p))}">${esc(nomeDe(p))}</button>`).join('')}`; };
+function pintarItens(foco) {
+  const P = naMesa(), c = $('#rcItens');
+  c.innerHTML = `${temFoto ? botoesFoto() : ''}${CONTA.li ? `<div class="rc-li${CONTA.li.ok ? ' ok' : ''}" role="status">${ic(CONTA.li.ok ? 'ok' : 'alerta', 18)}<p>${CONTA.li.t}</p></div>` : ''}<h3 class="rc-h">O que veio na conta</h3><ul class="rc-itens">${CONTA.itens.map((i, n) => `<li><div class="rc-item"><div class="campo"><input type="text" id="rc-in-${n}" data-i="${n}" data-c="nome" value="${esc(i.nome)}" placeholder="${n ? 'Ex.: chope' : 'Ex.: porção'}" maxlength="40" autocomplete="off" aria-label="Item ${n + 1}: o que foi"></div>
+      <div class="campo"><div class="moeda"><span aria-hidden="true">R$</span><input type="text" inputmode="decimal" id="rc-iv-${n}" data-i="${n}" data-c="valor" value="${esc(i.valor)}" placeholder="0" autocomplete="off" aria-label="Item ${n + 1}: valor"></div></div>
+      <button type="button" class="btn btn-icone" data-acao="rc-item-tira" data-i="${n}" aria-label="Tirar o item ${n + 1}">${ic('xis', 18)}</button></div>
+      <div class="chips rc-quem" role="group" aria-label="Quem consumiu o item ${n + 1}">${chipsDoItem(i, n, P)}</div>${i.duvida !== undefined ? `<div class="rc-duv" role="group" aria-label="Preço do item ${n + 1}"><p>${ic('alerta', 16)}Qual é o preço na notinha?</p>${[...new Set([parseValor(i.valor), i.duvida])].filter(v => v > 0).map(v => `<button type="button" class="chip" data-acao="rc-preco" data-i="${n}" data-v="${v}">${fmt(v)}</button>`).join('')}</div>` : ''}${i.qtd > 1 ? `<button type="button" class="link rc-sep" data-acao="rc-separa" data-i="${n}">São ${i.qtd}. Separar para cada um marcar o seu</button>` : ''}</li>`).join('')}</ul>
+    <div class="rc-pe"><button type="button" class="btn" data-acao="rc-item-mais">${ic('mais', 18)}Mais um item</button>${campo({ id: 'rc-taxa', rotulo: 'Taxa de serviço', tipo: 'numero', suf: '%', valor: CONTA.taxa, ph: '0', attrs: 'maxlength="4"' })}</div>`;
+  if (foco) $(foco)?.focus();
+  mexeuRacha();
+}
+export function modoRacha() {
+  const c = porItem(), t = $('#rc-total').closest('.campo'); t.hidden = c; $('#rcItens').hidden = !c; $('#rc-motivo').closest('.campo').classList.toggle('inteiro', c);
+  if (!c) return mexeuRacha();
+  CONTA ||= { itens: [novoItem()], taxa: '10', pessoas: '', motivo: '' };
+  if (!$('#rc-pessoas').value) $('#rc-pessoas').value = CONTA.pessoas; if (!$('#rc-motivo').value) $('#rc-motivo').value = CONTA.motivo;
+  const v = $('#rc-total').value; if (v && CONTA.itens.length === 1 && !CONTA.itens[0].valor) CONTA.itens[0].valor = v;
+  $('#rcItens').onkeydown = ev => {   // Enter anda para o próximo campo, em vez de fechar a conta pela metade
+    const d = ev.target.dataset; if (ev.key !== 'Enter' || !d.c) return; ev.preventDefault();
+    if (d.c === 'nome') return $(`#rc-iv-${d.i}`).focus();
+    if (+d.i < CONTA.itens.length - 1) return $(`#rc-in-${+d.i + 1}`).focus();
+    if (ev.target.value.trim()) maisItem();
+  };
+  pintarItens();
+  leNotinha().then(v => { if (v && !temFoto) { temFoto = true; if (porItem() && !$('#rcItens').contains(document.activeElement)) pintarItens(); else if (porItem()) pintarItens(`#${document.activeElement.id}`); } });
+}
+/* no celular são dois: capture abre a câmera direto, e sem ele abre a galeria (há Android que não oferece a câmera). No computador, só o arquivo */
+const botoesFoto = () => {
+  const b = (id, i, t, x = '') => `<label class="btn arq">${ic(i, 20)}${t}<input type="file" id="${id}" accept="image/*"${x}></label>`;
+  return `<h3 class="rc-h">${CONTA.li ? 'Ler outra notinha' : 'Ler os itens da notinha'}</h3><div class="rc-foto">${matchMedia('(pointer: coarse)').matches ? b('rc-foto', 'camera', 'Tirar foto', ' capture="environment"') + b('rc-galeria', 'galeria', 'Galeria') : b('rc-galeria', 'galeria', 'Escolher a foto')}</div>`;
+};
+/* a foto da notinha: a IA só copia, aqui a soma é conferida e quem marca é a pessoa */
+export async function fotoDaConta(t) {
+  const f = t.files[0]; t.value = ''; if (!f) return;
+  try {
+    const n = await lerFotoNotinha(f); if (!CONTA || !porItem()) return;
+    const r = conferirNotinha(n), tinha = CONTA.itens.filter(i => i.nome.trim() || i.valor.trim()), cabem = r.itens.slice(0, 40 - tinha.length);
+    CONTA.itens = [...tinha, ...cabem.map(i => ({ nome: i.nome, valor: valorInput(i.valor), quem: [], qtd: i.qtd > 1 && i.qtd <= 12 ? i.qtd : 0, duvida: i.duvida }))]; if (!CONTA.itens.length) CONTA.itens.push(novoItem());
+    if (!tinha.length && (r.taxa || r.bate)) CONTA.taxa = valorInput(r.pct);
+    if (!$('#rc-motivo').value && n.lugar) $('#rc-motivo').value = n.lugar;
+    const duv = cabem.filter(i => i.duvida !== undefined).length, resto = [r.desconto ? `Ela tem ${fmt(r.desconto)} de desconto, que o Tino não tirou: diminua no item certo.` : '', n.ruins.length ? `Não li: ${esc(n.ruins.slice(0, 3).join('; '))}.` : '', n.cortou || n.sobra || cabem.length < r.itens.length ? 'Pode ter ficado item de fora.' : ''].filter(Boolean).join(' '), mais = [duv ? `Fiquei em dúvida no preço de ${plural(duv, 'item', 'itens')}, que ${duv > 1 ? 'estão marcados' : 'está marcado'}.` : '', resto].filter(Boolean).join(' '), li = `Li ${plural(cabem.length, 'item', 'itens')}.`;
+    const diz = m => ({ ok: r.bate === true && !m && n.duas !== false, t: `${li} ${r.bate ? `A soma bate com a notinha: ${fmt(r.total || r.certo)}.` : r.bate === false ? `Eles somam ${fmt(r.soma)}, e a notinha dá ${fmt(r.certo)}. Confira os valores.` : 'Confira com a notinha.'} ${m || (r.bate ? 'Dê uma olhada nos preços e toque em quem pediu cada um.' : '')}` });
+    /* resolvida a última dúvida, volta o que a soma diz; se ela não batia, a pessoa mudou os valores e o recado antigo não vale mais */
+    CONTA.li = { ...diz(mais), depois: duv ? r.bate === false ? { ok: false, t: `Confira se o total abaixo é o da notinha: ${fmt(r.total || r.certo)}. ${resto}` } : diz(resto) : null };
+    pintarItens(); $('.rc-li')?.scrollIntoView({ block: 'nearest' });
+  } catch (e) { toast(e.message, e.calmo ? 'ok' : 'erro'); }
+}
+export function separar(n) {
+  const i = CONTA.itens[n], v = parseValor(i.valor); if (!(v > 0)) return toast('Coloque o valor antes de separar.', 'erro');
+  if (CONTA.itens.length + i.qtd - 1 > 40) return toast('O limite é de 40 itens por conta.', 'erro');
+  CONTA.itens.splice(n, 1, ...separarItem(v, i.qtd).map(x => ({ nome: i.nome, valor: valorInput(x), quem: [...i.quem], ...(i.duvida !== undefined ? { duvida: 0 } : {}) }))); pintarItens(); $$('.rc-quem')[n]?.querySelector('button')?.focus();
+}
+export function mexeuItem(t) {
+  const i = CONTA.itens[+t.dataset.i]; i[t.dataset.c] = t.value;
+  if (t.dataset.c === 'valor' && i.duvida !== undefined) { delete i.duvida; $('.rc-duv', t.closest('.rc-item'))?.remove(); }   /* a pessoa já conferiu */
+  mexeuRacha();
+}
+export function precoCerto(n, v) { const i = CONTA.itens[n]; i.valor = valorInput(v); delete i.duvida; const d = CONTA.itens.filter(x => x.duvida !== undefined).length; if (!d && CONTA.li?.depois) CONTA.li = CONTA.li.depois; pintarItens(`#rc-iv-${n}`); }
+export function maisItem() { if (CONTA.itens.length >= 40) return toast('O limite é de 40 itens por conta.', 'erro'); CONTA.itens.push(novoItem()); pintarItens(`#rc-in-${CONTA.itens.length - 1}`); }
+export function tirarItem(n) { CONTA.itens.splice(n, 1); if (!CONTA.itens.length) CONTA.itens.push(novoItem()); pintarItens(`#rc-in-${Math.min(n, CONTA.itens.length - 1)}`); }
+export function quemConsumiu(n, p) {
+  const i = CONTA.itens[n], P = naMesa(), q = deQuem(i, P).map(chave); i.quem = !p ? [] : q.includes(p) ? q.filter(x => x !== p) : [...q, p];
+  const c = $$('.rc-quem')[n]; c.innerHTML = chipsDoItem(i, n, P); $(`[data-p="${CSS.escape(p)}"]`, c)?.focus(); mexeuRacha();
+}
+const lerTaxa = () => parseValor($('#rc-taxa')?.value || '');
+/* a conta com o que já dá para somar */
+function contaPorItem(P) {
+  const L = CONTA.itens.map(i => ({ nome: i.nome.trim(), valor: parseValor(i.valor), quem: deQuem(i, P) })).filter(i => i.valor > 0), t = lerTaxa();
+  return { L, ...porConsumo(L, P, t > 0 && t <= 30 ? t : 0) };
 }
 export function mexeuRacha() {
+  if (porItem()) {
+    const P = naMesa(), o = $('#rcConta'); CONTA.pessoas = $('#rc-pessoas').value; CONTA.motivo = $('#rc-motivo').value; CONTA.taxa = $('#rc-taxa')?.value ?? CONTA.taxa;
+    const quem = P.map(chave).join(); if ($('#rcItens').dataset.quem !== quem) { $('#rcItens').dataset.quem = quem; $$('.rc-quem').forEach((c, n) => { c.innerHTML = chipsDoItem(CONTA.itens[n], n, P); }); }
+    const r = contaPorItem(P);
+    o.innerHTML = !(r.total > 0) ? '' : !P.length ? 'Agora escreva com quem você dividiu.' : `<dl class="rc-partes">${['eu', ...P].map(p => `<div><dt>${esc(nomeDe(p))}</dt><dd class="m">${fmt(r.partes[p])}</dd></div>`).join('')}<div class="rc-tot"><dt>Total${r.taxa ? `, com ${fmt(r.taxa)} de taxa` : ''}</dt><dd class="m">${fmt(r.total)}</dd></div></dl>`;
+    return;
+  }
   const t = parseValor($('#rc-total')?.value || ''), n = nomes($('#rc-pessoas')?.value || '').length, o = $('#rcConta'); if (!o) return;
   o.textContent = t > 0 && n ? `${n + 1} pessoas contando com você: ${fmt(t / (n + 1))} para cada uma.` : '';
 }
+function salvarConsumo(f) {
+  const D = S.D, P = naMesa(), motivo = $('#rc-motivo').value.trim(), t = lerTaxa(), e = {};
+  if (!P.length) e['rc-pessoas'] = 'Escreva pelo menos um nome.';
+  CONTA.itens.forEach((i, n) => { const v = parseValor(i.valor); if ((i.nome.trim() || i.valor.trim() || CONTA.itens.length === 1) && (!(v > 0) || v > 1e6)) e[`rc-iv-${n}`] = 'Coloque o valor.'; });
+  if (!Object.keys(e).length && !CONTA.itens.some(i => parseValor(i.valor) > 0)) e['rc-iv-0'] = 'Coloque o valor.';
+  if (!(t >= 0 && t <= 30)) e['rc-taxa'] = 'De 0 a 30.';
+  if (mostrarErros(f, e)) return;
+  const { L, partes, total } = contaPorItem(P), h = hojeISO(), minha = partes.eu, anotar = $('#rc-anotar').checked && minha > 0, cat = $('#rc-cat').value;
+  const cobra = P.filter(p => partes[p] > 0).map(p => ({ p, v: partes[p], itens: L.filter(i => !i.quem.length || i.quem.includes(p)).map(i => i.nome).filter(Boolean), taxa: t > 0 }));
+  if (!cobra.length) return toast('Nessa conta, só você consumiu. Não há o que cobrar.', 'erro');
+  mudou(`Conta de ${fmt(total)} dividida.`, () => {
+    guardarRacha(D, cobra.map(c => ({ id: novoId(), pessoa: c.p, valor: c.v, motivo, data: h, pago: null, tipo: 'racha', prazo: null })));
+    if (anotar) anotarGasto(D, minha, cat, motivo ? `Racha: ${motivo}` : 'Racha');
+  }, { fechar: false });
+  CONTA = null; COBRA = { motivo, L: cobra, minha, anotar }; abrirCobrancas();
+}
+/* a mesa ainda está junta: um Pix para cada pessoa, já com o valor dela */
+let COBRA = null;
+const oQueFoi = c => [...c.itens, ...(c.taxa ? ['taxa'] : [])].join(', ');
+const recado = c => `Oi, ${c.p}! A sua parte de ${COBRA.motivo || 'a conta'} ficou ${fmt(c.v)}${c.itens.length ? ` (${oQueFoi(c)})` : ''}.${pix(c.v)}`;
+export function abrirCobrancas() {
+  if (!COBRA) return;
+  abrirDialogo('Cada um paga o seu', COBRA.motivo ? esc(COBRA.motivo) : '', `<ul class="rc-cobra">${COBRA.L.map((c, i) => `<li>${ini(c.p)}<span class="am-txt"><strong>${esc(c.p)}</strong><small>${esc(oQueFoi(c))}</small></span><strong class="m rc-v">${fmt(c.v)}</strong><div class="rc-bts"><button type="button" class="btn btn-primario" data-acao="cobra-qr" data-i="${i}" aria-label="QR do Pix de ${esc(c.p)}">${ic('celular', 18)}QR do Pix</button><a class="btn" href="${wa(recado(c))}" target="_blank" rel="noopener" aria-label="Mandar para ${esc(c.p)} no WhatsApp">${ic('conversa', 18)}WhatsApp</a></div></li>`).join('')}</ul>
+    <p class="muted">${COBRA.minha > 0 ? `A sua parte: ${fmt(COBRA.minha)}${COBRA.anotar ? ', já anotada nos seus gastos' : ''}. ` : ''}Quem pagar, marque em Dividir.</p>`);
+}
+export const qrDaCobranca = i => { const c = COBRA?.L[i]; if (c) abrirQr(c.v, COBRA.motivo || 'a conta', 1, i); };
 function salvarRacha(f) {
+  if (porItem()) return salvarConsumo(f);
   const D = S.D, t = parseValor($('#rc-total').value), P = nomes($('#rc-pessoas').value), motivo = $('#rc-motivo').value.trim(), e = {};
   if (!(t > 0) || t > 1e7) e['rc-total'] = 'Coloque o valor da conta.';
   if (!P.length) e['rc-pessoas'] = 'Escreva pelo menos um nome.';
@@ -155,11 +271,11 @@ function salvarPix(f) {
   ESPERA = null; mudou(v ? 'Chave salva.' : 'Chave tirada da cobrança.', () => { S.D.perfil.pix = v ? c.mostra : ''; }, { fechar: !q }); if (q) abrirQr(...q);
 }
 /* o QR com o valor: quem lê no app do banco só confere e confirma. n > 1: o mesmo QR serve para todos */
-export function abrirQr(valor, de, n = 1) {
-  const cod = codigoPix(valor); if (!cod) { ESPERA = [valor, de, n]; return formPix('Receba na hora por Pix', S.D.perfil.pix ? 'O Tino não reconheceu a chave que está salva. Confira para montar o QR.' : `Coloque a sua chave uma vez e o Tino mostra o QR de ${fmt(valor)}.`); }
-  abrirDialogo(`Pix de ${fmt(valor)}`, n > 1 ? `De ${esc(de)}. O mesmo QR serve para as ${n} pessoas.` : `De ${esc(de)}.`, `<div class="qrp"><div class="qrp-q">${qrSvg(cod, `QR Code do Pix de ${fmt(valor)}`)}</div>
+export function abrirQr(valor, de, n = 1, i = null) {
+  const c = i != null && COBRA?.L[i], cod = codigoPix(valor); if (!cod) { ESPERA = [valor, de, n, i]; return formPix('Receba na hora por Pix', S.D.perfil.pix ? 'O Tino não reconheceu a chave que está salva. Confira para montar o QR.' : `Coloque a sua chave uma vez e o Tino mostra o QR de ${fmt(valor)}.`); }
+  abrirDialogo(`Pix de ${fmt(valor)}`, c ? `Para ${esc(c.p)} pagar.` : n > 1 ? `De ${esc(de)}. O mesmo QR serve para as ${n} pessoas.` : `De ${esc(de)}.`, `<div class="qrp"><div class="qrp-q">${qrSvg(cod, `QR Code do Pix de ${fmt(valor)}`)}</div>
     <p><strong>Aponte a câmera pelo app do banco</strong><span class="muted">Pix, depois Ler QR Code. O valor já vem pronto: é só conferir o nome e confirmar.</span></p>
-    <div class="qrp-ac"><a class="btn btn-primario" href="${wa(`Oi! ${n > 1 ? 'A parte de cada um' : 'Ficou'} de ${de}: ${fmt(valor)}.${pix(valor)}`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar no WhatsApp</a><button type="button" class="btn" data-acao="pix-copiar" data-codigo="${esc(cod)}">${ic('copiar', 18)}Copia e cola</button></div>
+    <div class="qrp-ac"><a class="btn btn-primario" href="${wa(c ? recado(c) : `Oi! ${n > 1 ? 'A parte de cada um' : 'Ficou'} de ${de}: ${fmt(valor)}.${pix(valor)}`)}" target="_blank" rel="noopener">${ic('conversa', 18)}Mandar no WhatsApp</a><button type="button" class="btn" data-acao="pix-copiar" data-codigo="${esc(cod)}">${ic('copiar', 18)}Copia e cola</button>${c ? `<button type="button" class="btn" data-acao="cobra-lista">${ic('voltar', 18)}Voltar para a lista</button>` : ''}</div>
     <p class="muted pequeno">Vai para ${esc(lerChave(S.D.perfil.pix).mostra)}. <button type="button" class="link" data-acao="racha-pix">Mudar</button> Quando o Pix cair no seu banco, marque "Pagou" aqui.</p></div>`);
 }
 /* o cartão do Perfil: só a própria pessoa vê, a chave não vai para os amigos (ver paraEnviar em ../perfil.js) */

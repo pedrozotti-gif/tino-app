@@ -220,7 +220,7 @@ const ACOES = {
   'divida-nova': () => V.abrirDivida(), 'divida-editar': b => V.abrirDivida(b.dataset.id), 'divida-apagar': b => V.apagarDivida(b.dataset.id), 'divida-quitei': b => pedirDeNovo(b, 'dv' + b.dataset.id, 'Quitou mesmo?') && V.quiteiDivida(b.dataset.id),
   'sug-depois': b => esconderSugestao(b.dataset.id),
   'desejo-ver': b => B.verDesejo(b.dataset.id), 'desejo-novo': () => B.abrirDesejo(), 'desejo-editar': b => B.abrirDesejo(b.dataset.id), 'desejo-por': b => B.abrirPorNoDesejo(b.dataset.id), 'desejo-comprei': b => B.comprei(b.dataset.id), 'desejo-apagar': b => B.apagarDesejo(b.dataset.id),
-  'racha-novo': () => A.abrirRacha(), 'pessoa-ver': b => A.abrirPessoa(b.dataset.pessoa, b.dataset.lado), 'racha-pagou': b => A.pagou(b.dataset.pessoa, b.dataset.lado), 'racha-desfaz': b => A.desfazerPago(b.dataset.id), 'racha-pix': () => A.abrirPix(), 'pix-meu': () => A.abrirMeuQr(), 'pix-qr': b => A.abrirQr(+b.dataset.valor, b.dataset.de), 'pix-copiar': b => A.copiarPix(b), 'racha-apagar': b => A.apagarRacha(b.dataset.id),
+  'racha-novo': () => A.abrirRacha(), 'rc-item-mais': () => A.maisItem(), 'rc-preco': b => A.precoCerto(+b.dataset.i, +b.dataset.v), 'rc-separa': b => A.separar(+b.dataset.i), 'rc-item-tira': b => A.tirarItem(+b.dataset.i), 'rc-quem': b => A.quemConsumiu(+b.dataset.i, b.dataset.p), 'cobra-qr': b => A.qrDaCobranca(+b.dataset.i), 'cobra-lista': () => A.abrirCobrancas(), 'pessoa-ver': b => A.abrirPessoa(b.dataset.pessoa, b.dataset.lado), 'racha-pagou': b => A.pagou(b.dataset.pessoa, b.dataset.lado), 'racha-desfaz': b => A.desfazerPago(b.dataset.id), 'racha-pix': () => A.abrirPix(), 'pix-meu': () => A.abrirMeuQr(), 'pix-qr': b => A.abrirQr(+b.dataset.valor, b.dataset.de), 'pix-copiar': b => A.copiarPix(b), 'racha-apagar': b => A.apagarRacha(b.dataset.id),
   'emprestei-novo': () => A.abrirEmprestei(), 'devo-novo': () => A.abrirDevo(), 'role-novo': () => A.abrirRole('role'), 'vaquinha-novo': () => A.abrirRole('vaquinha'),
   'role-conta': b => A.abrirConta(b.dataset.id), 'role-conta-apagar': b => A.apagarConta(b.dataset.id, b.dataset.conta), 'role-fechar': b => A.abrirFecharRole(b.dataset.id),
   'role-apagar': b => A.apagarRole(b.dataset.id), 'role-concluir': b => A.concluirRole(b.dataset.id), 'vaquinha-pagou': b => A.vaquinhaPagou(b.dataset.id, b.dataset.pessoa),
@@ -271,7 +271,8 @@ document.addEventListener('input', ev => {
   if (t.id === 'v-renda' && mudarViver(t)) salvar();
   if (t.dataset?.gv || t.dataset?.gn) P.gastosPergunta.mexeu();
   if (t.dataset?.gv || t.id === 'q-renda' || t.id === 'q-fixas') P.mexeuFluxo(t);
-  if (t.id === 'rc-total' || t.id === 'rc-pessoas') A.mexeuRacha();
+  if (['rc-total', 'rc-pessoas', 'rc-taxa', 'rc-motivo'].includes(t.id)) A.mexeuRacha();
+  if (t.dataset?.c && t.closest('#rcItens')) A.mexeuItem(t);
   if (t.id === 'pc-preco') A.mexeuPosso();
   if (t.id === 'pc-horas') A.mudouHoras(t);
   if (t.id === 'cl-txt') AU.mexeuColar();
@@ -290,6 +291,8 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', async ev => {
   const t = ev.target;
   if (t.name === 'r-ritmo') P.trocarRitmo(t.value);
+  if (t.name === 'rc-modo') A.modoRacha();
+  if (t.id === 'rc-foto' || t.id === 'rc-galeria') A.fotoDaConta(t);
   if (t.name === 'q-falta') { P.gastosPergunta.mexeu(); P.mexeuFluxo(t); }
   if (PG.mudouCampo(t)) return;
   if (['imp', 'ent', 'trab', 'caixa'].some(k => t.dataset?.[k] !== undefined)) { E.mexeuImportacao(); P.mexeuNaRevisao(); }

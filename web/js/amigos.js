@@ -16,6 +16,32 @@ export function abertos(racha) {
   return { meDevem, devo, aReceber: cent(meDevem.reduce((t, p) => t + p.total, 0)), aPagar: cent(devo.reduce((t, p) => t + p.total, 0)) };
 }
 
+/* ---------- conta dividida pelo que cada um consumiu ----------
+   itens: [{ valor, quem: ['eu', 'Ana'] }]; quem vazio = todo mundo. A taxa (em %) acompanha o consumo de cada um.
+   A soma das partes dá sempre o total, no centavo: o que sobra do arredondamento vai para quem perdeu mais nele, e no empate para você. */
+export function porConsumo(itens, pessoas, taxa = 0) {
+  const todos = ['eu', ...pessoas], bruto = Object.fromEntries(todos.map(p => [p, 0]));
+  let soma = 0;
+  itens.forEach(i => { const c = Math.round(i.valor * 100), q = todos.filter(p => i.quem.includes(p)), L = q.length ? q : todos; soma += c; L.forEach(p => { bruto[p] += c / L.length; }); });
+  const k = 1 + taxa / 100, total = Math.round(soma * k + 1e-6), base = Object.fromEntries(todos.map(p => [p, Math.floor(bruto[p] * k + 1e-6)]));
+  let falta = total - todos.reduce((t, p) => t + base[p], 0);
+  const resto = todos.filter(p => bruto[p] > 0).map(p => ({ p, r: Math.round((bruto[p] * k - base[p]) * 1e6) })).sort((a, b) => b.r - a.r);
+  for (let i = 0; falta > 0 && resto.length; i++, falta--) base[resto[i % resto.length].p]++;
+  return { subtotal: soma / 100, taxa: (total - soma) / 100, total: total / 100, partes: Object.fromEntries(todos.map(p => [p, base[p] / 100])) };
+}
+
+/* a notinha lida da foto: a prova é a própria notinha. bate: true, false ou null (ela não mostra o total) */
+const reais = s => { const v = +String(s || '').replace(/\./g, '').replace(',', '.'); return v > 0 ? v : 0; };
+export function conferirNotinha(n) {
+  const itens = n.itens.map(i => ({ nome: i.nome, qtd: i.qtd, valor: reais(i.valor), ...('duvida' in i ? { duvida: reais(i.duvida) } : {}) })), soma = cent(itens.reduce((t, i) => t + i.valor, 0)), sub = reais(n.subtotal), taxa = reais(n.taxa), desconto = reais(n.desconto), total = reais(n.total), perto = (a, b) => Math.abs(a - b) < .015;
+  /* a taxa em %: a mais redonda que dá os mesmos reais */
+  let pct = 0; if (taxa && soma) for (const c of [1, 10, 100]) { pct = Math.round(taxa / soma * 100 * c) / c; if (Math.abs(soma * pct / 100 - taxa) < .015) break; }
+  const certo = sub || (total ? cent(total - taxa + desconto) : 0), bate = !certo ? null : perto(soma, certo) && (!total || !sub || perto(sub + taxa - desconto, total));
+  return { itens, soma, certo, taxa, pct: pct <= 30 ? pct : 0, desconto, total, bate };
+}
+/* "3 chopes" vira três itens de um, para cada pessoa marcar o seu; os centavos fecham com a linha */
+export function separarItem(valor, n) { const c = Math.round(valor * 100), b = Math.floor(c / n); return Array.from({ length: n }, (_, i) => (b + (i < c - b * n ? 1 : 0)) / 100); }
+
 /* ---------- rolê: várias contas, cada uma paga por alguém, divididas igualmente entre todos ---------- */
 export function acertoRole(role) {
   const todos = ['eu', ...role.pessoas], n = todos.length, total = cent(role.contas.reduce((t, c) => t + c.valor, 0));
